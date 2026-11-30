@@ -30,3 +30,4 @@ from Agentic Sprawl v0.1.0 on `PATH`. See the [repository instructions](AGENTS.m
 before changing indexed docs.
 
 Agentic Builds is licensed under the [Apache License 2.0](LICENSE).
+See [NOTICE](NOTICE) for attribution.
