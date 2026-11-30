@@ -19,7 +19,17 @@ cd agentic-builds
 
 ## Install directly without mise or just
 
-These commands work from the checkout root and bypass the shell recipes.
+On macOS, Linux, or WSL, install the plugin for your agent from the checkout:
+
+```sh
+sh ./install.sh codex
+```
+
+Replace `codex` with `claude`, `grok`, or `agy` as needed. The installer
+uses the agent CLI already on your PATH. Choosing `grok` grants trust to
+the local plugin. After installation, start a fresh agent session.
+
+The equivalent CLI commands work from the checkout root and bypass the shell recipes.
 For a native Windows agent, use PowerShell. For a WSL agent, clone and
 install inside its WSL distribution. Run only the commands for your host.
 
