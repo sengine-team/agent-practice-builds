@@ -1,0 +1,13 @@
+{
+  "name": "agentic-builds-local",
+  "owner": {
+    "name": "sengine-team"
+  },
+  "plugins": [
+    {
+      "name": "agentic-builds",
+      "source": "./plugin"
+    }
+  ],
+  "description": "Set up just recipes, build scratch, scoped cleanup, and optional agent reminders."
+}

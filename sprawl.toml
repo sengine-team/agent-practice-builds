@@ -1,0 +1,37 @@
+[growth]
+mode = "observe"
+dup_min_lines = 8
+source = ["**/*.py"]
+tests = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*"]
+generated = []
+vendor = []
+
+[hygiene]
+require_files = ["AGENTS.md"]
+# Tests run with unittest discovery.
+pytest_timeout = false
+max_unpushed_commits = 30
+
+[graph]
+loose = ["plugin/hooks/remind.py"]
+
+[[module]]
+name = "tests"
+paths = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*"]
+budget_lines = 60
+reason = "Set by sprawl init 2026-11-29: current size plus 15%. Owner to review."
+
+[[module]]
+name = "plugin"
+paths = ["plugin/**"]
+budget_lines = 84
+reason = "Set by sprawl init 2026-11-29: current size plus 15%. Owner to review."
+owns = "Read the justfile mapping and deliver a test recipe reminder to the calling agent."
+capabilities = []
+consumers = []
+
+[[module]]
+name = "unassigned"
+paths = []
+budget_lines = 0
+reason = "Set by sprawl init 2026-11-29: current size plus 15%. Owner to review."

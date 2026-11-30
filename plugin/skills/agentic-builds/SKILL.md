@@ -1,0 +1,34 @@
+---
+name: agentic-builds
+description: Use when planning or running repository verification, handing checks to an implementer, adopting just, routing builds and tests to scratch, or defining cleanup and agent reminders.
+---
+
+## Hand off repository verification
+
+Use the repository's existing checks when planning or verifying a change. With a planning plugin, put the handoff below in its verification steps. When using this skill on its own, put the same handoff in the plan or task brief.
+
+1. Read the repository and package instructions, contributor docs, and CI definitions for the required checks. When a relevant justfile exists in the checkout, run `just --list` in its directory or use `just --justfile <path> --list`. Inspect the selected recipes and their dependencies to see what they cover. Prefer the declared gate and reuse relevant recipes by their actual names.
+2. For checks without a suitable recipe, use the existing native command or the applicable verification step from CI. Keep its working directory, arguments, and environment. Mark a check absent if you find no command for it. If discovery fails, record the error and leave that part of the handoff unresolved.
+3. Include DocGraph or Agentic Sprawl only when repository guidance, configuration, recipes, or CI show adoption. Look for `DOCGRAPH.md` or `docgraph.toml` for DocGraph and `agentic-sprawl.toml`, `sprawl.toml`, or `growth.toml` for Agentic Sprawl. Use the repository's documented command. Record whether the check must run and which findings can block completion. If a selected gate already runs either check, list it under that gate.
+4. Hand off each command with its working directory, setup or environment, source path, required or advisory status, and expected result. Mark discovery-only entries as planned. After execution, record the exit status and relevant output. Distinguish passed, failed, unavailable, and absent checks. Completion remains unverified whenever a required gate has no passing result. Use narrower checks to diagnose the problem, then rerun the required gate.
+
+## Set up build and test recipes
+
+Trace the commands contributors and CI use today. Keep the tools, inputs, exit status, and output paths. Expose the operations the project supports and preserve recipe names that callers already use. Common names include `check` for full local verification, `test` for tests, `build` for producing an artifact, and `install` for installation. Forward arguments separately and run each recipe from a fresh checkout before documenting it.
+
+Give each operation people run on its own a named recipe. Run it through the project's existing environment wrapper so it works in a fresh shell. Keep setup, verification, source edits, and installation as separate operations. Compose the existing checks into the local or CI gate. Pick the matching [project examples](references/recipes.md) and keep the project's native tools and conventions.
+
+When asked to propose agent permissions, start with the project's verified `just` entry points. Inspect each recipe and its forwarded arguments so the proposal reflects what the command can do.
+
+For disk-heavy work, let an ignored `.env.just` select a writable `BUILD_SCRATCH_ROOT`. A configured but unavailable location should produce an actionable error. Keep ordinary defaults portable when no root is configured. Give each invocation a private temp directory. Export TMPDIR before starting child processes. Pass pytest a unique child directory if using --basetemp. Put reusable compiler output in a checkout-specific directory that survives the temp sweep. Leave dependency cache maintenance to the owning tool.
+
+Document what `just clean` removes. For a shared scratch disk, mark each owned run and hold a lock for its lifetime. Clean only marked, unlocked runs for the project. Verify repeat cleanup, concurrent sibling builds, and the resulting artifact. When storage fills, check free inodes as well as bytes on the failing path.
+
+For the optional pytest reminder, place this comment immediately above the existing variadic recipe in the root justfile:
+
+```just
+# agentic-builds: pytest
+test *args:
+```
+
+Keep its existing recipe body. Verify a focused selector containing spaces reaches pytest intact. The installed plugin reads the mapping for direct pytest calls issued from the justfile directory. Contributors run the same recipes without installing a plugin.
