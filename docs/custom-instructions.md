@@ -21,6 +21,10 @@ available through its documented skill mechanism.
   recipe with `# agentic-builds: pytest`, use that recipe for focused
   pytest runs and pass each argument separately. Keep a quoted selector such
   as `'one or two'` together.
+- When handing work to an implementer, list the checks this repository
+  requires, where to run them, and what counts as a pass. Include Agentic
+  Docs or Agentic Sprawl when the project uses them. After running the
+  checks, record their results and identify any that still need to run.
 - When asked to adopt just, trace the commands contributors and CI already
   use. Preserve the native tools, working directory, arguments, environment,
   exit status, and output paths. Add recipes for operations the project
