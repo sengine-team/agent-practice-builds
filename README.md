@@ -15,8 +15,8 @@ points agents to the project's test recipe.
   space, and checking cleanup.
 - [Platform setup](docs/manual.md#run-on-linux-macos-or-wsl) covers Linux,
   macOS, and WSL 2.
-- [Installation](docs/install.md) covers Claude Code, Codex, Grok, and
-  Antigravity.
+- [Installation](docs/install.md) covers Windows, macOS, and Linux, with direct CLI commands
+  and optional setup using mise or just.
 - [Custom agent instructions](docs/custom-instructions.md) are ready to copy
   into another agent's project instructions.
 - [Skill](plugin/skills/agentic-builds/SKILL.md) contains the checklist that

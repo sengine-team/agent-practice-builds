@@ -8,14 +8,63 @@ last_verified: 2026-11-29
 
 To clone the [Agentic Builds repository](https://github.com/sengine-team/agentic-builds),
 authenticate Git with a GitHub account that has access to the private repository.
-Run the install recipe from the checkout root.
-You need `just` and your agent's CLI on `PATH`. The optional pytest reminder
-also needs `python3` with Python 3.10 or later on the host's `PATH`.
+Install Git and the CLI for the agent you use, then open a terminal in the same
+environment as that agent. Clone once and keep the checkout available to the
+local marketplace.
 
-Install `just` and the agent CLI in the environment where the agent will
-run. For a WSL agent, run the install recipe from inside the same WSL
-distribution. Check the [platform setup](manual.md#run-on-linux-macos-or-wsl)
-for `just` installation and scratch settings.
+```sh
+git clone https://github.com/sengine-team/agentic-builds.git
+cd agentic-builds
+```
+
+## Install directly without mise or just
+
+These commands work from the checkout root and bypass the shell recipes.
+For a native Windows agent, use PowerShell. For a WSL agent, clone and
+install inside its WSL distribution. Run only the commands for your host.
+
+| Agent | Commands in order |
+| --- | --- |
+| Claude Code | `claude plugin marketplace add ./` then `claude plugin install agentic-builds@agentic-builds-local` |
+| Codex | `codex plugin marketplace add ./` then `codex plugin add agentic-builds@agentic-builds-local` |
+| Grok | `grok plugin install ./plugin --trust` |
+| Antigravity | `agy plugin install ./plugin` |
+
+The skill works without Python. To enable the optional reminder, run
+`python3 --version` in the agent's environment and check for Python 3.10
+or newer. The hook invokes the executable named `python3`. On Windows,
+having only the `py` launcher does not satisfy that requirement.
+
+## Run recipes with mise
+
+Use the recipes from a Linux, macOS, or WSL shell. On macOS with Homebrew,
+run `brew install mise`. On Linux or inside WSL, install mise for your user:
+
+```sh
+installer=$(mktemp)
+curl -fsSL https://mise.run -o "$installer" && sh "$installer"
+rm "$installer"
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+From the checkout, run the following commands. Replace `codex` with your
+agent from the table below. The explicit tool version works without changing
+your shell startup files or selecting a global version.
+
+```sh
+mise --version
+mise exec just@1.59.0 -- just --list
+mise exec just@1.59.0 -- just install codex
+```
+
+For persistent shell setup, follow the [mise getting started guide](https://mise.jdx.dev/getting-started.html).
+
+## Run recipes without mise
+
+On macOS, run `brew install just`. On Linux or inside WSL, install the
+`just` package using [the instructions for your distribution](https://just.systems/man/en/packages.html).
+Check `just --version`, then use the table below. Leave `BUILD_SCRATCH_ROOT`
+unset for ordinary installs. See the [manual](manual.md) for optional Linux scratch storage.
 
 ## Choose your agent
 
