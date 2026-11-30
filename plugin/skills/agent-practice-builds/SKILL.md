@@ -1,5 +1,5 @@
 ---
-name: agentic-builds
+name: agent-practice-builds
 description: Use when planning or running repository verification, handing checks to an implementer, adopting just, routing builds and tests to scratch, or defining cleanup and agent reminders.
 ---
 
@@ -9,7 +9,7 @@ Use the repository's existing checks when planning or verifying a change. With a
 
 1. Read the repository and package instructions, contributor docs, and CI definitions for the required checks. When a relevant justfile exists in the checkout, run `just --list` in its directory or use `just --justfile <path> --list`. Inspect the selected recipes and their dependencies to see what they cover. Prefer the declared gate and reuse relevant recipes by their actual names.
 2. For checks without a suitable recipe, use the existing native command or the applicable verification step from CI. Keep its working directory, arguments, and environment. Mark a check absent if you find no command for it. If discovery fails, record the error and leave that part of the handoff unresolved.
-3. Include Agentic Docs or Agentic Sprawl only when repository guidance, configuration, recipes, or CI show adoption. Look for `AGENTIC-DOCS.md` or `agentic-docs.toml` for Agentic Docs and `DOCGRAPH.md` or `docgraph.toml` for existing Docgraph setups and `agentic-sprawl.toml`, `sprawl.toml`, or `growth.toml` for Agentic Sprawl. Use the repository's documented command. Record whether the check must run and which findings can block completion. If a selected gate already runs either check, list it under that gate.
+3. Include Agent Practice Docs or Agent Practice Sprawl only when repository guidance, configuration, recipes, or CI show adoption. Look for `AGENT-PRACTICE-DOCS.md` or `agent-practice-docs.toml` for Agent Practice Docs and `DOCGRAPH.md` or `docgraph.toml` for separate DocGraph setups, and `agent-practice-sprawl.toml` for Agent Practice Sprawl. Use the repository's documented command. Record whether the check must run and which findings can block completion. If a selected gate already runs either check, list it under that gate.
 4. Hand off each command with its working directory, setup or environment, source path, required or advisory status, and expected result. Mark discovery-only entries as planned. After execution, record the exit status and relevant output. Distinguish passed, failed, unavailable, and absent checks. Completion remains unverified whenever a required gate has no passing result. Use narrower checks to diagnose the problem, then rerun the required gate.
 
 ## Set up build and test recipes
@@ -27,7 +27,7 @@ Document what `just clean` removes. For a shared scratch disk, mark each owned r
 For the optional pytest reminder, place this comment immediately above the existing variadic recipe in the root justfile:
 
 ```just
-# agentic-builds: pytest
+# agent-practice-builds: pytest
 test *args:
 ```
 

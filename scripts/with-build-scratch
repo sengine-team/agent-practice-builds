@@ -30,7 +30,7 @@ else
 	printf 'build scratch: flock is required when BUILD_SCRATCH_ROOT is set\n' >&2
 	exit 1
 fi
-if run_dir=$(mktemp -d "$scratch_root/agentic-builds.XXXXXXXX"); then
+if run_dir=$(mktemp -d "$scratch_root/agent-practice-builds.XXXXXXXX"); then
 	:
 else
 	printf 'build scratch: cannot create a private run directory under %s\n' "$scratch_root" >&2

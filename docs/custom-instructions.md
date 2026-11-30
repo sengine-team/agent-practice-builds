@@ -4,13 +4,13 @@ status: active
 last_verified: 2026-11-29
 ---
 
-# Use Agentic Builds with another agent
+# Use Agent Practice Builds with another agent
 
 Copy the block below into the project instructions your agent loads. If it
 only accepts session instructions, paste the block at the start of the
 session. The block gives the agent the core workflow. It is self-contained
 and requires no plugin. If your agent can load skill files directly, you
-can also make the [skill file](../plugin/skills/agentic-builds/SKILL.md)
+can also make the [skill file](../plugin/skills/agent-practice-builds/SKILL.md)
 available through its documented skill mechanism.
 
 ```markdown
@@ -18,12 +18,12 @@ available through its documented skill mechanism.
 
 - Read the repository's justfile before running build, test, install, or
   cleanup commands. Use its documented recipes. If it maps pytest to a
-  recipe with `# agentic-builds: pytest`, use that recipe for focused
+  recipe with `# agent-practice-builds: pytest`, use that recipe for focused
   pytest runs and pass each argument separately. Keep a quoted selector such
   as `'one or two'` together.
 - When handing work to an implementer, list the checks this repository
-  requires, where to run them, and what counts as a pass. Include Agentic
-  Docs or Agentic Sprawl when the project uses them. After running the
+  requires, where to run them, and what counts as a pass. Include Agent Practice
+  Docs or Agent Practice Sprawl when the project uses them. After running the
   checks, record their results and identify any that still need to run.
 - When asked to adopt just, trace the commands contributors and CI already
   use. Preserve the native tools, working directory, arguments, environment,

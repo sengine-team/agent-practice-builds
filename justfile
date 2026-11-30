@@ -17,11 +17,11 @@ test:
 
 # Check indexed documentation.
 docs:
-    agentic-docs check --strict
+    agent-practice-docs check --strict
 
 # Compare the current code against the Sprawl baseline.
 sprawl *ARGS:
-    @sprawl check --no-update "$@"
+    @agent-practice-sprawl check --no-update "$@"
 
 # Run tests and both repository checks.
 check: test docs sprawl
@@ -31,4 +31,4 @@ ci: check
 
 # Reclaim completed test runs on the configured scratch disk.
 clean:
-    @scripts/clean-build-scratch agentic-builds
+    @scripts/clean-build-scratch agent-practice-builds

@@ -4,17 +4,17 @@ status: active
 last_verified: 2026-11-29
 ---
 
-# Install the Agentic Builds plugin
+# Install the Agent Practice Builds plugin
 
-To clone the [Agentic Builds repository](https://github.com/sengine-team/agentic-builds),
+To clone the [Agent Practice Builds repository](https://github.com/sengine-team/agent-practice-builds),
 authenticate Git with a GitHub account that has access to the private repository.
 Install Git and the CLI for the agent you use, then open a terminal in the same
 environment as that agent. Clone once and keep the checkout available to the
 local marketplace.
 
 ```sh
-git clone https://github.com/sengine-team/agentic-builds.git
-cd agentic-builds
+git clone https://github.com/sengine-team/agent-practice-builds.git
+cd agent-practice-builds
 ```
 
 ## Install directly without mise or just
@@ -29,14 +29,19 @@ Replace `codex` with `claude`, `grok`, or `agy` as needed. The installer
 uses the agent CLI already on your PATH. Choosing `grok` grants trust to
 the local plugin. After installation, start a fresh agent session.
 
+If you already use Builds, replace its previous plugin registration with
+the canonical entry for your host below. Point the registration to the new
+checkout and remove the previous marketplace entry if your host has one.
+Update annotated justfiles to use `# agent-practice-builds: pytest`.
+
 The equivalent CLI commands work from the checkout root and bypass the shell recipes.
 For a native Windows agent, use PowerShell. For a WSL agent, clone and
 install inside its WSL distribution. Run only the commands for your host.
 
 | Agent | Commands in order |
 | --- | --- |
-| Claude Code | `claude plugin marketplace add ./` then `claude plugin install agentic-builds@agentic-builds-local` |
-| Codex | `codex plugin marketplace add ./` then `codex plugin add agentic-builds@agentic-builds-local` |
+| Claude Code | `claude plugin marketplace add ./` then `claude plugin install agent-practice-builds@agent-practice-builds-local` |
+| Codex | `codex plugin marketplace add ./` then `codex plugin add agent-practice-builds@agent-practice-builds-local` |
 | Grok | `grok plugin install ./plugin --trust` |
 | Antigravity | `agy plugin install ./plugin` |
 
@@ -82,8 +87,8 @@ Run one command for the agent you use.
 
 | Agent | Command | What the recipe does |
 | --- | --- | --- |
-| Claude Code | `just install claude` | Installs `agentic-builds` from this checkout's marketplace. |
-| Codex | `just install codex` | Registers this checkout as a marketplace, then adds `agentic-builds@agentic-builds-local`. |
+| Claude Code | `just install claude` | Installs `agent-practice-builds` from this checkout's marketplace. |
+| Codex | `just install codex` | Registers this checkout as a marketplace, then adds `agent-practice-builds@agent-practice-builds-local`. |
 | Grok | `just install grok` | Installs the local `plugin/` directory with `--trust`. |
 | Antigravity | `just install agy` | Installs the local `plugin/` directory. |
 
@@ -93,7 +98,7 @@ explicitly grants trust to this local plugin.
 
 ## Check the skill and reminder
 
-1. Start a fresh session. Ask the agent to use the `agentic-builds`
+1. Start a fresh session. Ask the agent to use the `agent-practice-builds`
    skill and check that it can find it.
 2. To try the optional reminder, [annotate a pytest recipe](manual.md#point-agents-to-the-pytest-recipe)
    in a project with pytest installed. Ask the agent to run the following
@@ -106,7 +111,7 @@ explicitly grants trust to this local plugin.
    arguments. In Antigravity, check the next model invocation in the same
    conversation.
 
-If the install fails, check that you ran it from the Agentic Builds
+If the install fails, check that you ran it from the Agent Practice Builds
 checkout and that the named CLI is on `PATH`. If the skill loads but the
 reminder stays quiet, check the host's hook controls and the
 [annotation and command requirements](manual.md#point-agents-to-the-pytest-recipe).

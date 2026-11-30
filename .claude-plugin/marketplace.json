@@ -1,11 +1,11 @@
 {
-  "name": "agentic-builds-local",
+  "name": "agent-practice-builds-local",
   "owner": {
     "name": "sengine-team"
   },
   "plugins": [
     {
-      "name": "agentic-builds",
+      "name": "agent-practice-builds",
       "source": "./plugin"
     }
   ],

@@ -28,7 +28,7 @@ suite. Run `just test -k 'one or two' -v` to pass a selector containing
 spaces. The variadic parameter and `"$@"` keep each shell argument intact.
 
 If the project opts into the plugin's pytest reminder, put
-`# agentic-builds: pytest` immediately above the existing variadic test
+`# agent-practice-builds: pytest` immediately above the existing variadic test
 recipe. Keep its command, including any wrapper that sets up scratch space.
 
 ## Python with uv, Ruff, basedpyright, and pytest
@@ -221,20 +221,20 @@ test:
 check: format-check lint test
 ```
 
-If the project already uses Agentic Docs or Agentic Sprawl, expose those operations
+If the project already uses Agent Practice Docs or Agent Practice Sprawl, expose those operations
 too. Add existing documentation, growth, or integration checks to the gate
-that owns them. The Agentic Sprawl recipe uses positional arguments so options stay
+that owns them. The Agent Practice Sprawl recipe uses positional arguments so options stay
 separate. Add `set positional-arguments` if the justfile lacks it.
 
 ```just
 docs:
-    agentic-docs check --strict
+    agent-practice-docs check --strict
 
-agentic-sprawl *args:
-    agentic-sprawl check --no-update "$@"
+agent-practice-sprawl *args:
+    agent-practice-sprawl check --no-update "$@"
 ```
 
-Run `just agentic-sprawl` for the default check or `just agentic-sprawl --format json` when
+Run `just agent-practice-sprawl` for the default check or `just agent-practice-sprawl --format json` when
 another tool needs to read the result.
 
 ## Mixed repositories with package justfiles

@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 HOOK = Path(__file__).resolve().parents[1] / "plugin/hooks/remind.py"
-MAPPING = "# agentic-builds: pytest\nverify-tests *args:\n    pytest \"$@\"\n"
+MAPPING = "# agent-practice-builds: pytest\nverify-tests *args:\n    pytest \"$@\"\n"
 
 
 class ReminderTests(unittest.TestCase):
@@ -46,7 +46,8 @@ class ReminderTests(unittest.TestCase):
         self.assertEqual(self.invoke(event, "--deliver"), {})
 
     def test_opt_out_and_ambiguous_maps(self):
-        for body in ("test *args:\n", MAPPING + MAPPING):
+        legacy_mapping = MAPPING.replace("agent-practice-builds", "agentic-builds")
+        for body in ("test *args:\n", MAPPING + MAPPING, legacy_mapping):
             self.justfile.write_text(body)
             self.assertEqual(self.invoke({"tool_input": {"command": "pytest"}}), {})
 

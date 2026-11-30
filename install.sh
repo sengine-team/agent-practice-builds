@@ -24,10 +24,10 @@ fi
 
 root=$(CDPATH='' cd -P "$(dirname "$0")" && pwd -P)
 case "$1" in
-claude) exec claude plugin install agentic-builds --marketplace "$root" ;;
+claude) exec claude plugin install agent-practice-builds --marketplace "$root" ;;
 codex)
 	codex plugin marketplace add "$root"
-	exec codex plugin add agentic-builds@agentic-builds-local
+	exec codex plugin add agent-practice-builds@agent-practice-builds-local
 	;;
 grok) exec grok plugin install "$root/plugin" --trust ;;
 agy) exec agy plugin install "$root/plugin" ;;

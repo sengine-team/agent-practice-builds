@@ -4,7 +4,7 @@ status: active
 last_verified: 2026-11-29
 ---
 
-# Agentic Builds manual
+# Agent Practice Builds manual
 
 Put the commands your project already uses behind `just` recipes. Start with
 one working recipe and add scratch storage where disk use warrants it. Anyone
@@ -63,13 +63,13 @@ Run `just test` for the suite and `just test -k 'one or two' -v` for a focused
 run. The shell passes the selector as one argument through `"$@"`. In a
 project that gives `test` a different name, use that name throughout.
 
-See the [skill's recipe examples](../plugin/skills/agentic-builds/references/recipes.md)
+See the [skill's recipe examples](../plugin/skills/agent-practice-builds/references/recipes.md)
 for more ways to wrap existing project commands.
 
 ## Hand verification to an implementer
 
-Use the Agentic Builds skill to find the repository's existing checks
-before writing the verification steps. With Agentic Builds alone,
+Use the Agent Practice Builds skill to find the repository's existing checks
+before writing the verification steps. With Agent Practice Builds alone,
 record the commands in your plan or task brief. With a planning plugin,
 ask it to use the skill's “Hand off repository verification” section in its
 verification steps.
@@ -79,7 +79,7 @@ For example, if CI runs `make verify`, keep its working directory, arguments,
 and environment. Record the CI file that declares it.
 
 In this repository, `AGENTS.md` requires `just ci` from the checkout root.
-That recipe already runs the tests, Agentic Docs, and Agentic Sprawl. Other repositories
+That recipe already runs the tests, Agent Practice Docs, and Agent Practice Sprawl. Other repositories
 include those tools only if they have adopted them.
 
 Record whether each check is required, what it should report, and whether
@@ -109,7 +109,7 @@ On Linux, the scratch scripts use util-linux `flock` and a compatible
 needs GNU-compatible `test -O`, `test -ef`, and `rm --one-file-system`.
 
 1. Copy both [scratch scripts](../scripts/) and keep them executable.
-2. Replace the prefix `agentic-builds` in the wrapper with your project's
+2. Replace the prefix `agent-practice-builds` in the wrapper with your project's
    name. Pass the same name to the cleanup script in the `clean` recipe.
 
 For the Python example, invoke the wrapper inside the test recipe:
@@ -152,7 +152,7 @@ the root justfile. Keep the existing recipe body, including any scratch
 wrapper.
 
 ```just
-# agentic-builds: pytest
+# agent-practice-builds: pytest
 test *args:
 ```
 

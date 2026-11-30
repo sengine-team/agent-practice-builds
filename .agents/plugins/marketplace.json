@@ -1,11 +1,11 @@
 {
-  "name": "agentic-builds-local",
+  "name": "agent-practice-builds-local",
   "interface": {
-    "displayName": "Agentic Builds"
+    "displayName": "Agent Practice Builds"
   },
   "plugins": [
     {
-      "name": "agentic-builds",
+      "name": "agent-practice-builds",
       "source": {
         "source": "local",
         "path": "./plugin"

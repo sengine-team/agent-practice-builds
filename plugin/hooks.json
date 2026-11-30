@@ -1,5 +1,5 @@
 {
-  "agentic-builds": {
+  "agent-practice-builds": {
     "PreToolUse": [
       {
         "matcher": "run_command",

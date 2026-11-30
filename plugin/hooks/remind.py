@@ -9,7 +9,7 @@ from tempfile import NamedTemporaryFile
 from uuid import UUID
 from pathlib import Path
 
-MAPPING = re.compile(r"^# agentic-builds: pytest[ \t]*\n([A-Za-z_][\w-]*)[ \t]+\*\w+[ \t]*:", re.M)
+MAPPING = re.compile(r"^# agent-practice-builds: pytest[ \t]*\n([A-Za-z_][\w-]*)[ \t]+\*\w+[ \t]*:", re.M)
 
 
 def reminder(command: str, cwd: Path) -> str | None:
@@ -52,7 +52,7 @@ def handle(event: dict) -> dict:
 
 def agy_pending(event: dict) -> Path:
     conversation = str(UUID(event["conversationId"]))
-    directory = Path(os.environ.get("PLUGIN_DATA") or Path.home() / ".cache/agentic-builds")
+    directory = Path(os.environ.get("PLUGIN_DATA") or Path.home() / ".cache/agent-practice-builds")
     return directory / (conversation + ".reminder")
 
 
