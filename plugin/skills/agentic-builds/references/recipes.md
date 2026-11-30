@@ -221,14 +221,14 @@ test:
 check: format-check lint test
 ```
 
-If the project already uses DocGraph or Agentic Sprawl, expose those operations
+If the project already uses Agentic Docs or Agentic Sprawl, expose those operations
 too. Add existing documentation, growth, or integration checks to the gate
 that owns them. The Agentic Sprawl recipe uses positional arguments so options stay
 separate. Add `set positional-arguments` if the justfile lacks it.
 
 ```just
 docs:
-    docgraph check --strict
+    agentic-docs check --strict
 
 agentic-sprawl *args:
     agentic-sprawl check --no-update "$@"

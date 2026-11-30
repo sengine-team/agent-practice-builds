@@ -1,3 +1,4 @@
 /.docgraph/
 /.env.just
 __pycache__/
+/.agentic-docs/

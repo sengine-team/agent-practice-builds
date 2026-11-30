@@ -17,7 +17,7 @@ test:
 
 # Check indexed documentation.
 docs:
-    docgraph check --strict
+    agentic-docs check --strict
 
 # Compare the current code against the Sprawl baseline.
 sprawl *ARGS:

@@ -79,7 +79,7 @@ For example, if CI runs `make verify`, keep its working directory, arguments,
 and environment. Record the CI file that declares it.
 
 In this repository, `AGENTS.md` requires `just ci` from the checkout root.
-That recipe already runs the tests, DocGraph, and Agentic Sprawl. Other repositories
+That recipe already runs the tests, Agentic Docs, and Agentic Sprawl. Other repositories
 include those tools only if they have adopted them.
 
 Record whether each check is required, what it should report, and whether

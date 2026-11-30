@@ -25,9 +25,8 @@ points agents to the project's test recipe.
 Contributors only need `just` and the project's build and test tools to run
 the recipes. For this repository, run `just test` to exercise the hook with all
 four host event formats. Run `just ci` or `just check` for the full gate, which
-also requires the `docgraph` command from DocGraph and the `sprawl` command
-from Agentic Sprawl v0.1.0 on `PATH`. See the [repository instructions](AGENTS.md)
-before changing indexed docs.
+requires Agentic Docs 0.14 or later and Agentic Sprawl v0.1.0 on `PATH`. See
+the [repository instructions](AGENTS.md) before changing indexed docs.
 
 Agentic Builds is licensed under the [Apache License 2.0](LICENSE).
 See [NOTICE](NOTICE) for attribution.
