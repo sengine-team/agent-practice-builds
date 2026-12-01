@@ -23,7 +23,7 @@ You can adopt Builds on its own. Its skill picks up checks that your repository 
 | Project | Where it fits |
 | --- | --- |
 | [Agent Practice Docs](https://github.com/sengine-team/agent-practice-docs) | Checks indexed documentation. In this checkout, `just docs` runs `agent-practice-docs check --strict` as part of `just ci`. |
-| [Agent Practice Sprawl](https://github.com/sengine-team/agent-practice-sprawl) | Checks code structure against a baseline. In this checkout, `just sprawl` runs `agent-practice-sprawl check --no-update` in observe mode. |
+| [Agent Practice Sprawl](https://github.com/sengine-team/agent-practice-sprawl) | Checks code structure against a baseline. In this checkout, `just agent-practice-sprawl` runs `agent-practice-sprawl check --no-update` in observe mode. |
 | [Agent Practice Architecture](https://github.com/sengine-team/agent-practice-architecture) | Provides design and verification skills. Its own justfile demonstrates the Builds integration by annotating its pytest recipe for focused tests. |
 | [Agent Practice Writing Code](https://github.com/sengine-team/agent-practice-writing-code) | Supplies language-specific implementation and checking practices. Builds can expose a project's resulting lint and test commands through recipes. |
 | [Agent Practice Diagramming](https://github.com/sengine-team/agent-practice-diagramming) | Supplies diagramming skills independently. The Builds installer and checks have no diagramming dependency. |

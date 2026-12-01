@@ -19,12 +19,12 @@ test:
 docs:
     agent-practice-docs check --strict
 
-# Compare the current code against the Sprawl baseline.
-sprawl *ARGS:
+# Compare the current code against the Agent Practice Sprawl baseline.
+agent-practice-sprawl *ARGS:
     @agent-practice-sprawl check --no-update "$@"
 
 # Run tests and both repository checks.
-check: test docs sprawl
+check: test docs agent-practice-sprawl
 
 # Full local and CI gate.
 ci: check
