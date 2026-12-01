@@ -94,6 +94,11 @@ assumes the package defines each script shown. Have the project's Node
 version and npm on `PATH`. See [npm's clean install guide](https://docs.npmjs.com/cli/v11/commands/npm-ci/).
 
 ```just
+set positional-arguments
+
+default:
+    @just --list --unsorted
+
 setup:
     npm ci
 
@@ -109,14 +114,19 @@ format:
 typecheck:
     npm run typecheck
 
-test:
-    npm test
+test *args:
+    npm test -- "$@"
 
 build:
     npm run build
 
 check: lint format-check typecheck test
 ```
+
+In a new checkout, bare `just` lists recipes and leaves installed modules in
+place. For a test script that runs `node --test`, compare
+`just test one.test.js` with `just test`. The first runs the selected file
+and the second discovers the suite.
 
 Keep the project's existing package manager, script names, and Node
 version wrapper in every recipe. If the project uses mise, for example,
@@ -262,3 +272,171 @@ check: check-api check-web
 
 Use `ci: check` when CI and the local gate run the same checks. If CI has a
 different scope, give it its own dependencies.
+
+## Worked build decisions
+
+### Which command can close a verification handoff?
+
+A contributor changes how the hook handles a quoted test selector. In the
+Agent Practice Builds checkout, `just test` runs the host-event tests.
+The root justfile defines `ci: check` and `check: test docs sprawl`.
+Use `just test` while editing for a shorter feedback loop. Record
+`just ci` from the checkout root as the required handoff. Its extra cost buys
+two checks the test run skips. If the host tests pass but the strict docs
+check exits nonzero, report the tests as passing and CI as failed. Rerun
+CI after the fix. Run `just --show check` to verify that the dependency list
+still matches the handoff.
+
+### Can cleanup run while another build is active?
+
+Two test invocations share a scratch root. One has finished. The other still
+uses its temporary files. Both directories carry the same project prefix and
+marker, so neither detail tells the cleaner which run has finished. The
+wrapper holds an exclusive directory lock during the command. The cleaner
+tries that lock without waiting. This lets cleanup finish promptly, at the
+cost of retaining the busy directory until a later cleanup.
+
+To check the choice on Linux, run this from the Agent Practice Builds root
+in a shell with `flock`. The example creates its own scratch root.
+
+```sh
+(
+    set -eu
+    BUILD_SCRATCH_ROOT=$(mktemp -d "$PWD/.scratch-example.XXXXXXXX")
+    export BUILD_SCRATCH_ROOT
+    trap 'rm -rf -- "$BUILD_SCRATCH_ROOT"' EXIT
+    sed 's/project=agent-practice-builds/project=agent-practice-builds.api/' \
+        scripts/with-build-scratch > "$BUILD_SCRATCH_ROOT/with-api"
+    sh "$BUILD_SCRATCH_ROOT/with-api" sh -ec 'echo "$TMPDIR" > "$BUILD_SCRATCH_ROOT/api"'
+    scripts/with-build-scratch sh -ec 'echo "$TMPDIR" > "$BUILD_SCRATCH_ROOT/done"'
+    scripts/with-build-scratch sh -ec '
+        finished=$(cat "$BUILD_SCRATCH_ROOT/done")
+        scripts/clean-build-scratch agent-practice-builds
+        test -d "$TMPDIR"
+        test ! -e "$finished"
+        echo "$TMPDIR" > "$BUILD_SCRATCH_ROOT/active"
+    '
+    scripts/clean-build-scratch agent-practice-builds
+    test ! -e "$(cat "$BUILD_SCRATCH_ROOT/active")"
+    test -d "$(cat "$BUILD_SCRATCH_ROOT/api")"
+    scripts/clean-build-scratch agent-practice-builds.api
+    test ! -e "$(cat "$BUILD_SCRATCH_ROOT/api")"
+    scripts/clean-build-scratch agent-practice-builds
+)
+```
+
+The checks run while the second command holds its lock and again after it
+exits. A zero exit covers removal of the finished run, survival of the
+active run, its later removal, and a repeated cleanup. A second project
+whose name shares the prefix survives until its own cleanup runs.
+
+### When can the hook suggest a focused test command?
+
+A host receives `uv run python3 -m pytest -k 'one or two' -v`. In the
+host-event fixture, the project marks a variadic recipe named
+`verify-tests`. Use the marked name and preserve the selector as one
+argument. The expected suggestion is `just verify-tests -k 'one or two' -v`.
+If the justfile contains two marked entries, omit the suggestion. This
+forgoes a reminder until the mapping is clear and avoids guessing which
+recipe the contributor intended. Run `just test` in this checkout.
+The host-event tests check the quoted suggestion across four payload
+shapes and check for an empty response with a duplicated mapping.
+
+### Does a passing consumer test prove the provider ships the named skill?
+
+Agent Practice Architecture sends a standalone PlantUML request to Agent
+Practice Diagramming. Architecture's `test_diagram_handoff` checks that
+three design references contain three qualified skill names. Its package
+check also resolves local Markdown links. A provider can rename a skill
+while both consumer checks still pass.
+
+For a Codex handoff, check the consumer text against the provider's plugin
+name and shipped skill names. This small check costs a read of the provider
+revision. It answers whether the documented names match that package.
+Rendering a diagram or loading the plugin in a host requires a separate test.
+
+To repeat this case, start in the Builds checkout with sibling Git checkouts
+named `agent-practice-architecture` and `agent-practice-diagramming`. Use
+Linux with Git, tar, Bash, Python 3, just, uv, and access to pytest through
+uv. The sample reads the two recorded commits. It creates a temporary copy
+of Architecture so its tests and dependency cache stay in the Builds checkout.
+
+```python
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+consumer = Path("../agent-practice-architecture").resolve()
+provider = Path("../agent-practice-diagramming").resolve()
+consumer_rev = "f488ca88a6994d544e21c205f2b5119b8cbb5df2"
+provider_rev = "824ffa9e79036bfbff5f46df4679527dc2806095"
+
+def provider_file(path):
+    return subprocess.check_output(
+        ["git", "-C", provider, "show", f"{provider_rev}:{path}"], text=True
+    )
+
+with tempfile.TemporaryDirectory(dir=".") as temp:
+    root = Path(temp).resolve()
+    archive = subprocess.check_output(["git", "-C", consumer, "archive", consumer_rev])
+    subprocess.run(["tar", "-xC", root], input=archive, check=True)
+    env = dict(os.environ, TMPDIR=str(root), UV_CACHE_DIR=str(root / ".uv-cache"),
+               UV_PYTHON_DOWNLOADS="never")
+    env.pop("BUILD_SCRATCH_ROOT", None)
+    selector = "plugin/tests/test_diagram_handoff.py::test_diagram_handoff"
+    subprocess.run(["just", "test", selector], cwd=root, env=env, check=True)
+    subprocess.run(["just", "ci"], cwd=root, env=env, check=True)
+
+    manifest = json.loads(provider_file("plugin/.codex-plugin/plugin.json"))
+    plugin = manifest["name"]
+    skills = Path("plugin") / manifest["skills"]
+    reference = root / "plugin/skills/design-programmatic-interfaces/references/drawing-designs.md"
+    handoff = reference.read_text()
+    for skill in ("explain-with-plantuml", "illustrate-doc", "scan-diagrams"):
+        assert f"`{plugin}:{skill}`" in handoff
+        frontmatter = provider_file(skills / skill / "SKILL.md").split("---", 2)[1]
+        assert f"name: {skill}" in frontmatter.splitlines()
+        print(f"Matched {plugin}:{skill}")
+```
+
+Use `python3` with assertions enabled. Expect one focused test, two tests
+under `just ci`, and three matched names. If the provider revision is
+unavailable, record the consumer result and leave the package match
+unverified. Keep this comparison in the handoff when a change affects the
+shared names.
+
+### Can a host and its project migrate on different days?
+
+The Builds rename changed the comment a project's justfile uses to opt
+into pytest reminders. The host supplies the hook and the repository
+supplies the comment. Check all four pairs before deciding whether their
+owners need a coordinated switch. These results use a Codex-shaped shell
+event for `pytest -k one -q` and one marked recipe named `verify-tests`.
+
+| Hook revision | Project marker | Hook output |
+| --- | --- | --- |
+| `c7f27df` | `# agentic-builds: pytest` | Suggests `just verify-tests -k one -q` |
+| `c7f27df` | `# agent-practice-builds: pytest` | Empty |
+| `5166362` | `# agentic-builds: pytest` | Empty |
+| `5166362` | `# agent-practice-builds: pytest` | Suggests `just verify-tests -k one -q` |
+
+To repeat the check, use a disposable pytest project with two tests named
+`test_one` and `test_other`. Set `set positional-arguments` in its justfile.
+Put the indicated comment immediately above `verify-tests *args:` and have
+that recipe run the project's pytest command with `"$@"`. From the Builds
+checkout, export each hook with `git show REV:plugin/hooks/remind.py`,
+substituting the revision from the table and redirecting stdout to a file.
+From the fixture directory, pipe the following event to `python3 -I` with
+the exported hook path as its script argument.
+
+```json
+{"tool_input":{"cmd":"pytest -k one -q"}}
+```
+
+In every pairing, also run `just verify-tests -k one -q`. Expect one pass
+and one deselection. Teams can stagger the updates if they can use that
+explicit command while the reminder is quiet. Teams that rely on the hint
+should change the registration and marker together and verify the suggestion
+in a fresh session. This fixture exercises hook output and argument forwarding.

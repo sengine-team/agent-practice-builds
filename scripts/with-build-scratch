@@ -30,7 +30,8 @@ else
 	printf 'build scratch: flock is required when BUILD_SCRATCH_ROOT is set\n' >&2
 	exit 1
 fi
-if run_dir=$(mktemp -d "$scratch_root/agent-practice-builds.XXXXXXXX"); then
+project=agent-practice-builds
+if run_dir=$(mktemp -d "$scratch_root/$project.XXXXXXXX"); then
 	:
 else
 	printf 'build scratch: cannot create a private run directory under %s\n' "$scratch_root" >&2
@@ -38,4 +39,11 @@ else
 fi
 
 export TMPDIR="$run_dir"
-exec /usr/bin/env flock --exclusive "$run_dir" sh -ec ": > \"\$1/.build-scratch-run\"; shift; exec \"\$@\"" sh "$run_dir" "$@"
+# The child shell writes the marker after flock acquires the directory lock.
+# shellcheck disable=SC2016
+exec /usr/bin/env flock --exclusive "$run_dir" sh -ec '
+	project=$1
+	shift
+	printf "%s\n" "$project" > "$TMPDIR/.build-scratch-project"
+	exec "$@"
+' sh "$project" "$@"

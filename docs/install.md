@@ -34,6 +34,13 @@ the canonical entry for your host below. Point the registration to the new
 checkout and remove the previous marketplace entry if your host has one.
 Update annotated justfiles to use `# agent-practice-builds: pytest`.
 
+Hosts and project checkouts can update at different times. An old hook reads
+`# agentic-builds: pytest`. The current hook reads
+`# agent-practice-builds: pytest`. A mixed pair gives no suggestion. During
+the transition, run the annotated recipe by name and keep its existing test
+command. In a fresh session after both updates, issue a direct pytest call
+from the justfile directory and check that the suggestion names that recipe.
+
 The equivalent CLI commands work from the checkout root and bypass the shell recipes.
 For a native Windows agent, use PowerShell. For a WSL agent, clone and
 install inside its WSL distribution. Run only the commands for your host.

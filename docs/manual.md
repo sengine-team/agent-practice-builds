@@ -106,10 +106,10 @@ the configured root is unusable.
 
 On Linux, the scratch scripts use util-linux `flock` and a compatible
 `mktemp -d`. Cleanup uses `/dev/fd` to check the locked directory. It also
-needs GNU-compatible `test -O`, `test -ef`, and `rm --one-file-system`.
+needs `cmp` and GNU-compatible `test -O`, `test -ef`, and `rm --one-file-system`.
 
 1. Copy both [scratch scripts](../scripts/) and keep them executable.
-2. Replace the prefix `agent-practice-builds` in the wrapper with your project's
+2. Replace the `project` value `agent-practice-builds` in the wrapper with your project's
    name. Pass the same name to the cleanup script in the `clean` recipe.
 
 For the Python example, invoke the wrapper inside the test recipe:
@@ -131,9 +131,13 @@ directory and let the tool that owns each dependency cache manage it.
 
 Document the cleanup rule in the adopting project. The example wrapper marks
 each run directory and holds a lock while the command runs. Cleanup matches
-the project prefix and removes only marked directories owned by the current
-user whose lock it can acquire. Completed run directories stay on disk until
-cleanup runs. With the scratch root unset, the example cleanup exits without
+candidates by filename prefix. Under the lock it checks that the directory
+belongs to the current user and the marker contains the exact project name.
+Cleaning `acme` preserves completed runs from `acme.api`.
+The new marker filename also keeps older cleaners from reclaiming new runs.
+Update both scripts together in each adopting project. Older runs with empty
+`.build-scratch-run` markers stay on disk under the new cleaner. Inspect
+those runs separately before removal. With the scratch root unset, the example cleanup exits without
 removing anything.
 
 Use a disposable scratch root to test the rule. Start two overlapping runs
@@ -164,6 +168,11 @@ and `uv run`. It skips help, version checks, and shell syntax such as
 pipelines or redirects. The host still handles execution and approval.
 Antigravity delivers the reminder on the next model invocation in the same
 conversation.
+
+For a parameterized case such as `pytest 'tests/test_api.py::test_status[ok]'`,
+the hook skips the reminder even when the brackets are quoted. Run
+`just test 'tests/test_api.py::test_status[ok]'` directly if the marked
+recipe is named `test`.
 
 If the reminder stays quiet, check the hook's enablement and the shell
 call's working directory. Check that the annotation is flush left and sits

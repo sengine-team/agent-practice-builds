@@ -32,3 +32,21 @@ test *args:
 ```
 
 Keep its existing recipe body. Verify a focused selector containing spaces reaches pytest intact. The installed plugin reads the mapping for direct pytest calls issued from the justfile directory. Contributors run the same recipes without installing a plugin.
+
+## Decide what belongs in the build interface
+
+The [worked cases](references/recipes.md#worked-build-decisions) show how to
+choose a verification gate, test cleanup during a build, and decide whether
+a hook has enough information to suggest a command.
+
+When one repository names a capability shipped by another, trace what the
+consumer test actually reads. If it checks only local text, record the
+provider revision and compare the referenced name with the shipped entry.
+Report the consumer gate and the package match separately. The
+[Architecture and Diagramming example](references/recipes.md#does-a-passing-consumer-test-prove-the-provider-ships-the-named-skill)
+shows what each check establishes.
+
+For a migration with independently updated callers, test both mixed-version
+pairs as well as the two matching pairs. Exercise the underlying recipe in
+each pairing so a missing hint is distinguishable from a broken build.
+See the [worked reminder migration](references/recipes.md#can-a-host-and-its-project-migrate-on-different-days).
