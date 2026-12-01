@@ -46,8 +46,8 @@ class ReminderTests(unittest.TestCase):
         self.assertEqual(self.invoke(event, "--deliver"), {})
 
     def test_opt_out_and_ambiguous_maps(self):
-        legacy_mapping = MAPPING.replace("agent-practice-builds", "agentic-builds")
-        for body in ("test *args:\n", MAPPING + MAPPING, legacy_mapping):
+        unrecognized_mapping = MAPPING.replace("agent-practice-builds", "unrecognized-marker")
+        for body in ("test *args:\n", MAPPING + MAPPING, unrecognized_mapping):
             self.justfile.write_text(body)
             self.assertEqual(self.invoke({"tool_input": {"command": "pytest"}}), {})
 

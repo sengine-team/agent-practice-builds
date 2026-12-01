@@ -2,9 +2,9 @@ Third-party notices for the Agent Practice Builds source repository
 
 Agent Practice Docs supplies the current templates for AGENT-PRACTICE-DOCS.md and agent-practice-docs.toml.
 
-Agentic Docs
+Agent Practice Docs
 
-The Agentic Docs CLI, MCP server, workflow plugin, and writing-docs plugin are licensed under the
+The Agent Practice Docs CLI, MCP server, workflow plugin, and writing-docs plugin are licensed under the
 Apache License, Version 2.0.
 
 The following MIT notice is retained for portions previously distributed
@@ -58,6 +58,6 @@ SOFTWARE.
 
 Sprawl generated project configuration and baseline data.
 
-The following attribution is from Agentic Sprawl (Apache License 2.0):
+The following attribution is from Agent Practice Sprawl (Apache License 2.0):
 Agentic Sprawl
 Copyright 2026 Agentic Sprawl contributors
