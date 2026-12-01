@@ -1,0 +1,10 @@
+' Shared look for the activity pictures.
+skinparam defaultFontName Helvetica
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam ActivityBackgroundColor #F5F7FA
+skinparam ActivityBorderColor #4A6A8A
+skinparam ActivityDiamondBackgroundColor #FFFFFF
+skinparam ActivityDiamondBorderColor #4A6A8A
+skinparam NoteBackgroundColor #FFF8DC
+skinparam NoteBorderColor #B8A060

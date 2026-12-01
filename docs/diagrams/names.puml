@@ -1,0 +1,36 @@
+' Registry of the things the Agent Practice Builds pictures draw.
+' alias | label | technology | kind
+' contributor | Contributor | - | Person
+' host | Coding agent host | Claude Code, Codex, Grok, Antigravity | System_Ext
+' ci | Target project CI | - | System_Ext
+' targetProject | Target project | justfile | System_Ext
+' agentPracticeBuilds | Agent Practice Builds | - | System
+' agentPracticeDocs | Agent Practice Docs | agent-practice-docs CLI | System_Ext
+' agentPracticeSprawl | Agent Practice Sprawl | agent-practice-sprawl CLI | System_Ext
+' installer | install.sh | POSIX sh | Container
+' justfile | justfile | just | Container
+' marketplaces | Marketplace manifests | JSON | Container
+' pluginManifests | Plugin manifests | JSON | Container
+' skill | Skill and recipe examples | Markdown | Container
+' hookRegistration | Hook registration | JSON | Container
+' remind | remind.py | Python 3 | Container
+' scratchWrapper | with-build-scratch | POSIX sh, flock | Container
+' scratchCleaner | clean-build-scratch | POSIX sh, flock | Container
+' hookTests | test_hook.py | Python unittest | Container
+!$contributorLabel = "Contributor"
+!$hostLabel = "Coding agent host"
+!$ciLabel = "Target project CI"
+!$targetProjectLabel = "Target project"
+!$agentPracticeBuildsLabel = "Agent Practice Builds"
+!$agentPracticeDocsLabel = "Agent Practice Docs"
+!$agentPracticeSprawlLabel = "Agent Practice Sprawl"
+!$installerLabel = "install.sh"
+!$justfileLabel = "justfile"
+!$marketplacesLabel = "Marketplace manifests"
+!$pluginManifestsLabel = "Plugin manifests"
+!$skillLabel = "Skill and recipe examples"
+!$hookRegistrationLabel = "Hook registration"
+!$remindLabel = "remind.py"
+!$scratchWrapperLabel = "with-build-scratch"
+!$scratchCleanerLabel = "clean-build-scratch"
+!$hookTestsLabel = "test_hook.py"

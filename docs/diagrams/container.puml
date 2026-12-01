@@ -1,0 +1,44 @@
+@startuml container
+!include <C4/C4_Container>
+!include names.puml
+title Agent Practice Builds: pieces of this repository
+LAYOUT_TOP_DOWN()
+
+Person(contributor, $contributorLabel, "Installs the plugin; runs just ci")
+System_Ext(host, $hostLabel, "claude, codex, grok or agy CLI and its sessions")
+System_Ext(targetProject, $targetProjectLabel, "justfile, Justfile or .justfile in the shell call's directory")
+System_Ext(agentPracticeDocs, $agentPracticeDocsLabel, "agent-practice-docs CLI")
+System_Ext(agentPracticeSprawl, $agentPracticeSprawlLabel, "agent-practice-sprawl CLI")
+
+System_Boundary(agentPracticeBuilds, $agentPracticeBuildsLabel, $link="context.svg") {
+  Container(justfile, $justfileLabel, "just", "Recipes: install, test, docs, agent-practice-sprawl, check, ci, clean")
+  Container(installer, $installerLabel, "POSIX sh", "Checks the host name and CLI, then calls that CLI's plugin install")
+  Container(marketplaces, $marketplacesLabel, "JSON", ".claude-plugin/marketplace.json and .agents/plugins/marketplace.json; both name agent-practice-builds-local with source ./plugin")
+  Container(pluginManifests, $pluginManifestsLabel, "JSON", "plugin/.claude-plugin, plugin/.codex-plugin and plugin/.antigravity-plugin plugin.json; version 0.1.2. Only the Codex manifest names its hooks and skills paths")
+  Container(skill, $skillLabel, "Markdown", "plugin/skills/agent-practice-builds/SKILL.md and references/recipes.md")
+  Container(hookRegistration, $hookRegistrationLabel, "JSON", "plugin/hooks/hooks.json: PreToolUse on Bash, exec_command, shell_command, run_terminal_command. plugin/hooks.json: Antigravity PreToolUse on run_command and PreInvocation --deliver")
+  Container(remind, $remindLabel, "Python 3", "plugin/hooks/remind.py: suggests the annotated recipe for a simple pytest call")
+  Container(hookTests, $hookTestsLabel, "Python unittest", "tests/test_hook.py: runs remind.py with each host's event format")
+  Container(scratchWrapper, $scratchWrapperLabel, "POSIX sh, flock", "scripts/with-build-scratch: private locked TMPDIR per run")
+  Container(scratchCleaner, $scratchCleanerLabel, "POSIX sh, flock", "scripts/clean-build-scratch: removes this project's unlocked marked runs")
+}
+
+Rel(contributor, justfile, "just install <host>, just ci, just clean")
+Rel(justfile, installer, "install")
+Rel(installer, host, "plugin install", "host CLI")
+Rel(host, marketplaces, "Claude and Codex read")
+Rel(marketplaces, pluginManifests, "source ./plugin")
+Rel(host, pluginManifests, "Grok and agy install plugin/ directly")
+Rel(host, skill, "Loads")
+Rel(host, hookRegistration, "Registers")
+Rel(hookRegistration, remind, "python3 -I, timeout 5 s")
+Rel(remind, targetProject, "Reads the pytest marker")
+Rel(justfile, scratchWrapper, "test")
+Rel(scratchWrapper, hookTests, "python3 -B -m unittest discover -s tests")
+Rel(hookTests, remind, "Runs as a subprocess", "JSON on stdin")
+Rel(justfile, scratchCleaner, "clean: agent-practice-builds")
+Rel(justfile, agentPracticeDocs, "docs: check --strict")
+Rel(justfile, agentPracticeSprawl, "agent-practice-sprawl: check --no-update")
+
+SHOW_LEGEND()
+@enduml

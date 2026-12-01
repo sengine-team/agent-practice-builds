@@ -1,0 +1,54 @@
+@startuml scratch-wrapper
+!include style.iuml
+title with-build-scratch: one recipe run (scripts/with-build-scratch)
+
+start
+if (BUILD_SCRATCH_ROOT set?) then (unset)
+  :exec the command unchanged;
+  note right: Normal temporary storage
+  stop
+else (set)
+endif
+if (Value empty?) then (yes)
+  :Error: not an accessible directory: <empty>;
+  :exit 1;
+  stop
+else (no)
+endif
+:Prefix a bare relative path with ./
+and resolve it with cd and pwd -P;
+if (Directory accessible?) then (no)
+  :Error: not an accessible directory;
+  :exit 1;
+  stop
+else (yes)
+endif
+if (flock available?) then (no)
+  :Error: flock is required;
+  :exit 1;
+  stop
+else (yes)
+endif
+:mktemp -d <root>/agent-practice-builds.XXXXXXXX;
+if (Created?) then (no)
+  :Error: cannot create a private run directory;
+  :exit 1;
+  stop
+else (yes)
+endif
+:export TMPDIR=<run dir>;
+:exec flock --exclusive <run dir>;
+note right
+  Lock is held until the
+  command and children exit
+end note
+:Under the lock, write "agent-practice-builds"
+to <run dir>/.build-scratch-project;
+:exec the command;
+:The command's exit status becomes the recipe's;
+note right
+  The run directory stays on disk
+  for clean-build-scratch
+end note
+stop
+@enduml
