@@ -1,39 +1,20 @@
 ---
 kind: guide
 status: active
-last_verified: 2026-11-29
+last_verified: 2026-12-01
 ---
 
 # Agent Practice Builds manual
 
-Put the commands your project already uses behind `just` recipes. Start with
-one working recipe and add scratch storage where disk use warrants it. Anyone
-with `just` and the project's tools can run the recipes.
+This manual explains how to put the commands your project already uses behind
+`just` recipes, and how to use them for verification, scratch storage and
+agent reminders. Start with one working recipe and add the rest when the
+project needs it. Anyone with `just` and the project's tools can run the
+recipes, with or without the plugin.
 
-For agent setup, see [installation](install.md) or
+For a first run in a practice project, follow the [quickstart](quickstart.md).
+To set up an agent, see [installation](install.md) or the
 [custom instructions for other agents](custom-instructions.md).
-
-## Run on Linux, macOS, or WSL
-
-Install `just` and the tools your project's recipes call. Run `just --list`
-from the checkout to see what the project provides. See
-[Just's package instructions](https://just.systems/man/en/packages.html).
-
-| Environment | Setup | Scratch mode |
-| --- | --- | --- |
-| Linux | Install `just` with your distribution's package manager or another method from the package instructions. | Use the [scratch setup below](#put-temporary-build-files-on-a-scratch-disk) on a writable Linux filesystem with util-linux `flock` and the required utilities. |
-| macOS | With Homebrew, run `brew install just`. | Keep `BUILD_SCRATCH_ROOT` unset and use the project's normal temporary storage. Scratch cleanup's `/dev/fd` identity check still needs a native macOS test. |
-| WSL 2 | Install the Linux tools inside the WSL distribution and run recipes from its shell. | Use the Linux scratch setup. Put the checkout and scratch directory on WSL's Linux filesystem. |
-
-In WSL 2, a path under your Linux home directory works for the checkout or
-scratch. Windows-backed paths such as `/mnt/c` have different filesystem
-and permission behavior. See [Microsoft's WSL file storage guidance](https://learn.microsoft.com/en-us/windows/wsl/setup/environment#file-storage)
-and [WSL file permissions](https://learn.microsoft.com/en-us/windows/wsl/file-permissions).
-
-To turn scratch mode off, remove the `BUILD_SCRATCH_ROOT` entry from
-`.env.just` and run `unset BUILD_SCRATCH_ROOT` in your shell. An empty
-setting produces an error. With the setting unset, the wrapper runs the
-project command with its usual temporary storage.
 
 ## Wrap the project's existing commands
 
@@ -89,8 +70,21 @@ every required gate passes.
 
 ## Put temporary build files on a scratch disk
 
-Keep the project's ordinary defaults when no scratch root is configured. To
-opt in on one machine, add `set dotenv-filename := ".env.just"` to the
+Scratch storage is optional and set per machine. With no scratch root
+configured, the wrapper runs the command with the project's ordinary
+temporary storage.
+
+| Environment | Scratch mode |
+| --- | --- |
+| Linux | Supported on a writable Linux filesystem with util-linux `flock` and the utilities listed below. |
+| macOS | Keep `BUILD_SCRATCH_ROOT` unset. Cleanup's `/dev/fd` identity check has not been tested on macOS. |
+| WSL 2 | Use the Linux setup, with the checkout and scratch directory on WSL's Linux filesystem, such as under your Linux home directory. |
+
+Windows-backed paths in WSL, such as `/mnt/c`, behave differently for files
+and permissions. See [Microsoft's WSL file storage guidance](https://learn.microsoft.com/en-us/windows/wsl/setup/environment#file-storage)
+and [WSL file permissions](https://learn.microsoft.com/en-us/windows/wsl/file-permissions).
+
+To opt in on one machine, add `set dotenv-filename := ".env.just"` to the
 justfile, make sure Git ignores `.env.just`, and set the scratch root in
 that file. Create the directory first and make it writable by the account
 running the recipes.
@@ -127,6 +121,12 @@ If you pass pytest `--basetemp`, give it a unique child directory for each
 invocation. Put reusable compiler output in a separate checkout-specific
 directory and let the tool that owns each dependency cache manage it.
 
+To turn scratch mode off, delete the `BUILD_SCRATCH_ROOT` line from
+`.env.just` and run `unset BUILD_SCRATCH_ROOT` in your shell. An empty
+setting produces an error. With the setting unset, the wrapper runs the
+project command with its usual temporary storage, and the cleanup script
+exits without removing anything.
+
 ## Verify what cleanup removes
 
 Document the cleanup rule in the adopting project. The example wrapper marks
@@ -134,11 +134,13 @@ each run directory and holds a lock while the command runs. Cleanup matches
 candidates by filename prefix. Under the lock it checks that the directory
 belongs to the current user and the marker contains the exact project name.
 Cleaning `acme` preserves completed runs from `acme.api`.
+With the scratch root unset, the example cleanup exits without
+removing anything.
+
 The new marker filename also keeps older cleaners from reclaiming new runs.
 Update both scripts together in each adopting project. Older runs with empty
 `.build-scratch-run` markers stay on disk under the new cleaner. Inspect
-those runs separately before removal. With the scratch root unset, the example cleanup exits without
-removing anything.
+those runs separately before removal.
 
 Use a disposable scratch root to test the rule. Start two overlapping runs
 and check that they get distinct directories. Run cleanup while at least one
@@ -161,13 +163,33 @@ test *args:
 ```
 
 From the justfile directory, an agent shell call such as
-`pytest -k 'one or two' -v` gets the suggestion
-`just test -k 'one or two' -v`. The hook uses the name on the annotated recipe
-and supports simple calls through `python -m pytest`, `python3 -m pytest`,
-and `uv run`. It skips help, version checks, and shell syntax such as
-pipelines or redirects. The host still handles execution and approval.
-Antigravity delivers the reminder on the next model invocation in the same
-conversation.
+`pytest -k 'one or two' -v` gets this note:
+
+```text
+Use the project's scratch settings with just test -k 'one or two' -v
+```
+
+The note uses the name of the annotated recipe and keeps each argument as
+the agent wrote it. The hook does not run anything; the host still handles
+execution and approval. Antigravity delivers the note on the next model
+invocation in the same conversation.
+
+The hook checks only shell-command tool calls: `Bash`, `exec_command`,
+`shell_command` and `run_terminal_command`, or `run_command` in Antigravity.
+It recognizes a plain `pytest` call, also through `python -m pytest`,
+`python3 -m pytest` or a leading `uv run`. It stays quiet in these cases:
+
+- The call asks for help or the version, with `-h`, `--help` or `--version`.
+- The command contains shell syntax: a pipe, redirect, `;`, `&`, parentheses,
+  backticks, `$`, `*`, `?`, square brackets, `#`, `~`, a backslash or a line break.
+- The working directory has no `justfile`, `Justfile` or `.justfile`, or
+  that file marks no recipe or more than one.
+- The marked recipe does not have exactly one parameter, a `*` variadic one,
+  written as in `test *args:`. Recipes such as `test target *args:` or
+  `test +args:` get no reminder.
+
+The [quickstart](quickstart.md#annotate-the-pytest-recipe-to-get-reminders)
+shows how to feed the hook a test event by hand.
 
 For a parameterized case such as `pytest 'tests/test_api.py::test_status[ok]'`,
 the hook skips the reminder even when the brackets are quoted. Run

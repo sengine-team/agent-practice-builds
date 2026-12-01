@@ -1,7 +1,7 @@
 ---
 kind: guide
 status: active
-last_verified: 2026-11-29
+last_verified: 2026-12-01
 ---
 
 # Use Agent Practice Builds with another agent
@@ -9,7 +9,9 @@ last_verified: 2026-11-29
 Copy the block below into the project instructions your agent loads. If it
 only accepts session instructions, paste the block at the start of the
 session. The block gives the agent the core workflow. It is self-contained
-and requires no plugin. If your agent can load skill files directly, you
+and requires no plugin.
+
+If your agent can load skill files directly, you
 can also make the [skill file](../plugin/skills/agent-practice-builds/SKILL.md)
 available through its documented skill mechanism.
 
@@ -46,6 +48,8 @@ available through its documented skill mechanism.
   and inodes on the failing path.
 ```
 
-The host needs its own hook integration to show automatic reminders for
-direct pytest calls. The copied instructions tell the agent which recipe to
-choose. See the [manual](manual.md) for a worked setup.
+These instructions tell the agent which recipe to choose, but they add no
+automatic reminder. The reminder for direct pytest calls needs the plugin's
+hook, which only the hosts in the [installation guide](install.md) load.
+See the [quickstart](quickstart.md) for a worked example and the
+[manual](manual.md) for the full setup.

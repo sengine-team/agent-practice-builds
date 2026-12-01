@@ -24,7 +24,7 @@ For disk-heavy work, let an ignored `.env.just` select a writable `BUILD_SCRATCH
 
 Document what `just clean` removes. For a shared scratch disk, mark each owned run and hold a lock for its lifetime. Clean only marked, unlocked runs for the project. Verify repeat cleanup, concurrent sibling builds, and the resulting artifact. When storage fills, check free inodes as well as bytes on the failing path.
 
-For the optional pytest reminder, place this comment immediately above the existing variadic recipe in the root justfile:
+For the optional pytest reminder, the hook matches only a recipe whose single parameter is variadic, such as `test *args:`. A recipe written `test target *args:` or `test +args:` gets no reminder. Place this comment immediately above that recipe in the root justfile:
 
 ```just
 # agent-practice-builds: pytest
