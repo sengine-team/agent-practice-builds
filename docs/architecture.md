@@ -33,7 +33,7 @@ The `test` recipe runs the hook tests inside the scratch wrapper, and `clean` ru
 
 The hook suggests a recipe only for a plain pytest call. It gives no suggestion when the command contains a line break or any of the shell characters ``; & | < > ( ) ` $ * ? [ ] # ~ \``. It drops a leading `uv run` and treats `python -m pytest` or `python3 -m pytest` as `pytest`. Help and version flags get no suggestion.
 
-The hook then reads only the first justfile it finds in the call's directory. It looks for `justfile`, then `Justfile`, then `.justfile`. The marker is the comment `# agent-practice-builds: pytest`. The hook suggests a recipe only when exactly one marker is followed on the next line by a recipe whose only parameter is a `*NAME` one, such as `test *args:`. A recipe such as `test path *args:` or `test +args:` does not match.
+The hook then reads only the first justfile it finds in the call's directory. It looks for `justfile`, then `Justfile`, then `.justfile`. The marker is the comment `# agent-practice-builds: pytest`. The hook suggests a recipe only when exactly one marker is followed by a recipe whose only parameter is a `*NAME` one, such as `test *args:`. Attribute lines such as `[doc("...")]` may sit between the marker and the recipe. A recipe such as `test path *args:` or `test +args:` does not match.
 
 Antigravity keeps a hook's reason inside the host, so `remind.py` saves the suggestion to a per-conversation file. On the next model call, `--deliver` reads the file, deletes it and injects the message. The picture follows [plugin/hooks/remind.py](../plugin/hooks/remind.py).
 

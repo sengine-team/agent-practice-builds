@@ -9,7 +9,8 @@ from tempfile import NamedTemporaryFile
 from uuid import UUID
 from pathlib import Path
 
-MAPPING = re.compile(r"^# agent-practice-builds: pytest[ \t]*\n([A-Za-z_][\w-]*)[ \t]+\*\w+[ \t]*:", re.M)
+# Attribute lines such as [doc("...")] may sit between the marker and the recipe.
+MAPPING = re.compile(r"^# agent-practice-builds: pytest[ \t]*\n(?:[ \t]*\[[^\n]*\][ \t]*\n)*([A-Za-z_][\w-]*)[ \t]+\*\w+[ \t]*:", re.M)
 
 
 def reminder(command: str, cwd: Path) -> str | None:

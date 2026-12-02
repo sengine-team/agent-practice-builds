@@ -159,8 +159,13 @@ wrapper.
 
 ```just
 # agent-practice-builds: pytest
+[doc("Run pytest. Pass options or paths.")]
 test *args:
 ```
+
+The `[doc]` attribute gives `just --list` a real description; without it,
+just lists the marker comment. The hook skips attribute lines between the
+marker and the recipe.
 
 From the justfile directory, an agent shell call such as
 `pytest -k 'one or two' -v` gets this note:

@@ -30,6 +30,9 @@ spaces. The variadic parameter and `"$@"` keep each shell argument intact.
 If the project opts into the plugin's pytest reminder, put
 `# agent-practice-builds: pytest` immediately above the existing variadic test
 recipe. Keep its command, including any wrapper that sets up scratch space.
+Otherwise `just --list` shows the marker as the recipe's description. Put a
+`[doc("...")]` attribute between the marker and the recipe to set the
+description; the hook skips attribute lines.
 
 ## Python with uv, Ruff, basedpyright, and pytest
 

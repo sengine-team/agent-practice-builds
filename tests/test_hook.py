@@ -45,6 +45,11 @@ class ReminderTests(unittest.TestCase):
         self.assertTrue(message.endswith("just verify-tests -k smoke"))
         self.assertEqual(self.invoke(event, "--deliver"), {})
 
+    def test_doc_attribute_between_marker_and_recipe(self):
+        self.justfile.write_text(MAPPING.replace("\nverify-tests", '\n[doc("Run pytest.")]\nverify-tests'))
+        reply = self.invoke({"tool_input": {"command": "pytest -k smoke"}})
+        self.assertTrue(reply["hookSpecificOutput"]["additionalContext"].endswith("just verify-tests -k smoke"))
+
     def test_opt_out_and_ambiguous_maps(self):
         unrecognized_mapping = MAPPING.replace("agent-practice-builds", "unrecognized-marker")
         for body in ("test *args:\n", MAPPING + MAPPING, unrecognized_mapping):
