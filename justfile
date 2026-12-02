@@ -11,9 +11,12 @@ default:
 install agent:
     @sh ./install.sh "$1"
 
-# Exercise the plugin hook with each host's event format.
-test:
-    @scripts/with-build-scratch python3 -B -m unittest discover -s tests
+# Exercise the plugin hook with each host's event format. Pass unittest names to select tests.
+test *args:
+    #!/bin/sh
+    set -eu
+    if [ "$#" -eq 0 ]; then set -- discover -s tests; fi
+    exec scripts/with-build-scratch python3 -B -m unittest "$@"
 
 # Check indexed documentation.
 docs:
