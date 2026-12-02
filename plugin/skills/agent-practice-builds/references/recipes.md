@@ -333,6 +333,22 @@ exits. A zero exit covers removal of the finished run, survival of the
 active run, its later removal, and a repeated cleanup. A second project
 whose name shares the prefix survives until its own cleanup runs.
 
+### What changes when a repo copies the shared scratch scripts?
+
+Copy `scripts/with-build-scratch` and `scripts/clean-build-scratch` from
+Agent Practice Builds and change only the `project=` line. Check two things
+before the first commit.
+
+First, older wrappers marked runs differently, for example with an empty
+`.build-scratch-run` file. The shared cleaner reads only
+`.build-scratch-project`, so it skips those runs and they stay on disk. Run the
+old cleaner once before replacing it, and confirm the old runs are gone.
+
+Second, the two scripts are about 130 lines together. If
+`agent-practice-sprawl.toml` gives `scripts/*` a smaller line budget, raise it
+and say why in the commit. Sprawl does not count files without an extension
+in some configurations, so check the report before changing the budget.
+
 ### When can the hook suggest a focused test command?
 
 A host receives `uv run python3 -m pytest -k 'one or two' -v`. In the
