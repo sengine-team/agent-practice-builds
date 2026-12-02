@@ -282,10 +282,10 @@ different scope, give it its own dependencies.
 
 A contributor changes how the hook handles a quoted test selector. In the
 Agent Practice Builds checkout, `just test` runs the host-event tests.
-The root justfile defines `ci: check` and `check: test docs agent-practice-sprawl`.
+The root justfile defines `ci: check` and `check: lint test docs agent-practice-sprawl`.
 Use `just test` while editing for a shorter feedback loop. Record
 `just ci` from the checkout root as the required handoff. Its extra cost buys
-two checks the test run skips. If the host tests pass but the strict docs
+three checks the test run skips. If the host tests pass but the strict docs
 check exits nonzero, report the tests as passing and CI as failed. Rerun
 CI after the fix. Run `just --show check` to verify that the dependency list
 still matches the handoff.

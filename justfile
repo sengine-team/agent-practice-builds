@@ -18,6 +18,11 @@ test *args:
     if [ "$#" -eq 0 ]; then set -- discover -s tests; fi
     exec scripts/with-build-scratch python3 -B -m unittest "$@"
 
+# Check POSIX shell formatting and static diagnostics.
+lint:
+    shfmt -ln posix -d install.sh scripts/clean-build-scratch scripts/with-build-scratch
+    shellcheck -s sh install.sh scripts/clean-build-scratch scripts/with-build-scratch
+
 # Check indexed documentation.
 docs:
     agent-practice-docs check --strict
@@ -26,8 +31,8 @@ docs:
 agent-practice-sprawl *ARGS:
     @agent-practice-sprawl check --no-update "$@"
 
-# Run tests and both repository checks.
-check: test docs agent-practice-sprawl
+# Run lint, tests and both repository checks.
+check: lint test docs agent-practice-sprawl
 
 # Full local and CI gate.
 ci: check

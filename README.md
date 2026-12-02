@@ -43,6 +43,6 @@ You can adopt Builds on its own. Its skill picks up checks that a repository alr
 
 ## Work on Agent Practice Builds
 
-Run `just test` to test the hook against all four host event formats. For the full gate, put `agent-practice-docs` and `agent-practice-sprawl` on your PATH and run `just ci`. The companion repositories above provide those commands. Read the [repository instructions](AGENTS.md) before editing indexed docs.
+Run `just test` to test the hook against all four host event formats. For the full gate, put `shfmt`, `shellcheck`, `agent-practice-docs` and `agent-practice-sprawl` on your PATH and run `just ci`. The companion repositories above provide the last two. Read the [repository instructions](AGENTS.md) before editing indexed docs.
 
 Agent Practice Builds uses the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) and [third-party notices](THIRD-PARTY-NOTICES) for attribution.
