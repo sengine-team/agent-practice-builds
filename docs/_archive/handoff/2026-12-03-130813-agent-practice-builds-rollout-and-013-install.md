@@ -1,19 +1,21 @@
 ---
-kind: handoff
-status: "active"
-created: "2026-12-03T13:08:32Z"
+kind: archive
+status: retired
 created_at: "2026-12-03T13:08:32Z"
 owner: "agent:claude"
-branch: main
-scope: just-conventions-rollout
-worktree: /mnt/work/projects/agent-practice-builds
-base_commit: 226e1d8b2d90fda0fa7f682e653c4524578e58e7
-supersedes: ""
-handoff_reason: user_requested
-host: claude-code
+branch: "main"
+scope: "just-conventions-rollout"
+worktree: "/mnt/work/projects/agent-practice-builds"
+base_commit: "226e1d8b2d90fda0fa7f682e653c4524578e58e7"
+handoff_reason: "user_requested"
+host: "claude-code"
+created: "2026-12-03T13:08:32Z"
+last_verified: "2026-12-06"
 ---
 
 # Agent Practice Builds just conventions rollout and 0.1.3 install
+
+> **Retired — superseded by `docs/handoff/2026-12-06-024722-agent-practice-builds-014-strict-checks-and-worktree-hook.md`.**
 
 ## Goal
 
