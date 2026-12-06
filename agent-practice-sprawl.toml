@@ -18,8 +18,8 @@ loose = ["plugin/hooks/remind.py"]
 [[module]]
 name = "tests"
 paths = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*"]
-budget_lines = 60
-reason = "Set by sprawl init 2026-11-29: current size plus 15%. Owner to review."
+budget_lines = 360
+reason = "Raised 2026-12-05 for tests/test_worktree_hook.py (150 lines) and the strict-skills tests: the budget of 60 was already below the existing lines; now the 309 combined lines plus 15%. Owner to review."
 
 [[module]]
 name = "plugin"

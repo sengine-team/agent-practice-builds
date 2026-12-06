@@ -20,8 +20,8 @@ test *args:
 
 # Check POSIX shell formatting and static diagnostics.
 lint:
-    shfmt -ln posix -d install.sh scripts/clean-build-scratch scripts/with-build-scratch
-    shellcheck -s sh install.sh scripts/clean-build-scratch scripts/with-build-scratch
+    shfmt -ln posix -d install.sh scripts/clean-build-scratch scripts/copy-build-scratch-env scripts/with-build-scratch
+    shellcheck -s sh install.sh scripts/clean-build-scratch scripts/copy-build-scratch-env scripts/with-build-scratch
 
 # Check indexed documentation.
 docs:
@@ -40,3 +40,11 @@ ci: check
 # Reclaim completed test runs on the configured scratch disk.
 clean:
     @scripts/clean-build-scratch agent-practice-builds
+
+# Copy .env.just into each new git worktree of this checkout (idempotent).
+install-worktree-hook:
+    #!/bin/sh
+    set -eu
+    cmd='m=$(git worktree list --porcelain | sed -n "1s/^worktree //p"); f="$m/scripts/copy-build-scratch-env"; test ! -f "$f" || sh "$f"'
+    git config --local hook.build-scratch-env.command "$cmd"
+    git config --local --replace-all hook.build-scratch-env.event post-checkout
