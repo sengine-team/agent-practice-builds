@@ -372,6 +372,35 @@ Second, the two scripts are about 130 lines together. If
 and say why in the commit. Sprawl does not count files without an extension
 in some configurations, so check the report before changing the budget.
 
+### Why does a new worktree write to the system temp directory?
+
+`git worktree add` copies tracked files only. The ignored `.env.just` stays in
+the main checkout, so the new worktree has no `BUILD_SCRATCH_ROOT` and its
+tests write to the system temp directory. On a machine where `/tmp` is a
+memory-backed tmpfs with a per-user quota, a few parallel gates can fill it
+and stop every tool that needs a temp file.
+
+Copy `scripts/copy-build-scratch-env` from Agent Practice Builds next to the
+scratch scripts, add the `install-worktree-hook` recipe, and run
+`just install-worktree-hook` once per clone. The recipe stores a
+`post-checkout` hook in the repository's git config, which every worktree of
+the clone shares. The hook runs the main checkout's copy of the script, so a
+worktree on an older branch without the script still gets `.env.just`. When
+the main checkout lacks the script, the hook does nothing and checkout still
+succeeds. `git worktree add --no-checkout` runs no `post-checkout` hook, so
+afterward check out the files, then run `scripts/copy-build-scratch-env 0000000000000000000000000000000000000000 HEAD 1`
+in the new worktree by hand, or copy the file. A clone made with
+`--separate-git-dir` gets no copy either, because git then lists the git
+directory, not the checkout, as the main worktree; copy the file by hand there.
+
+The script copies `.env.just` only into a new worktree, only when the target
+is missing, and only when git ignores it there. It never overwrites a file and
+never fails a checkout. It sits beside the hooks that pre-commit installs in
+`.git/hooks`, because git runs configured hooks in addition to those.
+
+Check it in a throwaway worktree: confirm `.env.just` arrived, then run the
+test recipe and confirm its run directory is under `BUILD_SCRATCH_ROOT`.
+
 ### When can the hook suggest a focused test command?
 
 A host receives `uv run python3 -m pytest -k 'one or two' -v`. In the
