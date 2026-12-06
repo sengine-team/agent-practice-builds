@@ -23,6 +23,18 @@ lint:
     shfmt -ln posix -d install.sh scripts/clean-build-scratch scripts/copy-build-scratch-env scripts/with-build-scratch
     shellcheck -s sh install.sh scripts/clean-build-scratch scripts/copy-build-scratch-env scripts/with-build-scratch
 
+# Install the locked Python lint and type tools into .venv.
+setup-py:
+    uv sync --locked
+
+# Lint the hook and tests with Ruff.
+lint-py:
+    uv run --locked ruff check --no-fix plugin tests
+
+# Typecheck the hook and tests with basedpyright in strict mode.
+typecheck-py:
+    uv run --locked basedpyright
+
 # Check justfile and TOML formatting.
 format-check-config: format-check-just-config format-check-toml-config
 
@@ -76,8 +88,8 @@ docs:
 agent-practice-sprawl *ARGS:
     @agent-practice-sprawl check --no-update "$@"
 
-# Run the shell and config checks, tests and both repository checks.
-check: format-check-config lint lint-config test docs agent-practice-sprawl
+# Run the shell, Python and config checks, tests and both repository checks.
+check: format-check-config lint lint-py lint-config typecheck-py test docs agent-practice-sprawl
 
 # Full local and CI gate.
 ci: check
