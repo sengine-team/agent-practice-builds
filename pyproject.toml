@@ -1,0 +1,38 @@
+# Development tools only. The plugin hook runs on the host's own python3, 3.10 or newer, with no dependencies.
+# The tests need 3.12 for typing.override.
+[project]
+name = "agent-practice-builds"
+version = "0.1.4"
+requires-python = ">=3.12"
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py312"
+src = ["plugin", "tests"]
+extend-exclude = ["plugin/skills"]
+
+[tool.ruff.per-file-target-version]
+"plugin/**/*.py" = "py310"
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "SIM", "C4", "PERF", "RET", "PT", "RUF", "FA", "PTH", "TC", "PIE", "PLE"]
+ignore = [
+  "E501", # line length off (house convention)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = ["PT009", "PT027"] # the tests use unittest assertions
+
+[tool.basedpyright]
+typeCheckingMode = "strict"
+reportUnannotatedClassAttribute = true
+reportUnnecessaryTypeIgnoreComment = true
+reportImplicitOverride = true
+failOnWarnings = true
+include = ["plugin", "tests"]
+executionEnvironments = [{ root = "plugin", pythonVersion = "3.10" }, { root = "tests", pythonVersion = "3.12" }]
+
+[dependency-groups]
+dev = ["basedpyright>=1.40.2", "ruff>=0.17.6"]

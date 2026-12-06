@@ -1,13 +1,16 @@
 """Suggest the annotated recipe for a simple pytest invocation, without running it."""
 
+from __future__ import annotations
+
 import json
 import os
 import re
 import shlex
 import sys
-from tempfile import NamedTemporaryFile
-from uuid import UUID
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+from typing import cast
+from uuid import UUID
 
 # Attribute lines such as [doc("...")] may sit between the marker and the recipe.
 MAPPING = re.compile(r"^# agent-practice-builds: pytest[ \t]*\n(?:[ \t]*\[[^\n]*\][ \t]*\n)*([A-Za-z_][\w-]*)[ \t]+\*\w+[ \t]*:", re.M)
@@ -35,14 +38,26 @@ def reminder(command: str, cwd: Path) -> str | None:
     return None
 
 
-def handle(event: dict) -> dict:
+def json_object(value: object) -> dict[str, object]:
+    if not isinstance(value, dict):
+        raise TypeError("expected a JSON object")  # the caller answers malformed events with no reply
+    return cast("dict[str, object]", value)
+
+
+def optional_text(value: object) -> str | None:
+    if value and not isinstance(value, str):
+        raise TypeError("expected a JSON string")
+    return value if isinstance(value, str) and value else None
+
+
+def handle(event: dict[str, object]) -> dict[str, object]:
     agy = "toolCall" in event
-    payload = event["toolCall"]["args"] if agy else event.get("tool_input", event.get("toolInput", {}))
+    payload = json_object(json_object(event["toolCall"])["args"]) if agy else json_object(event.get("tool_input", event.get("toolInput", {})))
     command = payload.get("CommandLine", payload.get("command", payload.get("cmd")))
-    response = {"decision": "allow"} if agy else {}
+    response: dict[str, object] = {"decision": "allow"} if agy else {}
     if isinstance(command, str):
-        base = Path(event.get("cwd") or Path.cwd())
-        workdir = payload.get("Cwd") or payload.get("workdir") or payload.get("cwd") or "."
+        base = Path(optional_text(event.get("cwd")) or Path.cwd())
+        workdir = optional_text(payload.get("Cwd")) or optional_text(payload.get("workdir")) or optional_text(payload.get("cwd")) or "."
         message = reminder(command, base / workdir)
         if message and agy:
             response["reason"] = message
@@ -51,8 +66,8 @@ def handle(event: dict) -> dict:
     return response
 
 
-def agy_pending(event: dict) -> Path:
-    conversation = str(UUID(event["conversationId"]))
+def agy_pending(event: dict[str, object]) -> Path:
+    conversation = str(UUID(str(event["conversationId"])))  # a non-string id fails to parse
     directory = Path(os.environ.get("PLUGIN_DATA") or Path.home() / ".cache/agent-practice-builds")
     return directory / (conversation + ".reminder")
 
@@ -62,10 +77,10 @@ def agy_queue(path: Path, message: str) -> None:
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as pending:
         pending.write(message)
-    os.replace(pending.name, path)
+    Path(pending.name).replace(path)
 
 
-def dispatch(event: dict, deliver: bool) -> dict:
+def dispatch(event: dict[str, object], deliver: bool) -> dict[str, object]:
     if deliver:
         path = agy_pending(event)
         if not path.is_file():
@@ -74,14 +89,14 @@ def dispatch(event: dict, deliver: bool) -> dict:
         path.unlink(missing_ok=True)
         return {"injectSteps": [{"systemMessage": {"systemMessage": message}}]}
     response = handle(event)
-    if "toolCall" in event and response.get("reason") and event.get("conversationId"):
-        agy_queue(agy_pending(event), response["reason"])
+    if "toolCall" in event and isinstance(reason := response.get("reason"), str) and reason and event.get("conversationId"):
+        agy_queue(agy_pending(event), reason)
     return response
 
 
 if __name__ == "__main__":
     try:
-        result = dispatch(json.load(sys.stdin), sys.argv[1:] == ["--deliver"])
+        result = dispatch(json_object(json.load(sys.stdin)), sys.argv[1:] == ["--deliver"])
     except (ValueError, OSError, TypeError, KeyError, AttributeError):
         result = {}
     if result:

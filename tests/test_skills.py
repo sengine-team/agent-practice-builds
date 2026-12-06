@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import re
 import unittest
 from pathlib import Path
@@ -60,14 +62,14 @@ def parse_frontmatter(path: Path) -> dict[str, str]:
 
 
 class SkillPackageTests(unittest.TestCase):
-    def test_expected_skills_exist(self):
+    def test_expected_skills_exist(self) -> None:
         found = {p.name for p in skill_dirs()}
         self.assertEqual(found, EXPECTED_SKILLS)
         for name in sorted(found):
             skill_md = SKILLS_DIR / name / "SKILL.md"
             self.assertTrue(skill_md.is_file(), f"Missing {skill_md}")
 
-    def test_frontmatter(self):
+    def test_frontmatter(self) -> None:
         for skill in skill_dirs():
             with self.subTest(skill=skill.name):
                 path = skill / "SKILL.md"
@@ -83,7 +85,7 @@ class SkillPackageTests(unittest.TestCase):
                     len(desc), MAX_DESCRIPTION, f"{path}: description is {len(desc)} chars (max {MAX_DESCRIPTION})"
                 )
 
-    def test_router_mentions_every_strict_skill(self):
+    def test_router_mentions_every_strict_skill(self) -> None:
         names = strict_names()
         self.assertTrue(names, "no strict-* skills found")
         text = read_skill(ROUTER)
@@ -91,14 +93,14 @@ class SkillPackageTests(unittest.TestCase):
             with self.subTest(skill=name):
                 self.assertIn(name, text, f"{SKILLS_DIR / ROUTER / 'SKILL.md'} does not mention {name}")
 
-    def test_entry_skill_mentions_router_and_strict_skills(self):
+    def test_entry_skill_mentions_router_and_strict_skills(self) -> None:
         text = read_skill(ENTRY)
         path = SKILLS_DIR / ENTRY / "SKILL.md"
         for name in [ROUTER, *strict_names()]:
             with self.subTest(skill=name):
                 self.assertIn(name, text, f"{path} does not mention {name}")
 
-    def test_just_ci_only_in_router_and_entry_skills(self):
+    def test_just_ci_only_in_router_and_entry_skills(self) -> None:
         for skill in skill_dirs():
             if skill.name in {ROUTER, ENTRY}:
                 continue
@@ -110,7 +112,7 @@ class SkillPackageTests(unittest.TestCase):
                     f"{path}: only the router and entry skills may mention 'just ci'",
                 )
 
-    def test_install_doc_component_count(self):
+    def test_install_doc_component_count(self) -> None:
         path = REPO_ROOT / "docs/install.md"
         text = path.read_text(encoding="utf-8")
         matches = COMPONENTS_RE.findall(text)
@@ -119,14 +121,14 @@ class SkillPackageTests(unittest.TestCase):
         for found in matches:
             self.assertEqual(int(found), count, f"{path}: 'Components: {found} skills' but {count} skill directories")
 
-    def test_language_skills_do_not_set_shell(self):
+    def test_language_skills_do_not_set_shell(self) -> None:
         for name in strict_names():
             with self.subTest(skill=name):
                 path = SKILLS_DIR / name / "SKILL.md"
                 hits = SET_SHELL_RE.findall(path.read_text(encoding="utf-8"))
                 self.assertFalse(hits, f"{path}: language skills must not contain 'set shell :=' ({hits})")
 
-    def test_justfile_blocks_use_sh_not_bash(self):
+    def test_justfile_blocks_use_sh_not_bash(self) -> None:
         for md in sorted(SKILLS_DIR.rglob("*.md")):
             with self.subTest(file=str(md.relative_to(SKILLS_DIR))):
                 text = md.read_text(encoding="utf-8")
@@ -135,7 +137,7 @@ class SkillPackageTests(unittest.TestCase):
                         self.assertNotIn("bash", line, f"{md}: justfile block uses bash shell: {line.strip()}")
                         self.assertIn('"sh"', line, f"{md}: justfile block must use sh: {line.strip()}")
 
-    def test_relative_markdown_links_resolve(self):
+    def test_relative_markdown_links_resolve(self) -> None:
         for md in sorted(SKILLS_DIR.rglob("*.md")):
             text = md.read_text(encoding="utf-8")
             for target in LINK_RE.findall(text):
