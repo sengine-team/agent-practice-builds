@@ -3,6 +3,8 @@ name: agent-practice-builds
 description: Use when planning or running repository verification, handing checks to an implementer, adopting just, routing builds and tests to scratch, or defining cleanup and agent reminders.
 ---
 
+# Agent Practice Builds
+
 ## Hand off repository verification
 
 Use the repository's existing checks when planning or verifying a change. With a planning plugin, put the handoff below in its verification steps. When using this skill on its own, put the same handoff in the plan or task brief.

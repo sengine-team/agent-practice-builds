@@ -1,7 +1,7 @@
 ---
 kind: architecture
 status: active
-last_verified: 2026-12-05
+last_verified: 2026-12-06
 ---
 
 # Agent Practice Builds architecture
@@ -38,7 +38,7 @@ The `test` recipe runs every test file inside the scratch wrapper:
 - `tests/test_skills.py` checks each skill's name and description, that the router and main skill name every strict-check skill, and that `docs/install.md` gives the right skill count.
 - `tests/test_worktree_hook.py` creates real worktrees and checks what the copy hook does.
 
-`lint` runs shfmt and ShellCheck over `install.sh` and the three scripts. `clean` runs the cleaner. `install-worktree-hook` stores the post-checkout hook in the checkout's own git config, so git runs `copy-build-scratch-env` after each `git worktree add`.
+`lint` runs shfmt and ShellCheck over `install.sh` and the three scripts. `format-check-config` checks the justfile with `just --fmt` and the TOML files with taplo. `lint-config` runs markdownlint-cli2 over the Markdown files and `taplo lint` over the TOML files. These two recipes are the ones `strict-config-checks` teaches, so this repository runs its own config advice. [mise.toml](../mise.toml) pins each tool's version. `.taplo.toml` keeps the one-line arrays the companion tools write, and `.markdownlint-cli2.yaml` turns off only line length. `clean` runs the cleaner. `install-worktree-hook` stores the post-checkout hook in the checkout's own git config, so git runs `copy-build-scratch-env` after each `git worktree add`.
 
 ## How the hook decides whether to suggest a recipe
 
