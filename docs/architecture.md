@@ -6,14 +6,15 @@ last_verified: 2026-12-06
 
 # Agent Practice Builds architecture
 
-Agent Practice Builds is an agent plugin that helps coding agents find, configure and run a project's verification commands through `just` recipes. It ships nine skills, an optional hook that suggests the annotated pytest recipe, and three POSIX shell scripts. Two put temporary build files on a scratch disk. The third copies the scratch setting into each new git worktree.
+Agent Practice Builds is an agent plugin that helps coding agents find, configure and run a project's verification commands through `just` recipes. It ships ten skills, an optional hook that suggests the annotated pytest recipe, and three POSIX shell scripts. Two put temporary build files on a scratch disk. The third copies the scratch setting into each new git worktree.
 
-The nine skills live under `plugin/skills/`:
+The ten skills live under `plugin/skills/`:
 
 - `agent-practice-builds` finds a project's checks, puts them behind `just` recipes and hands verification to an implementer.
 - `setup-strict-checks` picks the strict-check skills a project needs and wires their recipes into `just check` and `just ci`.
 - `strict-python-checks`, `strict-typescript-checks`, `strict-rust-checks`, `strict-shell-checks`, `strict-qml-checks` and `strict-lua-checks` each set up the strict linters, formatters and typecheckers for one language.
 - `strict-config-checks` sets up checks for the justfile, GitHub Actions workflows, Markdown, YAML, TOML and Dockerfiles.
+- `mutation-testing` guides diff-scoped mutation testing when writing or changing tests, with optional `mutate-*` recipes kept outside `just check`.
 
 Each picture below follows specific files. The [diagram index](diagrams/README.md) lists the sources and how to render them.
 

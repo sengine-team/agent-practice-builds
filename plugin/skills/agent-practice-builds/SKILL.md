@@ -22,6 +22,8 @@ Give each operation people run on its own a named recipe. Run it through the pro
 
 To add strict linters, formatters, or typecheckers, or to tighten existing ones, use `setup-strict-checks`. It wires the tools into the justfile and `just ci` and routes to the matching skills: `strict-python-checks`, `strict-typescript-checks`, `strict-rust-checks`, `strict-shell-checks`, `strict-qml-checks`, `strict-lua-checks`, and `strict-config-checks` for justfiles, workflows, Markdown, YAML, TOML, and Dockerfiles.
 
+When writing or changing tests for behavioral logic, use `mutation-testing` to run diff-scoped mutation testing (or targeted semantic mutants when no tool is configured) so the new tests are proven to detect bugs rather than merely execute lines.
+
 When asked to propose agent permissions, start with the project's verified `just` entry points. Inspect each recipe and its forwarded arguments so the proposal reflects what the command can do.
 
 For disk-heavy work, let an ignored `.env.just` select a writable `BUILD_SCRATCH_ROOT`. A configured but unavailable location should produce an actionable error. Keep ordinary defaults portable when no root is configured. Give each invocation a private temp directory. Export TMPDIR before starting child processes. Pass pytest a unique child directory if using --basetemp. Put reusable compiler output in a checkout-specific directory that survives the temp sweep. Leave dependency cache maintenance to the owning tool.

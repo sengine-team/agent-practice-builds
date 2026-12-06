@@ -111,6 +111,23 @@ test-rs *args:
 audit-rs:
     cargo deny check
     cargo machete
+
+# Optional. Diff-scoped mutation testing (keep out of check; see mutation-testing).
+mutate-rs *args:
+    #!/bin/sh
+    set -eu
+    command -v cargo-mutants >/dev/null || { echo "install cargo-mutants" >&2; exit 1; }
+    if [ "$#" -gt 0 ]; then
+        exec cargo mutants "$@"
+    fi
+    diff_file=$(mktemp)
+    trap 'rm -f "$diff_file"' EXIT
+    git diff origin/main...HEAD > "$diff_file"
+    if [ ! -s "$diff_file" ]; then
+        echo "no diff against origin/main; pass explicit cargo-mutants args to run a full scan"
+        exit 0
+    fi
+    cargo mutants --in-diff "$diff_file"
 ```
 
 Notes on these recipes:

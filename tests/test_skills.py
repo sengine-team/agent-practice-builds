@@ -7,6 +7,7 @@ from pathlib import Path
 SKILLS_DIR = Path(__file__).resolve().parents[1] / "plugin/skills"
 EXPECTED_SKILLS = {
     "agent-practice-builds",
+    "mutation-testing",
     "setup-strict-checks",
     "strict-python-checks",
     "strict-typescript-checks",

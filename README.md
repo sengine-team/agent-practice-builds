@@ -1,7 +1,7 @@
 ---
 kind: guide
 status: active
-last_verified: 2026-12-05
+last_verified: 2026-12-06
 ---
 
 # Agent Practice Builds
@@ -26,7 +26,7 @@ The [quickstart](docs/quickstart.md) walks through these steps in a small projec
 - [Quickstart](docs/quickstart.md): a ten-minute walkthrough from an empty project to recipes, the reminder and scratch cleanup.
 - [Manual](docs/manual.md): how to wrap existing commands, hand verification to an implementer, put temporary files on a scratch disk and annotate the pytest recipe.
 - [Recipe examples by toolchain](plugin/skills/agent-practice-builds/references/recipes.md): Python, Node, Rust, CMake, shell, QML, Lua and mixed repositories.
-- [Strict checks](docs/manual.md#add-strict-linters-and-typecheckers): the `setup-strict-checks` skill and seven language skills. `strict-python-checks` covers Ruff and basedpyright, `strict-typescript-checks` covers TypeScript and ESLint, `strict-rust-checks` covers Clippy and rustfmt, `strict-shell-checks` covers ShellCheck and shfmt, `strict-qml-checks` covers Qt 6 `qmllint`, `strict-lua-checks` covers the Lua linters and typecheckers, and `strict-config-checks` covers justfiles, GitHub Actions, Markdown, YAML, TOML and Dockerfiles.
+- [Strict checks](docs/manual.md#add-strict-linters-and-typecheckers): the `setup-strict-checks` skill, seven language and config skills, and `mutation-testing`. `strict-python-checks` covers Ruff and basedpyright, `strict-typescript-checks` covers TypeScript and ESLint, `strict-rust-checks` covers Clippy and rustfmt, `strict-shell-checks` covers ShellCheck and shfmt, `strict-qml-checks` covers Qt 6 `qmllint`, `strict-lua-checks` covers the Lua linters and typecheckers, `strict-config-checks` covers justfiles, GitHub Actions, Markdown, YAML, TOML and Dockerfiles, and `mutation-testing` covers diff-scoped mutation testing when writing or changing tests.
 - [Instructions for other agents](docs/custom-instructions.md): a copyable block for an agent host without a plugin.
 - [Architecture](docs/architecture.md): how the skills, hook, installer and scratch scripts fit together.
 

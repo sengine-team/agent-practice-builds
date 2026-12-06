@@ -107,7 +107,13 @@ deps-py:
 # Dead code at 80% confidence or higher.
 deadcode-py:
     uv run --locked vulture src tests --min-confidence 80
+
+# Mutation testing on changed or targeted modules (keep out of check; see mutation-testing).
+mutate-py *args:
+    uv run --locked mutmut run "$@"
 ```
+
+Add `mutmut` with `uv add --dev mutmut` before enabling `mutate-py`, and configure `[tool.mutmut]` paths in `pyproject.toml` so only source modules (not tests or generated files) are mutated.
 
 For a coverage floor, add `pytest-cov` and run `pytest --cov=<package> --cov-fail-under=<percent>`. Set the floor at today's coverage and raise it over time.
 

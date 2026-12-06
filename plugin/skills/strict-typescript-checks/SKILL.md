@@ -149,7 +149,13 @@ test-ts *args:
 # Optional. Reports unused files, exports and dependencies. Keep out of check.
 deadcode-ts:
     npx knip
+
+# Optional. Incremental mutation testing with StrykerJS (keep out of check; see mutation-testing).
+mutate-ts *args:
+    npx stryker run --incremental "$@"
 ```
+
+Add `@stryker-mutator/core` (and the matching runner plugin, such as `@stryker-mutator/vitest-runner`) as dev dependencies before enabling `mutate-ts`. Pass `--mutate "<files>"` to scope a run to changed files in a pull request.
 
 If the project formats with Prettier or Biome, add a non-mutating `format-check-ts` (for example `npx prettier --check .`) to the gate and keep the writing `format-ts` out of it.
 

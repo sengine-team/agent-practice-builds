@@ -22,8 +22,9 @@ Add strict linters, formatters, and typecheckers to the build gate. Contributors
 - QML (Qt 6 `qmllint`): `strict-qml-checks`
 - Lua (luacheck or selene, StyLua, lua-language-server, `luac`): `strict-lua-checks`
 - Justfiles, GitHub Actions, Markdown, YAML, TOML, Dockerfiles: `strict-config-checks`
+- Mutation testing (diff-scoped `mutate-*` recipes and the test-authoring mutation loop): `mutation-testing`
 
-Most repositories need `strict-config-checks` as well as their language skills.
+Most repositories need `strict-config-checks` as well as their language skills. Keep `mutate-*` recipes outside `check` so the fast gate stays fast; agents run them when writing or changing tests.
 
 ## 3. Justfile conventions
 
