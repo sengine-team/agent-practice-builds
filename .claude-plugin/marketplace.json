@@ -9,5 +9,5 @@
       "source": "./plugin"
     }
   ],
-  "description": "Set up just recipes, build scratch, scoped cleanup, and optional agent reminders."
+  "description": "Set up just recipes, strict language linters and typecheckers, build scratch, scoped cleanup, and optional agent reminders."
 }

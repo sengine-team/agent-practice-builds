@@ -1,12 +1,12 @@
 ---
 kind: guide
 status: active
-last_verified: 2026-12-01
+last_verified: 2026-12-05
 ---
 
 # Agent Practice Builds
 
-Agent Practice Builds helps coding agents, contributors and CI run the same commands to verify a project. It is a plugin for Claude Code, Codex, Grok and Antigravity. It gives the agent a skill for finding a project's existing checks, putting them behind `just` recipes such as `just test`, and recording which checks passed.
+Agent Practice Builds helps coding agents, contributors and CI run the same commands to verify a project. It is a plugin for Claude Code, Codex, Grok and Antigravity. It gives the agent skills for finding a project's existing checks, adding strict language-specific linters and typecheckers to new or existing repositories, putting them behind `just` recipes such as `just test` and `just ci`, and recording which checks passed.
 
 The recipe keeps the project's real command, with its tools, arguments and environment. This matters because a bare `pytest` can pass while skipping setup that CI relies on. Anyone with `just` and the project's tools can run the recipes, with or without the plugin.
 
@@ -25,9 +25,10 @@ The [quickstart](docs/quickstart.md) walks through these steps in a small projec
 - [Installation](docs/install.md): prerequisites, install commands for each host, how to check the skill and hook loaded, update and uninstall.
 - [Quickstart](docs/quickstart.md): a ten-minute walkthrough from an empty project to recipes, the reminder and scratch cleanup.
 - [Manual](docs/manual.md): how to wrap existing commands, hand verification to an implementer, put temporary files on a scratch disk and annotate the pytest recipe.
-- [Recipe examples by toolchain](plugin/skills/agent-practice-builds/references/recipes.md): Python, Node, Rust, CMake, shell and mixed repositories.
+- [Recipe examples by toolchain](plugin/skills/agent-practice-builds/references/recipes.md): Python, Node, Rust, CMake, shell, QML, Lua and mixed repositories.
+- [Strict checks](docs/manual.md#add-strict-linters-and-typecheckers): the `setup-strict-checks` skill and seven language skills. `strict-python-checks` covers Ruff and basedpyright, `strict-typescript-checks` covers TypeScript and ESLint, `strict-rust-checks` covers Clippy and rustfmt, `strict-shell-checks` covers ShellCheck and shfmt, `strict-qml-checks` covers Qt 6 `qmllint`, `strict-lua-checks` covers the Lua linters and typecheckers, and `strict-config-checks` covers justfiles, GitHub Actions, Markdown, YAML, TOML and Dockerfiles.
 - [Instructions for other agents](docs/custom-instructions.md): a copyable block for an agent host without a plugin.
-- [Architecture](docs/architecture.md): how the skill, hook, installer and scratch scripts fit together.
+- [Architecture](docs/architecture.md): how the skills, hook, installer and scratch scripts fit together.
 
 ## How it fits with other Agent Practices
 

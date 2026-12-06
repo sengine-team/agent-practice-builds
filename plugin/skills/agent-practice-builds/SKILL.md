@@ -18,6 +18,8 @@ Trace the commands contributors and CI use today. Keep the tools, inputs, exit s
 
 Give each operation people run on its own a named recipe. Run it through the project's existing environment wrapper so it works in a fresh shell. Keep setup, verification, source edits, and installation as separate operations. Compose the existing checks into the local or CI gate. Pick the matching [project examples](references/recipes.md) and keep the project's native tools and conventions.
 
+To add strict linters, formatters, or typecheckers, or to tighten existing ones, use `setup-strict-checks`. It wires the tools into the justfile and `just ci` and routes to the matching skills: `strict-python-checks`, `strict-typescript-checks`, `strict-rust-checks`, `strict-shell-checks`, `strict-qml-checks`, `strict-lua-checks`, and `strict-config-checks` for justfiles, workflows, Markdown, YAML, TOML, and Dockerfiles.
+
 When asked to propose agent permissions, start with the project's verified `just` entry points. Inspect each recipe and its forwarded arguments so the proposal reflects what the command can do.
 
 For disk-heavy work, let an ignored `.env.just` select a writable `BUILD_SCRATCH_ROOT`. A configured but unavailable location should produce an actionable error. Keep ordinary defaults portable when no root is configured. Give each invocation a private temp directory. Export TMPDIR before starting child processes. Pass pytest a unique child directory if using --basetemp. Put reusable compiler output in a checkout-specific directory that survives the temp sweep. Leave dependency cache maintenance to the owning tool.

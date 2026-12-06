@@ -1,7 +1,7 @@
 ---
 kind: guide
 status: active
-last_verified: 2026-12-01
+last_verified: 2026-12-05
 ---
 
 # Agent Practice Builds manual
@@ -46,6 +46,29 @@ project that gives `test` a different name, use that name throughout.
 
 See the [skill's recipe examples](../plugin/skills/agent-practice-builds/references/recipes.md)
 for more ways to wrap existing project commands.
+
+## Add strict linters and typecheckers
+
+The plugin ships nine skills. The `agent-practice-builds` skill finds and runs
+a project's existing checks. The other eight add strict linters, formatters and
+typecheckers to a new project, or to an existing one without reformatting the
+whole tree.
+
+Start with `setup-strict-checks`. It picks the language skills the project
+needs and wires their recipes into `just check` and `just ci`. Each language
+skill covers one toolchain:
+
+- **Python**: `strict-python-checks` sets up strict Ruff and basedpyright with `typeCheckingMode = "strict"`, `reportUnannotatedClassAttribute`, `reportUnnecessaryTypeIgnoreComment`, `reportImplicitOverride` and `failOnWarnings`.
+- **TypeScript and JavaScript**: `strict-typescript-checks` sets up a strict `tsconfig.json` and a flat `eslint.config.mjs` with `typescript-eslint`, or ESLint for plain or Qt JavaScript.
+- **Rust**: `strict-rust-checks` sets up `Cargo.toml` lint tables with `unsafe_code = "deny"` and `clippy::pedantic`, `clippy.toml`, `rustfmt` and `cargo clippy -- -D warnings`.
+- **Shell**: `strict-shell-checks` sets up `shellcheck` and `shfmt` to match POSIX `sh`, Bash or Bats.
+- **QML**: `strict-qml-checks` sets up Qt 6 `qmllint` with `-I` import paths and host stubs.
+- **Lua**: `strict-lua-checks` sets up `luac -p`, `luacheck` or `selene`, `stylua` and `lua-language-server --check` with declared host globals.
+- **Config files**: `strict-config-checks` checks the justfile, GitHub Actions workflows, Markdown, YAML, TOML and Dockerfiles.
+
+Keep check-only recipes such as `lint`, `format-check` and `typecheck` separate
+from recipes that change files, such as `lint-fix` and `format`. Only the
+check-only recipes go into `check` and `ci`.
 
 ## Hand verification to an implementer
 

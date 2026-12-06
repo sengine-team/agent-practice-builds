@@ -70,7 +70,7 @@ typecheck:
 test *args:
     uv run --locked pytest "$@"
 
-check: lint format-check typecheck test
+check: format-check lint typecheck test
 
 ci: check
 ```
@@ -123,7 +123,7 @@ test *args:
 build:
     npm run build
 
-check: lint format-check typecheck test
+check: format-check lint typecheck test
 ```
 
 In a new checkout, bare `just` lists recipes and leaves installed modules in
@@ -249,6 +249,29 @@ agent-practice-sprawl *args:
 
 Run `just agent-practice-sprawl` for the default check or `just agent-practice-sprawl --format json` when
 another tool needs to read the result.
+
+## QML projects with Qt 6 qmllint and qmltestrunner
+
+The `lint-qml` recipe in the [strict-qml-checks skill](../../strict-qml-checks/SKILL.md)
+finds `qmllint`, lists files with `git ls-files`, and passes
+`--max-warnings 0` so warnings fail the gate. Pair it with an offscreen
+`qmltestrunner` run. `QMLTESTRUNNER` overrides the Arch path. Pass
+`-import` for local modules and host stubs, such as Quickshell `qs.*` stubs.
+
+```just
+test-qml *args:
+    QT_QPA_PLATFORM=offscreen "${QMLTESTRUNNER:-/usr/lib/qt6/bin/qmltestrunner}" -input tests/qml -import tests/qml/stubs "$@"
+
+check: lint-qml test-qml
+```
+
+## Lua projects with luac, luacheck, stylua, and lua-language-server
+
+Use the recipes in the [strict-lua-checks skill](../../strict-lua-checks/SKILL.md).
+They parse with `luac -p`, lint with luacheck, check formatting with stylua,
+and typecheck with lua-language-server 3.13.6 or later. Declare embedded host
+globals, such as Hyprland `hl` or Yazi `ya` and `cx`, in `.luacheckrc` and
+`.luarc.json` rather than disabling undefined-global checks.
 
 ## Mixed repositories with package justfiles
 

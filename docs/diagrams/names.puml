@@ -11,7 +11,7 @@
 ' justfile | justfile | just | Container
 ' marketplaces | Marketplace manifests | JSON | Container
 ' pluginManifests | Plugin manifests | JSON | Container
-' skill | Skill and recipe examples | Markdown | Container
+' skill | Skills and recipe examples | Markdown | Container
 ' hookRegistration | Hook registration | JSON | Container
 ' remind | remind.py | Python 3 | Container
 ' scratchWrapper | with-build-scratch | POSIX sh, flock | Container
@@ -28,7 +28,7 @@
 !$justfileLabel = "justfile"
 !$marketplacesLabel = "Marketplace manifests"
 !$pluginManifestsLabel = "Plugin manifests"
-!$skillLabel = "Skill and recipe examples"
+!$skillLabel = "Skills and recipe examples"
 !$hookRegistrationLabel = "Hook registration"
 !$remindLabel = "remind.py"
 !$scratchWrapperLabel = "with-build-scratch"

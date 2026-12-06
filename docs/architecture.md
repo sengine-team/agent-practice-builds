@@ -1,12 +1,19 @@
 ---
 kind: architecture
 status: active
-last_verified: 2026-12-01
+last_verified: 2026-12-05
 ---
 
 # Agent Practice Builds architecture
 
-Agent Practice Builds is an agent plugin that helps coding agents find and run a project's verification commands through `just` recipes. It ships a skill, an optional hook that suggests the annotated pytest recipe, and two POSIX shell scripts that put temporary build files on a scratch disk.
+Agent Practice Builds is an agent plugin that helps coding agents find, configure and run a project's verification commands through `just` recipes. It ships nine skills, an optional hook that suggests the annotated pytest recipe, and two POSIX shell scripts that put temporary build files on a scratch disk.
+
+The nine skills live under `plugin/skills/`:
+
+- `agent-practice-builds` finds a project's checks, puts them behind `just` recipes and hands verification to an implementer.
+- `setup-strict-checks` picks the strict-check skills a project needs and wires their recipes into `just check` and `just ci`.
+- `strict-python-checks`, `strict-typescript-checks`, `strict-rust-checks`, `strict-shell-checks`, `strict-qml-checks` and `strict-lua-checks` each set up the strict linters, formatters and typecheckers for one language.
+- `strict-config-checks` sets up checks for the justfile, GitHub Actions workflows, Markdown, YAML, TOML and Dockerfiles.
 
 Each picture below follows specific files. The [diagram index](diagrams/README.md) lists the sources and how to render them.
 
@@ -14,11 +21,11 @@ Each picture below follows specific files. The [diagram index](diagrams/README.m
 
 ![System context: contributor, coding agent host, target project CI, target project, Agent Practice Builds, Agent Practice Docs, Agent Practice Sprawl](diagrams/context.png)
 
-A contributor installs the plugin for one coding agent host: Claude Code, Codex, Grok or Antigravity. The host loads the skill and passes shell tool calls to the hook. The hook reads only the target project's justfile and never runs a command. CI and contributors run the same recipes without the plugin. This repository's own `just ci` also calls two companion tools: `agent-practice-docs check --strict` and `agent-practice-sprawl check --no-update`. The picture follows [install.sh](../install.sh), the [justfile](../justfile) and [remind.py](../plugin/hooks/remind.py).
+A contributor installs the plugin for one coding agent host: Claude Code, Codex, Grok or Antigravity. The host loads the skills and passes shell tool calls to the hook. The hook reads only the target project's justfile and never runs a command. CI and contributors run the same recipes without the plugin. This repository's own `just ci` also calls two companion tools: `agent-practice-docs check --strict` and `agent-practice-sprawl check --no-update`. The picture follows [install.sh](../install.sh), the [justfile](../justfile) and [remind.py](../plugin/hooks/remind.py).
 
 ## How the repository's files fit together
 
-![Containers: justfile, install.sh, marketplace and plugin manifests, skill, hook registration, remind.py, test_hook.py, scratch scripts](diagrams/container.png)
+![Containers: justfile, install.sh, marketplace and plugin manifests, skills, hook registration, remind.py, test_hook.py, scratch scripts](diagrams/container.png)
 
 The justfile is the entry point. Its `install` recipe calls `install.sh`, which hands off to the host's own `plugin install` command. Claude and Codex find the plugin through the two marketplace manifests. Both manifests are named `agent-practice-builds-local` and point at `./plugin`. Grok and Antigravity install `plugin/` directly. Two hook registration files start `remind.py`:
 

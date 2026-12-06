@@ -1,7 +1,7 @@
 {
   "name": "agent-practice-builds",
-  "version": "0.1.3",
-  "description": "Set up just recipes, build scratch, scoped cleanup, and optional agent reminders.",
+  "version": "0.1.4",
+  "description": "Set up just recipes, strict language linters and typecheckers, build scratch, scoped cleanup, and optional agent reminders.",
   "license": "Apache-2.0",
   "hooks": "./hooks/hooks.json",
   "skills": "./skills/"

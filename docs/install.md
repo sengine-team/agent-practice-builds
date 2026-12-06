@@ -1,7 +1,7 @@
 ---
 kind: guide
 status: active
-last_verified: 2026-12-01
+last_verified: 2026-12-05
 ---
 
 # Install the Agent Practice Builds plugin
@@ -83,14 +83,14 @@ These commands also work on Linux, macOS or WSL from the checkout root. For the 
 
 ## Check that the plugin loaded
 
-1. **Find the plugin in the host's list.** Run the list command for your host and look for `agent-practice-builds` with version `0.1.2` or later.
+1. **Find the plugin in the host's list.** Run the list command for your host and look for `agent-practice-builds` with version `0.1.4` or later.
 
    | Host | Command | Look for |
    | --- | --- | --- |
    | Claude Code | `claude plugin list` | `agent-practice-builds@agent-practice-builds-local`, `Status: ✔ enabled` |
    | Codex | `codex plugin list` | `agent-practice-builds@agent-practice-builds-local  installed, enabled` |
    | Grok | `grok plugin list` | `agent-practice-builds [local: <checkout>/plugin]` |
-   | Antigravity | `agy plugin list` | `agent-practice-builds (enabled, 0.1.2)` and `Components: 1 skill, 1 hook` |
+   | Antigravity | `agy plugin list` | `agent-practice-builds (enabled, 0.1.4)` and `Components: 9 skills, 1 hook` |
 
 2. **Check the skill.** In a fresh session, ask: **“Use the agent-practice-builds skill. What does it cover?”** The agent should load the skill and describe handing off repository verification, setting up build and test recipes, and the pytest reminder.
 3. **Check the reminder, if you want it.** In a project with pytest installed, [annotate the pytest recipe](manual.md#point-agents-to-the-pytest-recipe). Then ask the agent to run `pytest -k 'one or two' -v` from the justfile directory. The agent should see a note ending in `just test -k 'one or two' -v`, using your recipe's name. In Antigravity the note arrives on the next model call in the same conversation.
