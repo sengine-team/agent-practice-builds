@@ -1,0 +1,48 @@
+@startuml strict-checks-setup
+!include style.iuml
+title setup-strict-checks: adopting strict checks in one repository (plugin/skills/setup-strict-checks/SKILL.md)
+
+start
+:List the languages with tracked source or test files;
+:Read existing tool config, the justfile, CI and lockfiles;
+repeat :Load the matching strict-<language>-checks skill;
+  :Pin the tools: lockfile, or exact versions in mise.toml;
+  :Add the skill's config and its suffixed recipes,
+  such as lint-py and format-check-py;
+repeat while (Another language present?) is (yes)
+->no;
+:Add strict-config-checks for the justfile, workflows,
+Markdown, YAML, TOML and Dockerfiles that exist;
+:Compose format-check, lint, typecheck and test,
+listing only the languages present;
+:check: format-check lint typecheck test
+ci: check;
+if (New project, or a small diagnostic count?) then (yes)
+  :Fix the real defects;
+else (no: large existing repository)
+  :Record the count per tool;
+  if (The tool writes its own baseline?) then (yes)
+    :Commit the baseline file, such as
+    .basedpyright/baseline.json;
+  else (no)
+    :Scope strict zones by path;
+    :Commit strict-exclusions.txt and
+    a check that fails if it grows;
+  endif
+endif
+note right
+  Never weaken global strictness
+  to make the first run pass
+end note
+repeat :Run the full gate from a fresh shell;
+repeat while (Exits 0?) is (no: fix the finding)
+->yes;
+:Add a disposable lint or type error;
+:Confirm the gate exits non-zero
+with a clear message, then revert;
+note right: A gate that passes here hides failures, as qmllint did without --max-warnings 0
+:Remove one tool from PATH;
+:Confirm its recipe fails with the install message;
+:Run the full gate again and confirm it exits 0;
+stop
+@enduml
