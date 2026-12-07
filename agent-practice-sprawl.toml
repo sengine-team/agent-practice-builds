@@ -11,6 +11,7 @@ require_files = ["AGENTS.md"]
 # Tests run with unittest discovery.
 pytest_timeout = false
 max_unpushed_commits = 30
+max_root_source_files = 1
 
 [graph]
 loose = ["plugin/hooks/remind.py"]

@@ -12,6 +12,7 @@ Add strict linters, formatters, and typecheckers to the build gate. Contributors
 1. List every language with maintained source or test files.
 2. Read the existing config: `pyproject.toml`, `tsconfig.json`, `eslint.config.*`, `biome.json`, `Cargo.toml`, `.qmllint.ini`, `.luacheckrc`, `.luarc.json`, the `justfile`, CI workflows, and lockfiles.
 3. Note the environment wrapper (`uv`, `npm`/`pnpm`/`bun`, `cargo`, `mise`, or system paths). Keep tools the project already enforces, such as Biome.
+4. Note the repository layout: when a project has more than one source file, prefer folder-scoped paths (`src/`, `scripts/`, `tests/`) so the repository root stays limited to README, manifests, build tooling, and config.
 
 ## 2. Load the matching skills
 
