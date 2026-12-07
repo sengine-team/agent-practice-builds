@@ -27,11 +27,7 @@
     "module-consumer": {},
     "module-prefixes": {},
     "module-surface": {},
-    "reimplementation": {
-      "plugin/hooks/remind.py::agy_queue#atomic-write": {
-        "value": 1
-      }
-    },
+    "reimplementation": {},
     "smell-async": {},
     "smell-changelog-comment": {},
     "smell-cognitive-complexity": {},

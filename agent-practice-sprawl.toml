@@ -1,5 +1,5 @@
 [growth]
-mode = "observe"
+mode = "enforce"
 dup_min_lines = 8
 source = ["**/*.py"]
 tests = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*"]
@@ -24,8 +24,8 @@ reason = "Raised 2026-12-05 for tests/test_worktree_hook.py (150 lines) and the 
 [[module]]
 name = "plugin"
 paths = ["plugin/**"]
-budget_lines = 84
-reason = "Set by sprawl init 2026-11-29: current size plus 15%. Owner to review."
+budget_lines = 100
+reason = "Raised 2026-12-06 from 84 to 100 (~15% headroom above current 84 lines in plugin/hooks/remind.py). Accepted 2026-12-06."
 owns = "Read the justfile mapping and deliver a test recipe reminder to the calling agent."
 capabilities = []
 consumers = []
@@ -34,4 +34,4 @@ consumers = []
 name = "unassigned"
 paths = []
 budget_lines = 0
-reason = "Set by sprawl init 2026-11-29: current size plus 15%. Owner to review."
+reason = "Every Python file belongs in plugin or tests. Accepted 2026-12-06."
