@@ -1,19 +1,22 @@
 ---
-kind: handoff
-status: "active"
-created: "2026-12-06T02:47:22Z"
+kind: archive
+status: retired
 created_at: "2026-12-06T02:47:22Z"
 owner: "agent:claude"
-branch: main
-scope: just-conventions-rollout
-worktree: /mnt/work/projects/agent-practice-builds
-base_commit: cc02753084f18c9b9955b404d88a85f05f84579f
+branch: "main"
+scope: "just-conventions-rollout"
+worktree: "/mnt/work/projects/agent-practice-builds"
+base_commit: "cc02753084f18c9b9955b404d88a85f05f84579f"
 supersedes: "2026-12-03-130813-agent-practice-builds-rollout-and-013-install.md"
-handoff_reason: user_requested
-host: claude-code
+handoff_reason: "user_requested"
+host: "claude-code"
+created: "2026-12-06T02:47:22Z"
+last_verified: "2026-12-07"
 ---
 
 # Agent Practice Builds 0.1.4: strict checks and the worktree hook
+
+> **Retired — superseded by `docs/handoff/docs/handoff/2026-12-07-033100-agent-practice-builds-0110-mutation-review-and-dogfooding.md`.**
 
 ## Goal
 

@@ -12,11 +12,11 @@ System_Ext(agentPracticeSprawl, $agentPracticeSprawlLabel, "agent-practice-spraw
 System_Ext(git, $gitLabel, "git worktree add; hook.build-scratch-env in .git/config")
 
 System_Boundary(agentPracticeBuilds, $agentPracticeBuildsLabel, $link="context.svg") {
-  Container(justfile, $justfileLabel, "just", "Recipes: install, test, lint, setup-py, lint-py, typecheck-py, format-check-config, lint-config, docs, agent-practice-sprawl, check, ci, clean, install-worktree-hook")
+  Container(justfile, $justfileLabel, "just", "Recipes: install, test, lint, setup-py, lint-py, typecheck-py, format-check-config, lint-config, mutate-py, docs, agent-practice-sprawl, check, ci, clean, install-worktree-hook")
   Container(installer, $installerLabel, "POSIX sh", "Checks the host name and CLI, then calls that CLI's plugin install")
   Container(marketplaces, $marketplacesLabel, "JSON", ".claude-plugin/marketplace.json and .agents/plugins/marketplace.json; both name agent-practice-builds-local with source ./plugin")
-  Container(pluginManifests, $pluginManifestsLabel, "JSON", "plugin/.claude-plugin, plugin/.codex-plugin and plugin/.antigravity-plugin plugin.json; version 0.1.4. Only the Codex manifest names its hooks and skills paths")
-  Container(skill, $skillLabel, "Markdown", "plugin/skills/: agent-practice-builds with references/recipes.md, setup-strict-checks, and strict-python, -typescript, -rust, -shell, -qml, -lua and -config-checks")
+  Container(pluginManifests, $pluginManifestsLabel, "JSON", "plugin/.claude-plugin, plugin/.codex-plugin and plugin/.antigravity-plugin plugin.json (versioned per release). Only the Codex manifest names its hooks and skills paths")
+  Container(skill, $skillLabel, "Markdown", "plugin/skills/: agent-practice-builds with references/recipes.md, setup-strict-checks, seven strict-*-checks skills, mutation-testing and local-code-review")
   Container(hookRegistration, $hookRegistrationLabel, "JSON", "plugin/hooks/hooks.json: PreToolUse on Bash, exec_command, shell_command, run_terminal_command. plugin/hooks.json: Antigravity PreToolUse on run_command and PreInvocation --deliver")
   Container(remind, $remindLabel, "Python 3", "plugin/hooks/remind.py: suggests the annotated recipe for a simple pytest call")
   Container(hookTests, $hookTestsLabel, "Python unittest", "tests/test_hook.py: runs remind.py with each host's event format")

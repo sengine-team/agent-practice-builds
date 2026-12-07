@@ -112,11 +112,15 @@ audit-rs:
     cargo deny check
     cargo machete
 
-# Optional. Diff-scoped mutation testing (keep out of check; see mutation-testing).
+# Optional. Diff-scoped mutation testing by default; pass --full for all targets (keep out of check; see mutation-testing).
 mutate-rs *args:
     #!/bin/sh
     set -eu
     command -v cargo-mutants >/dev/null || { echo "install cargo-mutants" >&2; exit 1; }
+    if [ "${1-}" = "--full" ]; then
+        shift
+        exec cargo mutants "$@"
+    fi
     if [ "$#" -gt 0 ]; then
         exec cargo mutants "$@"
     fi
@@ -126,7 +130,7 @@ mutate-rs *args:
     trap 'rm -f "$diff_file"' EXIT
     git diff "$merge_base" > "$diff_file"
     if [ ! -s "$diff_file" ]; then
-        echo "no diff against $base; pass explicit cargo-mutants args to run a full scan"
+        echo "no diff against $base; pass --full to run a full scan"
         exit 0
     fi
     cargo mutants --in-diff "$diff_file"

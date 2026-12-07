@@ -90,9 +90,25 @@ lint-yaml-config:
     command -v yamllint >/dev/null || { echo "install yamllint" >&2; exit 1; }
     yamllint --strict -d relaxed "$@"
 
-# Mutation testing on the hook (keep out of check; see mutation-testing).
+# Mutation testing on changed Python modules by default; pass --full for all targets (keep out of check).
 mutate-py *args:
-    uv run --locked mutmut run "$@"
+    #!/bin/sh
+    set -eu
+    if [ "${1-}" = "--full" ]; then
+        shift
+        exec uv run --locked mutmut run "$@"
+    fi
+    if [ "$#" -gt 0 ]; then
+        exec uv run --locked mutmut run "$@"
+    fi
+    base=$(git symbolic-ref -q refs/remotes/origin/HEAD 2>/dev/null || printf '%s' 'origin/main')
+    merge_base=$(git merge-base "$base" HEAD)
+    targets=$(git diff --name-only --diff-filter=ACMR "$merge_base" -- 'plugin/*.py' 'plugin/**/*.py' | sed 's|\.py$||; s|/|.|g; s|$|.*|' || true)
+    if [ -z "$targets" ]; then
+        echo "no changed Python source files against $base; pass --full to run a full scan"
+        exit 0
+    fi
+    exec uv run --locked mutmut run $targets
 
 # Check indexed documentation.
 docs:

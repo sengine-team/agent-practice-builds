@@ -150,12 +150,28 @@ test-ts *args:
 deadcode-ts:
     npx knip
 
-# Optional. Incremental mutation testing with StrykerJS (keep out of check; see mutation-testing).
+# Optional. Diff-scoped mutation testing by default; pass --full for all targets (keep out of check; see mutation-testing).
 mutate-ts *args:
-    npx stryker run --incremental "$@"
+    #!/bin/sh
+    set -eu
+    if [ "${1-}" = "--full" ]; then
+        shift
+        exec npx stryker run --incremental "$@"
+    fi
+    if [ "$#" -gt 0 ]; then
+        exec npx stryker run --incremental "$@"
+    fi
+    base=$(git symbolic-ref -q refs/remotes/origin/HEAD 2>/dev/null || printf '%s' 'origin/main')
+    merge_base=$(git merge-base "$base" HEAD)
+    files=$(git diff --name-only --diff-filter=ACMR "$merge_base" -- '*.ts' '*.tsx' '*.js' '*.mjs' | grep -Ev '(^|/)(tests?|__tests__)/|\.(test|spec)\.' | paste -sd, - || true)
+    if [ -z "$files" ]; then
+        echo "no changed TypeScript/JavaScript source files against $base; pass --full to run a full scan"
+        exit 0
+    fi
+    exec npx stryker run --incremental --mutate "$files"
 ```
 
-Add `@stryker-mutator/core` (and the matching runner plugin, such as `@stryker-mutator/vitest-runner`) as dev dependencies before enabling `mutate-ts`. Pass `--mutate "<files>"` to scope a run to changed files in a pull request.
+Add `@stryker-mutator/core` (and the matching runner plugin, such as `@stryker-mutator/vitest-runner`) as dev dependencies before enabling `mutate-ts`. Pass `--full` to run across every configured target, or pass explicit Stryker flags such as `--mutate "<files>"`.
 
 If the project formats with Prettier or Biome, add a non-mutating `format-check-ts` (for example `npx prettier --check .`) to the gate and keep the writing `format-ts` out of it.
 

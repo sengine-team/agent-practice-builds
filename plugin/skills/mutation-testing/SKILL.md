@@ -13,7 +13,7 @@ Load `setup-strict-checks` first for the shared justfile conventions.
 
 Whenever you write or change tests for behavioral logic, run a mutation pass before declaring the tests done:
 
-1. **Run the diff-scoped mutation recipe** (`just mutate`, or the language recipe such as `just mutate-py`, `just mutate-ts`, or `just mutate-rs`) against the files or diff you changed.
+1. **Run the diff-scoped mutation recipe** (`just mutate`, or the language recipe such as `just mutate-py`, `just mutate-ts`, or `just mutate-rs`) against the files or diff you changed. Pass `--full` (for example `just mutate-py --full`) when you want a full-repository mutation scan across all configured targets.
 2. **Inspect every surviving mutant:**
    - **Real gap:** strengthen or add a unit test that fails on the mutant, then re-run until it is killed.
    - **Equivalent mutant** (changes syntax without changing observable behavior): leave it alone or mark it with the tool's inline ignore annotation and a short reason.
@@ -37,7 +37,7 @@ Use the native AST or compiler-integrated tool for each language so invalid muta
 ## 3. Justfile and gate conventions
 
 - **Keep `mutate` out of `just check`.** Mutation testing is slower than formatting, linting, typechecking, and unit tests. Expose `mutate-<lang>` (and optionally a composite `mutate:` recipe) as standalone recipes that agents run while authoring tests and CI can run on pull requests or nightly.
-- **Scope to the diff by default.** On local branches and pull requests, target only changed files or lines (for example `origin/main...HEAD`, `cargo-mutants --in-diff`, or Stryker `--incremental`). Reserve full-repository runs for nightly or periodic sweeps.
+- **Scope to the diff by default, with a `--full` switch.** On local branches and pull requests, bare `just mutate-<lang>` should target only changed files or lines against the merge base (including uncommitted working-tree edits). Support `just mutate-<lang> --full` for a full-repository sweep (nightly, periodic, or baseline runs), and forward any other arguments directly to the underlying tool.
 - **Run fast unit tests only.** Never run E2E, browser, or database-heavy integration suites under a mutation runner. Enable per-test coverage filtering where supported so each mutant only runs the tests covering that line.
 - **Exclude non-logic code.** Keep tests, fixtures, generated code, migrations, and pure DTOs out of the mutation target list.
 - **Use build scratch for heavy runs.** Route `cargo-mutants` and other disk-heavy runners through the project's build-scratch wrapper when the `agent-practice-builds` scratch guidance applies.

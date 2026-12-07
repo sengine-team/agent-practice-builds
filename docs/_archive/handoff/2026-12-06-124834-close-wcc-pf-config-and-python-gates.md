@@ -1,19 +1,21 @@
 ---
-kind: handoff
-status: "active"
-created: "2026-12-06T12:48:34Z"
+kind: archive
+status: retired
 created_at: "2026-12-06T12:48:34Z"
 owner: "agent:claude"
-branch: main
-scope: close-wcc-pf
-worktree: /mnt/work/projects/agent-practice-builds
-base_commit: 42ec9f4e4e9f0e3ca4359d411e252c06788366cf
-supersedes: ""
-handoff_reason: stopping
-host: claude-code
+branch: "main"
+scope: "close-wcc-pf"
+worktree: "/mnt/work/projects/agent-practice-builds"
+base_commit: "42ec9f4e4e9f0e3ca4359d411e252c06788366cf"
+handoff_reason: "stopping"
+host: "claude-code"
+created: "2026-12-06T12:48:34Z"
+last_verified: "2026-12-07"
 ---
 
 # Overnight maintenance: config and Python gates
+
+> **Retired — superseded by `docs/handoff/docs/handoff/2026-12-07-033100-agent-practice-builds-0110-mutation-review-and-dogfooding.md`.**
 
 ## Goal
 

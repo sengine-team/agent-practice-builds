@@ -34,7 +34,7 @@ When escalating to `deep` (or when the caller asks for specific providers/models
 
 | Provider | CLI | Read-only headless finder command |
 | --- | --- | --- |
-| Google | `agy` | `agy --model <model> --mode plan --sandbox -p "<prompt>"` (place flags before `-p "<prompt>"`; list models with `agy models`; optional `--effort`) |
+| Google | `agy` | `agy --model <model> --mode plan --sandbox --settings '{"permissions":{"allow":[...]}}' -p "<prompt>"` (place flags before `-p "<prompt>"`; in headless mode, either allow exact read-only git commands via `--settings` or include the diff and pinned rules in the prompt so only read-only file tools are needed) |
 | Anthropic | `claude` | `claude -p --model <model> --permission-mode plan --allowedTools "Read,Grep,Glob,Bash(git diff *),Bash(git log *),Bash(git show *),Bash(git merge-base *),Bash(git blame *),Bash(git status *)" "<prompt>"` (e.g. `sonnet`, `opus`, `fable`) |
 | OpenAI | `codex` | `codex exec -s read-only -m <model> --ephemeral "<prompt>"` (omit `-m` to use the configured default, e.g. `gpt-6.2-astra`; note `codex exec review --base` does not accept a positional prompt) |
 | xAI | `grok` | `grok -p -m <model> --permission-mode plan --allow "Read,Grep,Glob,Bash(git diff *),Bash(git log *),Bash(git show *),Bash(git merge-base *),Bash(git blame *),Bash(git status *)" "<prompt>"` |

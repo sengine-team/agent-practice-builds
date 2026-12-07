@@ -108,9 +108,25 @@ deps-py:
 deadcode-py:
     uv run --locked vulture src tests --min-confidence 80
 
-# Mutation testing on changed or targeted modules (keep out of check; see mutation-testing).
+# Diff-scoped mutation testing by default; pass --full for all targets (keep out of check; see mutation-testing).
 mutate-py *args:
-    uv run --locked mutmut run "$@"
+    #!/bin/sh
+    set -eu
+    if [ "${1-}" = "--full" ]; then
+        shift
+        exec uv run --locked mutmut run "$@"
+    fi
+    if [ "$#" -gt 0 ]; then
+        exec uv run --locked mutmut run "$@"
+    fi
+    base=$(git symbolic-ref -q refs/remotes/origin/HEAD 2>/dev/null || printf '%s' 'origin/main')
+    merge_base=$(git merge-base "$base" HEAD)
+    targets=$(git diff --name-only --diff-filter=ACMR "$merge_base" -- 'src/*.py' 'src/**/*.py' | sed 's|^src/||; s|\.py$||; s|/|.|g; s|$|.*|' || true)
+    if [ -z "$targets" ]; then
+        echo "no changed Python source files against $base; pass --full to run a full scan"
+        exit 0
+    fi
+    exec uv run --locked mutmut run $targets
 ```
 
 Add `mutmut` with `uv add --dev mutmut` before enabling `mutate-py`. In `pyproject.toml`, configure `[tool.mutmut]` (`source_paths`, `pytest_add_cli_args_test_selection`, and `also_copy` if needed) so only source modules are mutated, add `/mutants/` to `.gitignore`, and set `testpaths = ["tests"]` plus `norecursedirs = [".*", "build", "dist", "mutants", "node_modules", "venv"]` under `[tool.pytest.ini_options]` so root `pytest` discovery keeps default exclusions and never collects copied tests from `mutants/`.
