@@ -34,10 +34,10 @@ When escalating to `deep` (or when the caller asks for specific providers/models
 
 | Provider | CLI | Read-only headless finder command |
 | --- | --- | --- |
-| Google | `agy` | `agy -p --model <model> --mode plan --sandbox "<prompt>"` (list models with `agy models`; optional `--effort`) |
-| Anthropic | `claude` | `claude -p --model <model> --permission-mode plan "<prompt>"` (e.g. `sonnet`, `opus`, `fable`) |
+| Google | `agy` | `agy --model <model> --mode plan --sandbox -p "<prompt>"` (place flags before `-p "<prompt>"`; list models with `agy models`; optional `--effort`) |
+| Anthropic | `claude` | `claude -p --model <model> --permission-mode plan --allowedTools "Read,Grep,Glob,Bash(git diff *),Bash(git log *),Bash(git show *),Bash(git merge-base *),Bash(git blame *),Bash(git status *)" "<prompt>"` (e.g. `sonnet`, `opus`, `fable`) |
 | OpenAI | `codex` | `codex exec -s read-only -m <model> --ephemeral "<prompt>"` (omit `-m` to use the configured default, e.g. `gpt-6.2-astra`; note `codex exec review --base` does not accept a positional prompt) |
-| xAI | `grok` | `grok -p -m <model> --permission-mode plan --allow "Read,Grep,Glob,Bash(git *)" "<prompt>"` |
+| xAI | `grok` | `grok -p -m <model> --permission-mode plan --allow "Read,Grep,Glob,Bash(git diff *),Bash(git log *),Bash(git show *),Bash(git merge-base *),Bash(git blame *),Bash(git status *)" "<prompt>"` |
 
 Keep provider/model names configurable by the caller or base-branch `REVIEW.md` rather than hardcoding them into scripts. Always pass the same pinned base-branch rules and `<merge-base>...HEAD` scope to every finder, never let a finder edit the working tree, and never treat a finder that aborted on a permission prompt or error as a clean pass.
 
@@ -110,7 +110,7 @@ End every review with an explicit summary and verdict bound to the commit SHA:
 
 ## 7. Bounded incremental re-review loop
 
-Persist review state **outside the tracked repository tree** so review metadata is never committed (for example in `.git/local-code-review/<branch-slug>.json` or under `${BUILD_SCRATCH_ROOT:-${XDG_STATE_HOME:-$HOME/.local/state}}/local-code-review/<repo-slug>/<branch-slug>.json`).
+Persist review state **outside the tracked repository tree** so review metadata is never committed (for example at `$(git rev-parse --git-path local-code-review/<branch-slug>.json)`, which works in both primary clones and linked worktrees, or under `${BUILD_SCRATCH_ROOT:-${XDG_STATE_HOME:-$HOME/.local/state}}/local-code-review/<repo-slug>/<branch-slug>.json`).
 
 Store:
 

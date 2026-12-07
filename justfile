@@ -88,7 +88,7 @@ lint-yaml-config:
     set -- $(git -c core.quotepath=off ls-files -- '*.yml' '*.yaml')
     [ "$#" -gt 0 ] || { echo "no YAML files; skipping"; exit 0; }
     command -v yamllint >/dev/null || { echo "install yamllint" >&2; exit 1; }
-    yamllint -d relaxed "$@"
+    yamllint --strict -d relaxed "$@"
 
 # Mutation testing on the hook (keep out of check; see mutation-testing).
 mutate-py *args:
