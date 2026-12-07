@@ -25,7 +25,7 @@ Start cheap to knock out low-hanging fruit, then expand depth and model strength
 | Tier | Goal | Scope & passes | Model selection |
 | --- | --- | --- | --- |
 | `fast` | Sweep low-hanging bugs, broken callers, and obvious rule violations cheaply | Diff + direct callers; 1 focused finder pass + filter pass | Fast/economical model (for example `sonnet`, `terra`, `hydrogen`, `flash`, or the host's fast subagent tier) |
-| `standard` | Default pre-PR review | Full repo context (callers, configs, recent `git log`); 2–3 focused finder passes + independent verification/filter pass | Primary coding model |
+| `standard` | Default pre-PR review | Full repo context (callers, configs, companion surfaces, recent `git log`); 2–4 focused finder passes + independent verification/filter pass | Primary coding model |
 | `deep` | High-risk changes, subtle invariants, security/concurrency, or final sign-off | Full repo context + cross-module invariants and history; multi-angle finders + independent verification/filter pass | Strongest reasoning model (for example `fable`/`opus` on Claude, `gpt-6.2-astra` on Codex, `pro`/top tier on Google/Grok) and/or parallel finders across 2+ model families |
 
 ### Cross-provider multi-model dispatch
@@ -68,7 +68,8 @@ Do not review the diff in isolation. Before hunting for bugs:
 
 1. Read the full diff (`git diff <merge-base>...HEAD`) and `git log --oneline <merge-base>..HEAD`.
 2. For each touched file, read the surrounding functions/modules, callers and callees, related scripts or config files, and tests to understand invariants and conventions.
-3. Check recent history on touched files (`git log -n 10 --oneline -- <file>`) to spot fragile areas or recurring bug classes.
+3. Check coupled companion surfaces for any changed CLI flag, command, output shape, config key, schema, or contract: READMEs, skills/prompts, UIs or clients that invoke the CLI/API, installers, hooks, systemd units, and config examples.
+4. Check recent history on touched files (`git log -n 10 --oneline -- <file>`) to spot fragile areas or recurring bug classes.
 
 ## 5. Two-stage review: finders then independent verification
 
@@ -76,11 +77,12 @@ Separate bug discovery from false-positive filtering so the review stays high-si
 
 ### Stage 1: Finder pass(es)
 
-Search the diff and its surrounding repository context for concrete defects. When your host supports subagents, run 2–3 independent read-only finder passes in parallel (or run distinct focused passes sequentially in a single session):
+Search the diff and its surrounding repository context for concrete defects. When your host supports subagents, run 2–4 independent read-only finder passes in parallel (or run distinct focused passes sequentially in a single session):
 
 - **Correctness and callers:** logic errors, off-by-one/boundary bugs, broken assumptions at call sites, state or lifecycle mismatches, race conditions, and error-handling gaps.
 - **Rules, security, and config:** violations of pinned base-branch rules, unsafe shell/path/permission handling, secret or PII leaks, backward-incompatible schema/config changes.
 - **Behavioral regressions and missing coverage:** edge cases where changed behavior diverges from documented contracts or lacks assertions.
+- **Parity and ripple (companion updates):** surfaces that now disagree with the diff or missed a companion update — documentation, READMEs, skills/prompts, UIs or clients calling changed CLI flags/outputs/APIs, installers, hooks, systemd units, schemas, config examples, and sibling consumers. Flag concrete contract mismatches (such as a UI calling a renamed/removed flag or docs advertising stale defaults) as `Important`; flag minor wording drift as `Nit`.
 
 ### Stage 2: Verification and filter pass
 
