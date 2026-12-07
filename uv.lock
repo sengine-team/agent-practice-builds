@@ -9,7 +9,7 @@ resolution-markers = [
 
 [[package]]
 name = "agent-practice-builds"
-version = "0.1.10"
+version = "0.1.11"
 source = { virtual = "." }
 
 [package.dev-dependencies]
