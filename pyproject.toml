@@ -2,7 +2,7 @@
 # The tests need 3.12 for typing.override.
 [project]
 name = "agent-practice-builds"
-version = "0.1.5"
+version = "0.1.6"
 requires-python = ">=3.12"
 
 [tool.uv]
