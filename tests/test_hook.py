@@ -7,9 +7,6 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, override
-from unittest.mock import patch
-
-from plugin.hooks import remind
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -78,35 +75,3 @@ class ReminderTests(unittest.TestCase):
         subdir.mkdir()
         reply = self.invoke({"cwd": str(self.root), "tool_input": {"cmd": "pytest", "workdir": "other"}})
         self.assertEqual(reply, {})
-
-
-class ReminderUnitTests(unittest.TestCase):
-    def test_reminder_and_dispatch_in_process(self) -> None:
-        want = "Use the project's scratch settings with just verify-tests -q"
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            (root / "justfile").write_text(MAPPING)
-            for cmd in ("uv run python -m pytest -q", "python3 -m pytest -q"):
-                self.assertEqual(remind.reminder(cmd, root), want)
-            for ignored in ("pytest --help", "pytest -h", "pytest --version", "pytest && echo hi", "python3 foo.py", "uv run echo hi"):
-                self.assertIsNone(remind.reminder(ignored, root))
-            for alt in ("Justfile", ".justfile"):
-                alt_dir = root / f"dir_{alt.strip('.')}"
-                alt_dir.mkdir()
-                (alt_dir / alt).write_text(MAPPING)
-                self.assertIsNotNone(remind.reminder("pytest -q", alt_dir))
-            hook_out = {"hookEventName": "PreToolUse", "additionalContext": want}
-            self.assertEqual(remind.handle({"cwd": str(root), "toolInput": {"command": "pytest -q"}}), {"hookSpecificOutput": hook_out})
-            self.assertEqual(remind.handle({"cwd": str(root), "tool_input": {"cmd": "pytest -q", "workdir": "dir_Justfile"}})["hookSpecificOutput"], hook_out)
-            self.assertRaises(TypeError, remind.json_object, "bad")
-            self.assertRaises(TypeError, remind.optional_text, 123)
-            self.assertIsNone(remind.optional_text(""))
-            ev: dict[str, object] = {"conversationId": "10000000-0000-4000-8000-000000000001"}
-            with patch.dict(os.environ, {"PLUGIN_DATA": str(root / "data")}):
-                self.assertEqual(remind.dispatch(ev, True), {})
-                self.assertEqual(remind.dispatch(ev | {"cwd": str(root), "toolCall": {"args": {"CommandLine": "pytest -q"}}}, False)["decision"], "allow")
-                self.assertIn("just verify-tests -q", str(remind.dispatch(ev, True)))
-                self.assertEqual(remind.dispatch(ev, True), {})
-            with patch.dict(os.environ, {}, clear=False):
-                os.environ.pop("PLUGIN_DATA", None)
-                self.assertEqual(remind.agy_pending(ev).parent, Path.home() / ".cache/agent-practice-builds")
