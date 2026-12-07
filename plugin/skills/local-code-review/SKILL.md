@@ -24,9 +24,22 @@ Start cheap to knock out low-hanging fruit, then expand depth and model strength
 
 | Tier | Goal | Scope & passes | Model selection |
 | --- | --- | --- | --- |
-| `fast` | Sweep low-hanging bugs, broken callers, and obvious rule violations cheaply | Diff + direct callers; 1 focused finder pass + filter pass | Fast/economical model (for example Sonnet, Flash, Terra, Hydrogen, or the host's fast subagent tier) |
+| `fast` | Sweep low-hanging bugs, broken callers, and obvious rule violations cheaply | Diff + direct callers; 1 focused finder pass + filter pass | Fast/economical model (for example `sonnet`, `terra`, `hydrogen`, `flash`, or the host's fast subagent tier) |
 | `standard` | Default pre-PR review | Full repo context (callers, configs, recent `git log`); 2–3 focused finder passes + independent verification/filter pass | Primary coding model |
-| `deep` | High-risk changes, subtle invariants, security/concurrency, or final sign-off | Full repo context + cross-module invariants and history; multi-angle finders + independent verification/filter pass | Strongest reasoning model (for example Opus, Pro, or top tier) and/or a second model family when available |
+| `deep` | High-risk changes, subtle invariants, security/concurrency, or final sign-off | Full repo context + cross-module invariants and history; multi-angle finders + independent verification/filter pass | Strongest reasoning model (for example `fable`/`opus` on Claude, `astra` on Codex, `pro`/top tier on Google/Grok) and/or parallel finders across 2+ model families |
+
+### Cross-provider multi-model dispatch
+
+When escalating to `deep` (or when the caller asks for specific providers/models), run independent **read-only** Stage 1 finder passes in parallel across installed CLIs, then merge and filter all candidate findings through a single Stage 2 verification pass:
+
+| Provider | CLI | Read-only headless finder command |
+| --- | --- | --- |
+| Google | `agy` | `agy -p --model <model> --mode plan --sandbox "<prompt>"` (list models with `agy models`; optional `--effort`) |
+| Anthropic | `claude` | `claude -p --model <model> --permission-mode plan "<prompt>"` (e.g. `sonnet`, `opus`, `fable`) |
+| OpenAI | `codex` | `codex exec -s read-only -m <model> --ephemeral "<prompt>"` (or `codex exec review --base <base> -m <model> --ephemeral "<prompt>"`, e.g. `astra`) |
+| xAI | `grok` | `grok -p -m <model> --permission-mode plan "<prompt>"` |
+
+Keep provider/model names configurable by the caller or base-branch `REVIEW.md` rather than hardcoding them into scripts. Always pass the same pinned base-branch rules and `<merge-base>...HEAD` scope to every finder, and never let a finder edit the working tree.
 
 Escalation rules:
 
