@@ -68,7 +68,7 @@ skill covers one toolchain:
 - **Lua**: `strict-lua-checks` sets up `luac -p`, `luacheck` or `selene`, `stylua` and `lua-language-server --check` with declared host globals.
 - **Config files**: `strict-config-checks` checks the justfile, GitHub Actions workflows, Markdown, YAML, TOML and Dockerfiles.
 - **Mutation testing**: `mutation-testing` runs diff-scoped `mutate-*` recipes (kept outside `just check`) or targeted semantic mutants when writing or changing tests.
-- **Local code review**: `local-code-review` runs a two-stage, repo-aware pre-PR review with base-branch rule pinning, `Important`/`Nit`/`Pre-existing` tags, and a bounded incremental re-review loop.
+- **Local code review**: `local-code-review` runs a tiered (`fast` -> `standard` -> `deep`), two-stage, repo-aware pre-PR review with base-branch rule pinning, `Important`/`Nit`/`Pre-existing` tags, and a bounded incremental re-review loop.
 
 Keep check-only recipes such as `lint`, `format-check` and `typecheck` separate
 from recipes that change files, such as `lint-fix` and `format`. Only the
