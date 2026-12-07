@@ -8,6 +8,8 @@ import unittest
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, override
 
+from plugin.hooks import remind
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
@@ -75,3 +77,31 @@ class ReminderTests(unittest.TestCase):
         subdir.mkdir()
         reply = self.invoke({"cwd": str(self.root), "tool_input": {"cmd": "pytest", "workdir": "other"}})
         self.assertEqual(reply, {})
+
+
+class ReminderUnitTests(unittest.TestCase):
+    def test_reminder_and_dispatch_in_process(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "justfile").write_text(MAPPING)
+            self.assertEqual(remind.reminder("uv run python -m pytest -q", root), "Use the project's scratch settings with just verify-tests -q")
+            self.assertIsNone(remind.reminder("pytest --version", root))
+            self.assertIsNone(remind.reminder("pytest && echo hi", root))
+            self.assertEqual(remind.handle({"cwd": str(root), "tool_input": {"cmd": "pytest -q"}}),
+                             {"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": "Use the project's scratch settings with just verify-tests -q"}})
+            self.assertRaises(TypeError, remind.json_object, "bad")
+            self.assertRaises(TypeError, remind.optional_text, 123)
+            self.assertIsNone(remind.optional_text(""))
+            old = os.environ.get("PLUGIN_DATA")
+            os.environ["PLUGIN_DATA"] = str(root / "data")
+            try:
+                ev: dict[str, object] = {"conversationId": "10000000-0000-4000-8000-000000000001"}
+                self.assertEqual(remind.dispatch(ev, True), {})
+                self.assertEqual(remind.dispatch(ev | {"cwd": str(root), "toolCall": {"args": {"CommandLine": "pytest -q"}}}, False)["decision"], "allow")
+                self.assertIn("just verify-tests -q", str(remind.dispatch(ev, True)))
+                self.assertEqual(remind.dispatch(ev, True), {})
+            finally:
+                if old is None:
+                    os.environ.pop("PLUGIN_DATA", None)
+                else:
+                    os.environ["PLUGIN_DATA"] = old

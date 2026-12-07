@@ -32,7 +32,15 @@ reportUnnecessaryTypeIgnoreComment = true
 reportImplicitOverride = true
 failOnWarnings = true
 include = ["plugin", "tests"]
-executionEnvironments = [{ root = "plugin", pythonVersion = "3.10" }, { root = "tests", pythonVersion = "3.12" }]
+executionEnvironments = [{ root = "plugin", pythonVersion = "3.10" }, { root = "tests", pythonVersion = "3.12", extraPaths = ["."] }]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.mutmut]
+source_paths = ["plugin/hooks/remind.py"]
+pytest_add_cli_args_test_selection = ["tests/test_hook.py", "-k", "ReminderUnitTests"]
+also_copy = ["plugin", "tests"]
 
 [dependency-groups]
-dev = ["basedpyright>=1.40.2", "ruff>=0.17.6"]
+dev = ["basedpyright>=1.40.2", "mutmut>=3.10.0", "pytest>=9.2.0", "ruff>=0.17.6"]

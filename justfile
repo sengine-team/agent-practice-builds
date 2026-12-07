@@ -38,8 +38,8 @@ typecheck-py:
 # Check justfile and TOML formatting.
 format-check-config: format-check-just-config format-check-toml-config
 
-# Lint Markdown and TOML.
-lint-config: lint-md-config lint-toml-config
+# Lint Markdown, TOML and YAML.
+lint-config: lint-md-config lint-toml-config lint-yaml-config
 
 format-check-just-config:
     #!/bin/sh
@@ -79,6 +79,20 @@ lint-md-config:
     [ "$#" -gt 0 ] || { echo "no Markdown files; skipping"; exit 0; }
     command -v markdownlint-cli2 >/dev/null || { echo "install markdownlint-cli2" >&2; exit 1; }
     markdownlint-cli2 "$@"
+
+lint-yaml-config:
+    #!/bin/sh
+    set -euf
+    IFS='
+    '
+    set -- $(git -c core.quotepath=off ls-files -- '*.yml' '*.yaml')
+    [ "$#" -gt 0 ] || { echo "no YAML files; skipping"; exit 0; }
+    command -v yamllint >/dev/null || { echo "install yamllint" >&2; exit 1; }
+    yamllint -d relaxed "$@"
+
+# Mutation testing on the hook (keep out of check; see mutation-testing).
+mutate-py *args:
+    uv run --locked mutmut run "$@"
 
 # Check indexed documentation.
 docs:
