@@ -113,7 +113,7 @@ mutate-py *args:
     uv run --locked mutmut run "$@"
 ```
 
-Add `mutmut` with `uv add --dev mutmut` before enabling `mutate-py`, and configure `[tool.mutmut]` paths in `pyproject.toml` so only source modules (not tests or generated files) are mutated.
+Add `mutmut` with `uv add --dev mutmut` before enabling `mutate-py`. In `pyproject.toml`, configure `[tool.mutmut]` (`source_paths`, `pytest_add_cli_args_test_selection`, and `also_copy` if needed) so only source modules are mutated, add `/mutants/` to `.gitignore`, and set `testpaths = ["tests"]` and `norecursedirs = ["mutants"]` under `[tool.pytest.ini_options]` so root `pytest` discovery never collects copied tests from `mutants/`.
 
 For a coverage floor, add `pytest-cov` and run `pytest --cov=<package> --cov-fail-under=<percent>`. Set the floor at today's coverage and raise it over time.
 

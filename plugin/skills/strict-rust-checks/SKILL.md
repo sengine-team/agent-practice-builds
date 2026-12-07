@@ -120,11 +120,13 @@ mutate-rs *args:
     if [ "$#" -gt 0 ]; then
         exec cargo mutants "$@"
     fi
+    base=$(git symbolic-ref -q refs/remotes/origin/HEAD 2>/dev/null || printf '%s' 'origin/main')
+    merge_base=$(git merge-base "$base" HEAD)
     diff_file=$(mktemp)
     trap 'rm -f "$diff_file"' EXIT
-    git diff origin/main...HEAD > "$diff_file"
+    git diff "$merge_base" > "$diff_file"
     if [ ! -s "$diff_file" ]; then
-        echo "no diff against origin/main; pass explicit cargo-mutants args to run a full scan"
+        echo "no diff against $base; pass explicit cargo-mutants args to run a full scan"
         exit 0
     fi
     cargo mutants --in-diff "$diff_file"

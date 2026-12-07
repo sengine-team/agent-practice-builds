@@ -36,6 +36,8 @@ executionEnvironments = [{ root = "plugin", pythonVersion = "3.10" }, { root = "
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+testpaths = ["tests"]
+norecursedirs = ["mutants"]
 
 [tool.mutmut]
 source_paths = ["plugin/hooks/remind.py"]

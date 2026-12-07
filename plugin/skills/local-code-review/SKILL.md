@@ -26,7 +26,7 @@ Start cheap to knock out low-hanging fruit, then expand depth and model strength
 | --- | --- | --- | --- |
 | `fast` | Sweep low-hanging bugs, broken callers, and obvious rule violations cheaply | Diff + direct callers; 1 focused finder pass + filter pass | Fast/economical model (for example `sonnet`, `terra`, `hydrogen`, `flash`, or the host's fast subagent tier) |
 | `standard` | Default pre-PR review | Full repo context (callers, configs, recent `git log`); 2–3 focused finder passes + independent verification/filter pass | Primary coding model |
-| `deep` | High-risk changes, subtle invariants, security/concurrency, or final sign-off | Full repo context + cross-module invariants and history; multi-angle finders + independent verification/filter pass | Strongest reasoning model (for example `fable`/`opus` on Claude, `astra` on Codex, `pro`/top tier on Google/Grok) and/or parallel finders across 2+ model families |
+| `deep` | High-risk changes, subtle invariants, security/concurrency, or final sign-off | Full repo context + cross-module invariants and history; multi-angle finders + independent verification/filter pass | Strongest reasoning model (for example `fable`/`opus` on Claude, `gpt-6.2-astra` on Codex, `pro`/top tier on Google/Grok) and/or parallel finders across 2+ model families |
 
 ### Cross-provider multi-model dispatch
 
@@ -36,10 +36,10 @@ When escalating to `deep` (or when the caller asks for specific providers/models
 | --- | --- | --- |
 | Google | `agy` | `agy -p --model <model> --mode plan --sandbox "<prompt>"` (list models with `agy models`; optional `--effort`) |
 | Anthropic | `claude` | `claude -p --model <model> --permission-mode plan "<prompt>"` (e.g. `sonnet`, `opus`, `fable`) |
-| OpenAI | `codex` | `codex exec -s read-only -m <model> --ephemeral "<prompt>"` (or `codex exec review --base <base> -m <model> --ephemeral "<prompt>"`, e.g. `astra`) |
-| xAI | `grok` | `grok -p -m <model> --permission-mode plan "<prompt>"` |
+| OpenAI | `codex` | `codex exec -s read-only -m <model> --ephemeral "<prompt>"` (omit `-m` to use the configured default, e.g. `gpt-6.2-astra`; note `codex exec review --base` does not accept a positional prompt) |
+| xAI | `grok` | `grok -p -m <model> --permission-mode plan --allow "Read,Grep,Glob,Bash(git *)" "<prompt>"` |
 
-Keep provider/model names configurable by the caller or base-branch `REVIEW.md` rather than hardcoding them into scripts. Always pass the same pinned base-branch rules and `<merge-base>...HEAD` scope to every finder, and never let a finder edit the working tree.
+Keep provider/model names configurable by the caller or base-branch `REVIEW.md` rather than hardcoding them into scripts. Always pass the same pinned base-branch rules and `<merge-base>...HEAD` scope to every finder, never let a finder edit the working tree, and never treat a finder that aborted on a permission prompt or error as a clean pass.
 
 Escalation rules:
 
@@ -121,9 +121,10 @@ Store:
 
 When rerunning after fixes or escalating:
 
-1. **No-op check:** If `HEAD` matches `reviewed_sha`, the requested `tier` is already in `cleared_tiers` for `HEAD`, and there are `0` open `Important` findings, report `PASS` immediately without re-reviewing.
-2. **History check:** Verify `<reviewed_sha>` is an ancestor of `HEAD` (`git merge-base --is-ancestor <reviewed_sha> HEAD`). If history was rebased or rewritten—or if the user explicitly requested a full review—reset state and run a fresh round 1 from `<merge-base>...HEAD`.
-3. **Escalation check:** If the requested `tier` is higher than the last reviewed `tier` (for example `fast` -> `standard` or `standard` -> `deep`), reset `round` to `1` for the new tier and review `<merge-base>...HEAD` at the higher tier's scope and model while preserving `dismissed` and `Pre-existing` findings from earlier tiers.
-4. **Verify prior `Important` findings (same-tier rerun):** Inspect each previously `open` `Important` finding against the current tree. Mark it `resolved` if fixed, `dismissed` if the author gave a valid technical reason, or keep it `open` if the fix is incomplete.
-5. **Review the incremental diff (same-tier rerun):** Run the two-stage pass over `git diff <reviewed_sha>..HEAD` plus any newly touched callers or files, rather than re-reviewing the entire branch from scratch. Do not re-flag already dismissed findings or old `Nit` / `Pre-existing` items.
-6. **Update state and enforce the round cap:** Save the new `reviewed_sha`, `tier`, `model`, `cleared_tiers`, incremented `round`, and updated `findings`. Cap the automated fix-and-re-review loop at **3 rounds per tier**. If `Important` findings remain open after round 3, stop looping and present the remaining open items to a human for decision.
+1. **Explicit full-review check:** If the user explicitly requested a full review—or if `base_ref` or `merge_base` changed (for example, the PR was retargeted to a different base branch)—reset state and run a fresh round 1 from `<merge-base>...HEAD`.
+2. **No-op check:** If `HEAD` matches `reviewed_sha`, `base_ref` and `merge_base` match, the requested `tier` is already in `cleared_tiers` for `HEAD`, and there are `0` open `Important` findings, report `PASS` immediately without re-reviewing.
+3. **History check:** Verify `<reviewed_sha>` is an ancestor of `HEAD` (`git merge-base --is-ancestor <reviewed_sha> HEAD`). If history was rebased or rewritten, reset state and run a fresh round 1 from `<merge-base>...HEAD`.
+4. **Escalation check:** If the requested `tier` is higher than the last reviewed `tier` (for example `fast` -> `standard` or `standard` -> `deep`), reset `round` to `1` for the new tier and review `<merge-base>...HEAD` at the higher tier's scope and model while preserving `dismissed` and `Pre-existing` findings from earlier tiers.
+5. **Verify prior `Important` findings (same-tier rerun):** Inspect each previously `open` `Important` finding against the current tree. Mark it `resolved` if fixed, `dismissed` if the author gave a valid technical reason, or keep it `open` if the fix is incomplete.
+6. **Review the incremental diff (same-tier rerun):** Run the two-stage pass over `git diff <reviewed_sha>..HEAD` plus any newly touched callers or files, rather than re-reviewing the entire branch from scratch. Do not re-flag already dismissed findings or old `Nit` / `Pre-existing` items.
+7. **Update state and enforce the round cap:** Save the new `reviewed_sha`, `tier`, `model`, `cleared_tiers`, incremented `round`, and updated `findings`. Cap the automated fix-and-re-review loop at **3 rounds per tier**. If `Important` findings remain open after round 3, stop looping and present the remaining open items to a human for decision.
