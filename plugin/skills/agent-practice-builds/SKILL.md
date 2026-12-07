@@ -24,6 +24,8 @@ To add strict linters, formatters, or typecheckers, or to tighten existing ones,
 
 When writing or changing tests for behavioral logic, use `mutation-testing` to run diff-scoped mutation testing (or targeted semantic mutants when no tool is configured) so the new tests are proven to detect bugs rather than merely execute lines.
 
+After deterministic checks pass and before opening or updating a pull request, use `local-code-review` to run a repo-aware, two-stage pre-PR code review with base-branch rule pinning and a bounded incremental fix-and-re-review loop.
+
 When asked to propose agent permissions, start with the project's verified `just` entry points. Inspect each recipe and its forwarded arguments so the proposal reflects what the command can do.
 
 For disk-heavy work, let an ignored `.env.just` select a writable `BUILD_SCRATCH_ROOT`. A configured but unavailable location should produce an actionable error. Keep ordinary defaults portable when no root is configured. Give each invocation a private temp directory. Export TMPDIR before starting child processes. Pass pytest a unique child directory if using --basetemp. Put reusable compiler output in a checkout-specific directory that survives the temp sweep. Leave dependency cache maintenance to the owning tool.

@@ -49,10 +49,12 @@ for more ways to wrap existing project commands.
 
 ## Add strict linters and typecheckers
 
-The plugin ships ten skills. The `agent-practice-builds` skill finds and runs
+The plugin ships eleven skills. The `agent-practice-builds` skill finds and runs
 a project's existing checks. Eight add strict linters, formatters and
 typecheckers to a new project, or to an existing one without reformatting the
-whole tree, and `mutation-testing` verifies that new or changed tests catch bugs.
+whole tree, `mutation-testing` verifies that new or changed tests catch bugs,
+and `local-code-review` runs a repo-aware pre-PR review after deterministic
+checks pass.
 
 Start with `setup-strict-checks`. It picks the language skills the project
 needs and wires their recipes into `just check` and `just ci`. Each language
@@ -66,6 +68,7 @@ skill covers one toolchain:
 - **Lua**: `strict-lua-checks` sets up `luac -p`, `luacheck` or `selene`, `stylua` and `lua-language-server --check` with declared host globals.
 - **Config files**: `strict-config-checks` checks the justfile, GitHub Actions workflows, Markdown, YAML, TOML and Dockerfiles.
 - **Mutation testing**: `mutation-testing` runs diff-scoped `mutate-*` recipes (kept outside `just check`) or targeted semantic mutants when writing or changing tests.
+- **Local code review**: `local-code-review` runs a two-stage, repo-aware pre-PR review with base-branch rule pinning, `Important`/`Nit`/`Pre-existing` tags, and a bounded incremental re-review loop.
 
 Keep check-only recipes such as `lint`, `format-check` and `typecheck` separate
 from recipes that change files, such as `lint-fix` and `format`. Only the
