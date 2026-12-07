@@ -124,6 +124,40 @@ check: format-check-config lint lint-py lint-config typecheck-py test docs agent
 # Full local and CI gate.
 ci: check
 
+# Preview (--check) or upgrade locked Python dependencies (keep out of check; see upgrade-deps).
+upgrade-deps-py *args:
+    #!/bin/sh
+    set -eu
+    command -v uv >/dev/null || { echo "install uv" >&2; exit 1; }
+    if [ "${1-}" = "--check" ]; then
+        exec uv tree --outdated
+    fi
+    if [ -n "$(git status --porcelain -- pyproject.toml uv.lock)" ]; then
+        echo "commit or stash pyproject.toml/uv.lock changes before upgrading" >&2
+        exit 1
+    fi
+    uv lock --upgrade "$@"
+    uv sync --locked
+
+# Preview (--check) or upgrade tools pinned in mise.toml (keep out of check; see upgrade-deps).
+upgrade-deps-tools *args:
+    #!/bin/sh
+    set -eu
+    command -v mise >/dev/null || { echo "install mise" >&2; exit 1; }
+    if [ "${1-}" = "--check" ]; then
+        exec mise outdated --bump
+    fi
+    if [ -n "$(git status --porcelain -- mise.toml)" ]; then
+        echo "commit or stash mise.toml changes before upgrading" >&2
+        exit 1
+    fi
+    mise upgrade --bump "$@"
+
+# Preview (--check) or upgrade locked dependencies and pinned tools (keep out of check).
+upgrade-deps *args:
+    just upgrade-deps-py "$@"
+    just upgrade-deps-tools "$@"
+
 # Reclaim completed test runs on the configured scratch disk.
 clean:
     @scripts/clean-build-scratch agent-practice-builds

@@ -17,6 +17,7 @@ EXPECTED_SKILLS = {
     "strict-qml-checks",
     "strict-lua-checks",
     "strict-config-checks",
+    "upgrade-deps",
 }
 REPO_ROOT = SKILLS_DIR.parents[1]
 ROUTER = "setup-strict-checks"
