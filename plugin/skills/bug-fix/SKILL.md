@@ -1,0 +1,28 @@
+---
+name: bug-fix
+description: Use when fixing a bug, regression, crash, or flaky test. Enforces a repro-first, root-cause workflow: reproduce the failure before editing, trace to the root cause, write a minimal fix plus regression test, and prove the original repro now passes.
+---
+
+# Fix a bug (repro first, root cause only)
+
+Never patch a symptom before reproducing the failure.
+
+## Playbook
+
+1. **Reproduce first (before any edit):**
+   - Run a concrete command, test, or `gui-sandbox` / CLI step that triggers the exact failure.
+   - Record the failing command and observed error/exit status.
+   - If the bug cannot be reproduced locally, stop and tell the user what was tried and what input or log is missing.
+2. **Trace to the root cause:**
+   - Follow the failing path to the actual invariant violation or bad state transition.
+   - Reject band-aid workarounds (extra `try/except`, silent fallbacks, sleeps, or suppressing warnings) that hide the cause.
+3. **Lock the failure with a regression test:**
+   - Add the smallest failing test (unit, integration, or smoke) that reproduces the root cause and fails for the right reason before the fix.
+4. **Apply the minimal fix:**
+   - Change only what is needed to restore the invariant cleanly.
+   - If the change crosses module boundaries, check `design-module-boundaries` and `agent-practice-sprawl` limits.
+5. **Prove it works:**
+   - Re-run the **exact original repro command** and confirm it now passes.
+   - Run the new regression test and the repository gate (`just check`, plus `just smoke` if defined).
+   - For behavioral logic changes, run diff-scoped `mutation-testing` when available.
+   - Report: root cause in one sentence, fix summary, repro before/after, and gate status.
