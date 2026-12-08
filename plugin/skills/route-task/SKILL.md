@@ -35,6 +35,6 @@ Before telling the user a task is done, show concrete evidence from this session
 
 - **Repro or behavior proof:** The exact command and observed output proving the changed behavior actually works on the real artifact (not just mocked unit tests).
 - **Repository gate:** Exit status and summary of the repository gate (`just check`, plus `just smoke` if present).
-- **Scope check:** `git status -s` / `git diff --stat` confirming no stray files, debug prints, or unrelated edits.
+- **Scope & comment check:** `git status -s` / `git diff --stat` confirming no stray files, debug prints, unrelated edits, or narrating/restating comments (kill comments that restate what the code does; keep only non-obvious *why* constraints that types, names, or assertions cannot express).
 
 If any required check could not run, say so explicitly and mark verification incomplete.
