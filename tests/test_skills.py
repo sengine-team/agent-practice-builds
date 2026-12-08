@@ -9,6 +9,7 @@ EXPECTED_SKILLS = {
     "agent-practice-builds",
     "bug-fix",
     "investigate",
+    "kill-comments",
     "local-code-review",
     "mutation-testing",
     "perf-hillclimb",

@@ -28,7 +28,7 @@ After deterministic checks pass and before opening or updating a pull request, u
 
 To add a repeatable `just upgrade-deps` recipe (kept outside `just check` and `just ci`) for previewing outdated packages and safely upgrading lockfiles or pinned tools, use `upgrade-deps`.
 
-For Layer 3 runtime verification, expose a `just smoke` recipe whenever a repo ships a CLI, service, or UI (running an end-to-end CLI smoke script, headless Playwright check, or `gui-sandbox` check against the real artifact) and compose it into `just ci` when it is fast and hermetic. For single-session interactive work, use `route-task` to route requests into `bug-fix` (repro-first), `investigate` (read-only), `perf-hillclimb` (measured optimization), feature, refactor, or `start-project-run`.
+For Layer 3 runtime verification, expose a `just smoke` recipe whenever a repo ships a CLI, service, or UI (running an end-to-end CLI smoke script, headless Playwright check, or `gui-sandbox` check against the real artifact — see [Layer 3 smoke recipes](references/recipes.md#layer-3-runtime-smoke-recipes-just-smoke)) and compose it into `just ci` when it is fast and hermetic. For single-session interactive work, use `route-task` to route requests into `bug-fix` (repro-first), `investigate` (read-only), `perf-hillclimb` (measured optimization), `kill-comments` (comment-slop cleanup), feature, refactor, or `start-project-run`.
 
 When asked to propose agent permissions, start with the project's verified `just` entry points. Inspect each recipe and its forwarded arguments so the proposal reflects what the command can do.
 

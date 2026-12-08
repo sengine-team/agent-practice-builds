@@ -511,3 +511,37 @@ and one deselection. Teams can stagger the updates if they can use that
 explicit command while the reminder is quiet. Teams that rely on the hint
 should change the registration and marker together and verify the suggestion
 in a fresh session. This fixture exercises hook output and argument forwarding.
+
+## Layer 3 runtime smoke recipes (`just smoke`)
+
+Static checks and mocked unit tests do not prove the built artifact actually runs. Expose a `smoke` recipe whenever a repo ships a CLI, service, or desktop/web UI, and include it in `just ci` whenever it is fast and hermetic.
+
+### CLI or installer smoke
+
+```just
+[doc("Run end-to-end CLI smoke checks against a disposable temp dir.")]
+smoke:
+    bash tests/smoke.bash
+```
+
+Run the real compiled binary or entrypoint inside a `mktemp -d` sandbox, assert exit status and real stdout/stderr, and clean up with `trap 'rm -rf -- "$tmp"' EXIT`.
+
+### Web or HTTP service smoke
+
+```just
+[doc("Start the local service on an ephemeral port and run health + Playwright smoke checks.")]
+smoke:
+    sh scripts/smoke-web.sh
+```
+
+Bind to `127.0.0.1:0` (ephemeral port), wait for `/health`, exercise one critical user journey via `curl` or headless Playwright, and terminate the server in `trap`.
+
+### Desktop GUI app smoke (`gui-sandbox`)
+
+```just
+[doc("Launch the built app inside gui-sandbox and verify it renders and exits cleanly.")]
+smoke:
+    sh scripts/smoke-gui.sh
+```
+
+Start inside `gui-sandbox` (never the live desktop session), point writable paths at scratch, verify the window appears and responds, and run `gui-sandbox down` in `trap`.
