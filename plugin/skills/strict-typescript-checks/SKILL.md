@@ -161,7 +161,7 @@ mutate-ts *args:
     if [ "$#" -gt 0 ]; then
         exec npx stryker run --incremental "$@"
     fi
-    base=$(git symbolic-ref -q refs/remotes/origin/HEAD 2>/dev/null || printf '%s' 'origin/main')
+    base=$(git symbolic-ref -q refs/remotes/origin/HEAD 2>/dev/null || printf '%s' 'origin/master')
     merge_base=$(git merge-base "$base" HEAD)
     files=$(git diff --name-only --diff-filter=ACMR "$merge_base" -- '*.ts' '*.tsx' '*.js' '*.mjs' | grep -Ev '(^|/)(tests?|__tests__)/|\.(test|spec)\.' | paste -sd, - || true)
     if [ -z "$files" ]; then
