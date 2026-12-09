@@ -20,8 +20,8 @@ test *args:
 
 # Check POSIX shell formatting and static diagnostics.
 lint:
-    shfmt -ln posix -d install.sh scripts/clean-build-scratch scripts/copy-build-scratch-env scripts/with-build-scratch
-    shellcheck -s sh install.sh scripts/clean-build-scratch scripts/copy-build-scratch-env scripts/with-build-scratch
+    shfmt -ln posix -d install.sh scripts/clean-build-scratch scripts/copy-build-scratch-env scripts/with-build-scratch scripts/wait-for-cpu
+    shellcheck -s sh install.sh scripts/clean-build-scratch scripts/copy-build-scratch-env scripts/with-build-scratch scripts/wait-for-cpu
 
 # Install the locked Python lint and type tools into .venv.
 setup-py:
@@ -169,3 +169,8 @@ install-worktree-hook:
     cmd='m=$(git worktree list --porcelain | sed -n "1s/^worktree //p"); f="$m/scripts/copy-build-scratch-env"; test ! -f "$f" || sh "$f"'
     git config --local hook.build-scratch-env.command "$cmd"
     git config --local --replace-all hook.build-scratch-env.event post-checkout
+
+# Install scripts/wait-for-cpu to ~/.local/bin/wait-for-cpu.
+install-cpu-gate:
+    install -d "$HOME/.local/bin"
+    install -m 0755 scripts/wait-for-cpu "$HOME/.local/bin/wait-for-cpu"

@@ -545,3 +545,29 @@ smoke:
 ```
 
 Start inside `gui-sandbox` (never the live desktop session), point writable paths at scratch, verify the window appears and responds, and run `gui-sandbox down` in `trap`.
+
+## Gate parallel builds on CPU load (`wait-for-cpu`)
+
+When several parallel workers compile or run tests on the same Linux host, gate heavy build recipes with `wait-for-cpu` so workers do not thrash CPU at the same time.
+
+Install `scripts/wait-for-cpu` to `~/.local/bin/wait-for-cpu` from this repository with `just install-cpu-gate`, or copy `scripts/wait-for-cpu` directly. The script reads Linux `/proc/stat`, measures average CPU utilization across `--window` seconds (default `15`), and when utilization is at or above `--threshold` percent (default `85`), polls every `--poll` seconds (default `30`) up to `--max-wait` seconds (default `300`) before proceeding.
+
+Use it either standalone before a build command or as a wrapper around a recipe command:
+
+```just
+set shell := ["sh", "-eu", "-c"]
+set positional-arguments
+
+test *args:
+    wait-for-cpu --threshold 85 --window 15 --poll 30 --max-wait 300 -- cargo test "$@"
+```
+
+Supported flags:
+
+- `--threshold PCT` — CPU utilization threshold in percent, `0..100` (default `85`).
+- `--window SEC` — `/proc/stat` averaging window in seconds, `> 0` (default `15`).
+- `--poll SEC` — wait interval in seconds between polls, `> 0` (default `30`).
+- `--max-wait SEC` — bounded total poll wait in seconds, `>= 0` (default `300`).
+- `--fail-on-timeout` — exit `124` instead of warning and proceeding when `--max-wait` is reached.
+
+`wait-for-cpu` counts `idle + iowait` as idle and ignores `guest` and `guest_nice` (which Linux already folds into `user` and `nice`). Status and timeout messages go to stderr so stdout from wrapped commands stays clean.
