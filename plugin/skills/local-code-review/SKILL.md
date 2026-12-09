@@ -10,7 +10,7 @@ Run a repository-aware, high-precision code review locally after deterministic c
 ## 1. Prerequisites and scope
 
 1. Confirm the repository's deterministic checks have already passed on the current code (for example `just check`, `./test/all`, or the repo's documented test and lint commands). Do not waste review passes on formatting, syntax, or type errors that tools already catch.
-2. Identify the target base ref (`<base>`, usually `origin/main` or the branch the PR will target) and compute the merge base:
+2. Identify the target base ref (`<base>`, usually `origin/master` or the branch the PR will target) and compute the merge base:
 
    ```sh
    git merge-base <base> HEAD

@@ -124,7 +124,7 @@ mutate-rs *args:
     if [ "$#" -gt 0 ]; then
         exec cargo mutants "$@"
     fi
-    base=$(git symbolic-ref -q refs/remotes/origin/HEAD 2>/dev/null || printf '%s' 'origin/main')
+    base=$(git symbolic-ref -q refs/remotes/origin/HEAD 2>/dev/null || printf '%s' 'origin/master')
     merge_base=$(git merge-base "$base" HEAD)
     diff_file=$(mktemp)
     trap 'rm -f "$diff_file"' EXIT
