@@ -10,7 +10,8 @@ Never patch a symptom before reproducing the failure.
 ## Playbook
 
 1. **Reproduce first (before any edit):**
-   - Run a concrete command, test, or `gui-sandbox` / CLI step that triggers the exact failure.
+   - Check `docs/features/` (if present, noting its Coverage line) and `.agents/skills/verify-app/SKILL.md` (if present) to find the documented entry point, drive steps, and gotchas for human or LLM surfaces. If `docs/features/` is absent, note it once and proceed — do not start a repo-wide `migrate-features` pass mid-fix.
+   - Run a concrete command, test, MCP/API call, or `gui-sandbox` / CLI step that triggers the exact failure.
    - Record the failing command and observed error/exit status.
    - If the bug cannot be reproduced locally, stop and tell the user what was tried and what input or log is missing.
 2. **Trace to the root cause:**
@@ -25,4 +26,5 @@ Never patch a symptom before reproducing the failure.
    - Re-run the **exact original repro command** and confirm it now passes.
    - Run the new regression test and the repository gate (`just check`, plus `just smoke` if defined).
    - For behavioral logic changes, run diff-scoped `mutation-testing` when available.
+   - If the repo has `docs/features/` and the fix changed external behavior or revealed an operator trap, update the affected `docs/features/<slug>.md` (including `last_verified` after live proof) in the same PR.
    - Report: root cause in one sentence, fix summary, repro before/after, and gate status.

@@ -8,9 +8,11 @@ SKILLS_DIR = Path(__file__).resolve().parents[1] / "plugin/skills"
 EXPECTED_SKILLS = {
     "agent-practice-builds",
     "bug-fix",
+    "create-verification-skill",
     "investigate",
     "kill-comments",
     "local-code-review",
+    "migrate-features",
     "mutation-testing",
     "perf-hillclimb",
     "route-task",

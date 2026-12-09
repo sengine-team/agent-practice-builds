@@ -1,0 +1,47 @@
+---
+name: create-verification-skill
+description: Use when a repository needs a project-local Layer 3 runtime verification skill (.agents/skills/verify-app/SKILL.md) and an initial docs/features/ map covering human-driven and LLM-driven surfaces.
+---
+
+# Create a project verification skill
+
+Build the repository's canonical Layer 3 live verification skill at `.agents/skills/verify-app/SKILL.md` and seed `docs/features/`. This skill drives the real running app, CLI, MCP server, or service — it complements (and does not replace) `agent-verify` Stop-hook static checks.
+
+## 1. Interview the repository
+
+Inspect entrypoints, tests, scripts, and configs to answer five questions across both **human-driven** (`ui`, `tui`, `cli`) and **LLM-driven** (`cli`, `mcp`, `api`, `ipc`, `library`) surfaces:
+
+1. **Surface:** What external capabilities can a human or an LLM operate? List every surface (UI routes, desktop windows, interactive or `--json` CLIs, MCP tools, HTTP/IPC endpoints).
+2. **Run:** How do you build and launch the real artifact locally?
+3. **Drive:** How do you send real inputs to each surface (Playwright, `gui-sandbox`, CLI invocations, MCP tool calls, HTTP requests)?
+4. **Observe:** What concrete output, exit code, DOM/UI state, screenshot, or persisted file proves the behavior worked?
+5. **Isolate:** How do you run against disposable data, scratch directories, or ephemeral ports so verification never mutates real user state or triggers destructive/publishing side effects?
+
+## 2. Write `.agents/skills/verify-app/SKILL.md`
+
+Create `.agents/skills/verify-app/SKILL.md` with these fixed sections so any host (Claude, Codex, Grok, Antigravity) can read and run it directly:
+
+- **Launch:** Exact build/start commands, environment variables, and isolated scratch paths.
+- **Doctor:** Fast prerequisite checks (binaries, ports, fixtures, and `agent-practice-docs` version supporting `kind: feature`).
+- **Drive:** How to execute verification against sub-feature IDs in `docs/features/*.md`. The feature docs own external inputs and expected outcomes; `verify-app` owns launch, isolation, and driver mechanics and refers to `feat.<id>` entries.
+- **Evidence:** Where proof logs, screenshots, or command transcripts are written and what constitutes `Pass`, `Fail`, or `Unrun (<reason>)`.
+- **Cleanup:** Exact teardown commands (stop daemons/sandboxes, remove temp dirs) that preserve the evidence summary.
+- **Helpers:** Reusable wrapper scripts or fixture generators if needed.
+- **Feature-to-Source Map:** A short table mapping each `docs/features/<slug>.md` to the source paths that implement it so `maintain-verification-skill` checks only features whose mapped files changed since `last_verified`.
+
+## 3. Seed `docs/features/`
+
+1. Create `docs/features/README.md` (`kind: process`, `status: active`) linking every feature file with its `actors` (`human`, `llm`), `surfaces` (`ui`, `tui`, `cli`, `mcp`, `api`, `ipc`, `library`, `skill`, `hook`), and an explicit **Coverage** section (`partial — seeded; unmapped surfaces: ...` or `complete`). Link `docs/features/README.md` from root `README.md` when appropriate.
+2. Scaffold 3–5 core feature docs (`agent-practice-docs new feature <slug>`) as 30–60 line undated files (`docs/features/<slug>.md`) with the four required H2s:
+   - `## Sub-features` (stable slug-independent IDs `feat.<id>` with actor/surface tags)
+   - `## How to get to it` (UI route, CLI subcommand, MCP tool, API endpoint, and any human↔LLM continuation point)
+   - `## Driving it` (concrete external inputs and observable outcomes; zero internal module/function narration)
+   - `## Gotchas` (preconditions, idempotency, locks, non-obvious flags, operator traps)
+3. For an existing repository with broader shipped behavior, run `migrate-features` next to backfill the remaining surfaces.
+
+## 4. Prove end-to-end once
+
+1. Run **Doctor** and **Launch** from `.agents/skills/verify-app/SKILL.md`.
+2. Drive at least one seeded feature live and record its `Pass` evidence.
+3. Run **Cleanup** and confirm the recorded evidence survives teardown.
+4. Run `agent-practice-docs reindex && agent-practice-docs check --strict` and `just check`.
