@@ -1,6 +1,6 @@
 ---
 name: agent-practice-builds
-description: Use when planning or running repository verification, handing checks to an implementer, adopting just, routing builds and tests to scratch, or defining cleanup and agent reminders.
+description: Use when planning or running repository verification, handing checks to an implementer, adopting just, routing builds and tests to scratch, gating parallel builds on CPU load, or defining cleanup and agent reminders.
 ---
 
 # Agent Practice Builds
@@ -37,6 +37,8 @@ For disk-heavy work, let an ignored `.env.just` select a writable `BUILD_SCRATCH
 Git does not copy the ignored `.env.just` into a new worktree, so builds there fall back to the system temp directory without warning. Wherever a project reads `BUILD_SCRATCH_ROOT` from `.env.just`, also add `scripts/copy-build-scratch-env` and the `install-worktree-hook` recipe, and run the recipe once in each clone. If the project already has `.env.just` but no hook, add them. See [the worktree hook case](references/recipes.md#why-does-a-new-worktree-write-to-the-system-temp-directory).
 
 Document what `just clean` removes. For a shared scratch disk, mark each owned run and hold a lock for its lifetime. Clean only marked, unlocked runs for the project. Verify repeat cleanup, concurrent sibling builds, and the resulting artifact. When storage fills, check free inodes as well as bytes on the failing path.
+
+When multiple parallel workers run heavy builds or test suites on the same Linux host, gate them with `wait-for-cpu` (`scripts/wait-for-cpu`, installed to `~/.local/bin/wait-for-cpu` via `just install-cpu-gate`). It measures average CPU utilization over `/proc/stat` for 15s (`--window`), and if utilization is at or above 85% (`--threshold`), polls every 30s (`--poll`) up to a bounded `--max-wait` (default 300s) before proceeding (or exits 124 with `--fail-on-timeout`). See [CPU-load gating for parallel builds](references/recipes.md#gate-parallel-builds-on-cpu-load-wait-for-cpu).
 
 For the optional pytest reminder, the hook matches only a recipe whose single parameter is variadic, such as `test *args:`. A recipe written `test target *args:` or `test +args:` gets no reminder. Place this comment immediately above that recipe in the root justfile. Just would list the comment as the recipe's description, so put the description in a `[doc]` attribute between the comment and the recipe:
 

@@ -1,7 +1,7 @@
 ---
 kind: guide
 status: active
-last_verified: 2026-12-05
+last_verified: 2026-12-09
 ---
 
 # Agent Practice Builds manual
@@ -234,3 +234,17 @@ If the reminder stays quiet, check the hook's enablement and the shell
 call's working directory. Check that the annotation is flush left and sits
 directly above the variadic recipe. Remove the annotation to opt out for the
 project. The recipe remains available when the hook is off.
+
+## Gate parallel builds on CPU load
+
+When parallel workers run builds or test suites on the same Linux machine,
+use [wait-for-cpu](../scripts/wait-for-cpu) to hold new builds while CPU load
+is high. Install it to `~/.local/bin/wait-for-cpu` with `just install-cpu-gate`.
+
+By default, `wait-for-cpu` averages CPU utilization from `/proc/stat` over
+15 seconds (`--window 15`). If utilization is at or above 85% (`--threshold 85`),
+it polls every 30 seconds (`--poll 30`) up to a bounded wait of 300 seconds
+(`--max-wait 300`) before warning on stderr and proceeding. Pass
+`--fail-on-timeout` to exit 124 instead of proceeding when `--max-wait`
+expires, or pass `-- <command> [args...]` to run a command once the gate
+clears.
