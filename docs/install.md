@@ -1,7 +1,7 @@
 ---
 kind: guide
 status: active
-last_verified: 2026-12-05
+last_verified: 2026-12-09
 ---
 
 # Install the Agent Practice Builds plugin
@@ -65,6 +65,8 @@ Each host gets a different command. All of them use the absolute path of this ch
 | Codex | `codex plugin marketplace add <checkout>`, then `codex plugin add agent-practice-builds@agent-practice-builds-local` | Adds the checkout as the marketplace `agent-practice-builds-local` in Codex's configuration, then installs the plugin from it. |
 | Grok | `grok plugin install <checkout>/plugin --trust` | Installs the local `plugin/` directory and trusts it without a confirmation prompt. |
 | Antigravity | `agy plugin install <checkout>/plugin` | Installs the local `plugin/` directory. |
+
+For Codex, `install.sh` then runs `agent-ops trust-codex-hooks --plugin agent-practice-builds@agent-practice-builds-local` so new sessions do not stop at "Hooks need review"; if `agent-ops` is missing or too old for `--plugin`, it prints one warning and continues, and if the trust command fails, the install fails.
 
 Start a fresh agent session after installing. The plugin contains an executable Python hook. Choosing `grok` trusts it. For the other hosts, use the host's own hook trust and enablement controls if you want the reminder.
 
