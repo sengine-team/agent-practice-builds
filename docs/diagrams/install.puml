@@ -29,13 +29,17 @@ case (claude)
 case (codex)
   :codex plugin marketplace add <root>;
   note right: A failure stops the script (set -e)
-  :exec codex plugin add
+  :codex plugin add
   agent-practice-builds@agent-practice-builds-local;
+  if (agent-ops supports trust-codex-hooks --plugin?) then (yes)
+    :Trust the plugin's hooks;
+  else (no)
+    :Warn that hook trust needs manual setup;
+  endif
 case (grok)
   :exec grok plugin install <root>/plugin --trust;
 case (agy)
   :exec agy plugin install <root>/plugin;
 endswitch
-:The host CLI's exit status is the installer's;
 stop
 @enduml
