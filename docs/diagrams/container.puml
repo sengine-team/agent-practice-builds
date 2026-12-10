@@ -16,7 +16,7 @@ System_Boundary(agentPracticeBuilds, $agentPracticeBuildsLabel, $link="context.s
   Container(installer, $installerLabel, "POSIX sh", "Checks the host name and CLI, then calls that CLI's plugin install")
   Container(marketplaces, $marketplacesLabel, "JSON", ".claude-plugin/marketplace.json and .agents/plugins/marketplace.json; both name agent-practice-builds-local with source ./plugin")
   Container(pluginManifests, $pluginManifestsLabel, "JSON", "plugin/.claude-plugin, plugin/.codex-plugin and plugin/.antigravity-plugin plugin.json (versioned per release). Only the Codex manifest names its hooks and skills paths")
-  Container(skill, $skillLabel, "Markdown", "plugin/skills/: agent-practice-builds with references/recipes.md, setup-strict-checks, seven strict-*-checks skills, mutation-testing and local-code-review")
+  Container(skill, $skillLabel, "Markdown", "plugin/skills/: build recipes, coding workflows, strict checks and runtime verification")
   Container(hookRegistration, $hookRegistrationLabel, "JSON", "plugin/hooks/hooks.json: PreToolUse on Bash, exec_command, shell_command, run_terminal_command. plugin/hooks.json: Antigravity PreToolUse on run_command and PreInvocation --deliver")
   Container(remind, $remindLabel, "Python 3", "plugin/hooks/remind.py: suggests the annotated recipe for a simple pytest call")
   Container(hookTests, $hookTestsLabel, "Python unittest", "tests/test_hook.py: runs remind.py with each host's event format")

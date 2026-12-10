@@ -1,14 +1,14 @@
 ---
 kind: architecture
 status: active
-last_verified: 2026-12-06
+last_verified: 2026-12-10
 ---
 
 # Agent Practice Builds architecture
 
-Agent Practice Builds is an agent plugin that helps coding agents find, configure and run a project's verification commands through `just` recipes. It ships twelve skills, an optional hook that suggests the annotated pytest recipe, and three POSIX shell scripts. Two put temporary build files on a scratch disk. The third copies the scratch setting into each new git worktree.
+Agent Practice Builds helps coding agents find, configure and run a project's verification commands through `just` recipes. It ships 19 skills and an optional hook that suggests the annotated pytest recipe. The repository also provides four POSIX shell scripts. Two manage scratch directories, one copies scratch settings into new Git worktrees, and one waits for CPU load to drop before a build.
 
-The twelve skills live under `plugin/skills/`:
+The skills live under `plugin/skills/`:
 
 - `agent-practice-builds` finds a project's checks, puts them behind `just` recipes and hands verification to an implementer.
 - `setup-strict-checks` picks the strict-check skills a project needs and wires their recipes into `just check` and `just ci`.
@@ -17,6 +17,9 @@ The twelve skills live under `plugin/skills/`:
 - `mutation-testing` guides diff-scoped mutation testing when writing or changing tests, with optional `mutate-*` recipes kept outside `just check`.
 - `local-code-review` runs a two-stage, repo-aware pre-PR code review with base-branch rule pinning and a bounded incremental fix-and-re-review loop.
 - `upgrade-deps` wires on-demand `just upgrade-deps` recipes (kept outside `just check`) for previewing outdated packages and upgrading lockfiles and pinned tools safely.
+- `route-task` routes coding work to the relevant workflow.
+- `bug-fix`, `investigate`, `kill-comments` and `perf-hillclimb` cover bug fixes, read-only investigations, comment cleanup and measured performance improvements.
+- `create-verification-skill` sets up runtime verification for a repository, and `migrate-features` documents features that already ship.
 
 Each picture below follows specific files. The [diagram index](diagrams/README.md) lists the sources and how to render them.
 
@@ -38,10 +41,12 @@ The justfile is the entry point. Its `install` recipe calls `install.sh`, which 
 The `test` recipe runs every test file inside the scratch wrapper:
 
 - `tests/test_hook.py` runs `remind.py` with each host's event format.
+- `tests/test_remind_unit.py` exercises the hook in-process to speed up mutation testing. See [the unit-test split plan](plans/2026-12-06-tests-unit-split.md).
 - `tests/test_skills.py` checks each skill's name and description, that the router and main skill name every strict-check skill, and that `docs/install.md` gives the right skill count.
+- `tests/test_wait_for_cpu.py` tests the CPU gate with controlled load samples.
 - `tests/test_worktree_hook.py` creates real worktrees and checks what the copy hook does.
 
-`lint` runs shfmt and ShellCheck over `install.sh` and the three scripts. `lint-py` runs Ruff over `plugin/` and `tests/`, and `typecheck-py` runs basedpyright in strict mode. [pyproject.toml](../pyproject.toml) holds these development tools plus `pytest` and `mutmut` (used by optional `just mutate-py`), locked in `uv.lock`. It checks the hook against Python 3.10, the floor in the install guide, and the tests against 3.12. The code keeps its own line wrapping: `ruff format` would push the hook past its Sprawl budget. `format-check-config` checks the justfile with `just --fmt` and the TOML files with taplo. `lint-config` runs markdownlint-cli2 over the Markdown files, `taplo lint` over the TOML files, and `yamllint --strict` over YAML files. These two recipes are the ones `strict-config-checks` teaches, so this repository runs its own config advice. [mise.toml](../mise.toml) pins each tool's version. `.taplo.toml` keeps the one-line arrays the companion tools write, and `.markdownlint-cli2.yaml` turns off only line length. `clean` runs the cleaner. `install-worktree-hook` stores the post-checkout hook in the checkout's own git config, so git runs `copy-build-scratch-env` after each `git worktree add`.
+`lint` runs shfmt and ShellCheck over `install.sh` and the four scripts. `lint-py` runs Ruff over `plugin/` and `tests/`, and `typecheck-py` runs basedpyright in strict mode. [pyproject.toml](../pyproject.toml) holds these development tools plus `pytest` and `mutmut` (used by optional `just mutate-py`), locked in `uv.lock`. It checks the hook against Python 3.10, the floor in the install guide, and the tests against 3.12. The code keeps its own line wrapping: `ruff format` would push the hook past its Sprawl budget. `format-check-config` checks the justfile with `just --fmt` and the TOML files with taplo. `lint-config` runs markdownlint-cli2 over the Markdown files, `taplo lint` over the TOML files, and `yamllint --strict` over YAML files. These two recipes are the ones `strict-config-checks` teaches, so this repository runs its own config advice. [mise.toml](../mise.toml) pins each tool's version. `.taplo.toml` keeps the one-line arrays the companion tools write, and `.markdownlint-cli2.yaml` turns off only line length. `clean` runs the cleaner. `install-worktree-hook` stores the post-checkout hook in the checkout's own git config, so git runs `copy-build-scratch-env` after each `git worktree add`.
 
 ## How the hook decides whether to suggest a recipe
 
@@ -103,4 +108,4 @@ The cleaner first checks its one argument, the project name, and exits 2 if it i
 
 ![Activity: install.sh checks its argument and the host CLI, then runs that host's plugin install](diagrams/install.png)
 
-The installer accepts exactly one host name: `claude`, `codex`, `grok` or `agy` (Antigravity). `-h` or `--help` prints usage and exits 0. Any other argument exits 2, and a host CLI missing from `PATH` exits 127. Codex takes two commands: one adds the marketplace and one adds the plugin. Each other host takes a single install command. Grok's install passes `--trust`. The picture follows [install.sh](../install.sh).
+The installer accepts exactly one host name from `claude`, `codex`, `grok` and `agy` (Antigravity). It prints usage and exits 0 for `-h` or `--help`. Invalid arguments exit 2, and a host CLI missing from `PATH` exits 127. For Codex, the script adds the marketplace and plugin, then trusts the plugin's hooks if `agent-ops` supports `trust-codex-hooks --plugin`. If that command is unavailable, the installer prints a warning and finishes successfully. Each other host takes a single install command. Grok's install passes `--trust`. The picture follows [install.sh](../install.sh).
