@@ -17,10 +17,18 @@ max_root_source_files = 1
 loose = ["plugin/hooks/remind.py"]
 
 [[module]]
+name = "worktree-hook-tests"
+paths = []
+tests = ["tests/test_worktree_hook.py"]
+budget_lines = 135
+reason = "Transferred 135 measured lines from the tests budget."
+owns = "Exercise the build scratch environment hook in Git worktrees."
+
+[[module]]
 name = "tests"
 paths = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*"]
-budget_lines = 465
-reason = "Raised 2026-12-06 after splitting tests/test_remind_unit.py for mutmut coverage (92.7% kill rate; 404 combined lines plus ~15%). Owner approved 2026-12-06."
+budget_lines = 330
+reason = "Reduced the approved 465-line budget by 135 lines for worktree hook tests."
 
 [[module]]
 name = "plugin"
