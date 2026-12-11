@@ -27,16 +27,13 @@ printf '%s\n' '{"tool_input":{"cmd":"pytest -k smoke -v"}}' > event.json
 
 ## Doctor
 
-Check the runtime and driver prerequisites. The optional scaffold probe runs in a subshell, so the hook still starts in its scratch project.
+Check the runtime and driver prerequisites.
 
 ```sh
 python3 -c 'import sys; assert sys.version_info >= (3, 10)'
 test -r "$repo/plugin/hooks/remind.py"
 command -v just
 just --show verify-tests
-if ! (cd "$repo" && agent-practice-docs new feature smoke --dry-run); then
-    printf '%s\n' 'Feature scaffold unavailable. Use an existing feature file as the template.' >&2
-fi
 ```
 
 ## Drive
@@ -52,7 +49,7 @@ python3 -I "$repo/plugin/hooks/remind.py" < event.json > "$evidence/unmarked.out
 test ! -s "$evidence/unmarked.out"
 ```
 
-Choose a prompt from [development playbooks](../../../docs/features/task-playbooks.md#driving-it), [strict checks](../../../docs/features/strict-checks.md#driving-it) or [project verification](../../../docs/features/project-verification.md#driving-it). Each skill name matches its sub-feature ID after the `feat.` prefix. Run the prompt in a disposable target checkout with the plugin loaded. Compare the agent's result with the feature doc. The package inventory test checks all 20 skill names and their metadata separately.
+Choose a prompt from [development playbooks](../../../docs/features/task-playbooks.md#driving-it), [strict checks](../../../docs/features/strict-checks.md#driving-it) or [project verification](../../../docs/features/project-verification.md#driving-it). The custom-lint replay is a test fixture under `setup-strict-checks`. Run its test from this checkout. Run the prompt in a disposable target checkout with the plugin loaded. Compare the agent's result with the feature doc. The package inventory test checks all 20 skill names and their metadata separately.
 
 ## Evidence
 

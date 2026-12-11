@@ -46,4 +46,4 @@ Ask the installed agent to use `setup-strict-checks` from the target checkout. N
 
 Each language uses suffixed recipe names. The setup skill owns the shared justfile settings and composes the full gate.
 
-Package checks cover skill names and descriptions. They do not prove a custom lint rule. A custom rule stays unpromoted until the fail-closed replay in `setup-strict-checks` passes. Individual host sessions are Unrun (no host session exercised for each prompt).
+Package checks cover skill names and descriptions. They do not prove a custom lint rule. The fixture rule still misses dynamic imports. Its ledger keeps `promoted` false even when the replay suite passes. Individual host sessions are Unrun (no host session exercised for each prompt).

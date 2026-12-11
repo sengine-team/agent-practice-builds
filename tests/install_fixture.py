@@ -153,15 +153,15 @@ save()
 
 
 class InstallFixture(unittest.TestCase):
-    tempdir: tempfile.TemporaryDirectory[str]
     root: Path
     bin: Path
     state_path: Path
 
     @override
     def setUp(self) -> None:
-        self.tempdir = tempfile.TemporaryDirectory()
-        self.root = Path(self.tempdir.name)
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
         self.bin = self.root / "bin"
         self.bin.mkdir()
         self.state_path = self.root / "state.json"
@@ -202,10 +202,6 @@ class InstallFixture(unittest.TestCase):
             if source is None:
                 self.fail(f"missing required test command: {name}")
             (self.bin / name).symlink_to(source)
-
-    @override
-    def tearDown(self) -> None:
-        self.tempdir.cleanup()
 
     def state(self) -> HostState:
         # The stubs exclusively write this object-shaped state file.

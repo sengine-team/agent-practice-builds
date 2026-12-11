@@ -5,7 +5,10 @@ import shutil
 import unittest
 from pathlib import Path
 
-from install_fixture import INSTALL, PLUGIN, PLUGIN_ID, InstallFixture
+if __package__:
+    from .install_fixture import INSTALL, PLUGIN, PLUGIN_ID, InstallFixture
+else:
+    from install_fixture import INSTALL, PLUGIN, PLUGIN_ID, InstallFixture
 
 
 class InstallStageTests(InstallFixture):
@@ -69,6 +72,9 @@ class InstallStageTests(InstallFixture):
             shutil.copytree(INSTALL.parent / directory, checkout / directory)
         script = checkout / "install.sh"
         shutil.copy2(INSTALL, script)
+        unchanged = self.install("--host", "codex", script=script)
+        self.assertEqual(unchanged.returncode, 0, unchanged.stderr)
+        self.assertEqual(self.state()["codex_marketplaces"][0]["root"], str(original))
         notice = checkout / "plugin/NOTICE"
         notice.write_text("Updated fixture notice")
         second = self.install("--host", "all", script=script)

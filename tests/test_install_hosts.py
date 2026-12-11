@@ -4,7 +4,10 @@ import json
 import unittest
 from pathlib import Path
 
-from install_fixture import MARKETPLACE, PLUGIN_ID, InstallFixture
+if __package__:
+    from .install_fixture import MARKETPLACE, PLUGIN_ID, InstallFixture
+else:
+    from install_fixture import MARKETPLACE, PLUGIN_ID, InstallFixture
 
 
 class InstallHostTests(InstallFixture):
@@ -24,6 +27,16 @@ class InstallHostTests(InstallFixture):
         self.assertIn("Skipping agy", result.stdout)
         self.assertFalse(self.host_calls("grok"))
         self.assertFalse(self.host_calls("agy"))
+
+    def test_auto_without_hosts_fails_before_dry_run_or_staging(self) -> None:
+        for host in ("claude", "codex", "grok", "agy"):
+            (self.bin / host).unlink()
+        for options in ((), ("--dry-run",)):
+            with self.subTest(options=options):
+                result = self.install(*options)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("No host CLI found", result.stderr)
+                self.assert_no_writes()
 
     def test_all_fails_before_writing_when_a_host_is_missing(self) -> None:
         (self.bin / "agy").unlink()
@@ -50,6 +63,7 @@ class InstallHostTests(InstallFixture):
         self.state_path.write_text(json.dumps(state))
         result = self.install("--host", "codex")
         self.assertEqual(result.returncode, 1)
+        self.assertIn("Codex hook trust failed", result.stderr)
 
     def test_codex_path_change_replaces_registration_and_warns_for_old_agent_ops(
         self,

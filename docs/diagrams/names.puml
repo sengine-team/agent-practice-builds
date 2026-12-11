@@ -17,7 +17,7 @@
 ' scratchWrapper | with-build-scratch | POSIX sh, flock | Container
 ' scratchCleaner | clean-build-scratch | POSIX sh, flock | Container
 ' hookTests | test_hook.py | Python unittest | Container
-' skillTests | test_skills.py, test_worktree_hook.py | Python unittest | Container
+' skillTests | test_skills.py, worktree hook tests | Python unittest | Container
 ' copyEnv | copy-build-scratch-env | POSIX sh | Container
 ' git | Git | git CLI and repository config | System_Ext
 !$contributorLabel = "Contributor"

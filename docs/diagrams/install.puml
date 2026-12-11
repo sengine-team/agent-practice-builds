@@ -1,6 +1,6 @@
 @startuml install
 !include style.iuml
-title install.sh: stage once, then register each selected host (install.sh)
+title How install.sh stages and registers the plugin
 
 start
 if (-h or --help?) then (yes)
@@ -15,7 +15,7 @@ if (Host selection is valid?) then (no)
   stop
 else (yes)
 endif
-:Default selection is auto;
+:Resolve host list (default auto);
 if (A requested CLI is missing?) then (yes)
   if (Selection is auto?) then (yes)
     :Skip that host;
@@ -25,29 +25,43 @@ if (A requested CLI is missing?) then (yes)
   endif
 else (no)
 endif
+if (No CLI selected and selection differs from none?) then (yes)
+  :Report that no host CLI was found;
+  :exit 1;
+  stop
+endif
 if (--dry-run?) then (yes)
   :Print the plan for the selected hosts;
   :exit 0;
   stop
 else (no)
 endif
+if (--uninstall with --host none?) then (yes)
+  :exit 0;
+  stop
+endif
 :Lock the staging directory;
-if (--uninstall?) then (no)
-  :Publish one content-hashed version;
-else (yes)
+if (Installing?) then (yes)
+  :Publish or reuse the content-hashed version;
 endif
-if (claude or codex?) then (yes)
-  :Register or remove the staged marketplace;
-  if (Codex install, and trust helper supports --plugin?) then (yes)
-    :Trust the plugin hooks;
-  elseif (Helper missing or too old?) then (yes)
-    :Warn once and continue;
-  else (trust command fails)
-    :exit 1;
-    stop
+while (Another selected host?) is (yes)
+  if (Claude or Codex?) then (yes)
+    :Update or remove the marketplace and plugin registration;
+  else (Grok or Antigravity)
+    :Install or remove the staged local bundle;
   endif
-else (grok or agy)
-  :Install or remove the staged local bundle;
-endif
+  :Verify the installed plugin count;
+  if (Installing for Codex?) then (yes)
+    if (Trust helper supports --plugin?) then (yes)
+      :Run the trust command;
+      if (Trust command failed?) then (yes)
+        :exit 1;
+        stop
+      endif
+    else (no)
+      :Warn that manual trust is needed;
+    endif
+  endif
+endwhile (no)
 stop
 @enduml

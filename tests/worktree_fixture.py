@@ -26,7 +26,9 @@ class WorktreeFixture(unittest.TestCase):
         temp = tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR"))
         self.addCleanup(temp.cleanup)
         self.base = Path(temp.name).resolve()
-        self.env = os.environ | {
+        self.env = {
+            "PATH": os.environ["PATH"],
+            "HOME": str(self.base),
             "GIT_CONFIG_GLOBAL": "/dev/null",
             "GIT_CONFIG_SYSTEM": "/dev/null",
             "GIT_AUTHOR_NAME": "t",
@@ -40,6 +42,7 @@ class WorktreeFixture(unittest.TestCase):
         self.main = path
         path.mkdir()
         self.git("init", "-q", "-b", "main", *init)
+        (path / "justfile").write_bytes((ROOT / "justfile").read_bytes())
         (path / "scripts").mkdir()
         (path / "scripts/copy-build-scratch-env").write_bytes(SCRIPT.read_bytes())
         (path / ".gitignore").write_text(".env.just\n")
@@ -61,10 +64,7 @@ class WorktreeFixture(unittest.TestCase):
         )
 
     def install(self) -> None:
-        recipe = (ROOT / "justfile").read_text().split("install-worktree-hook:")[1]
-        cmd = next(line.split("'")[1] for line in recipe.splitlines() if line.strip().startswith("cmd="))
-        self.git("config", "--local", "hook.build-scratch-env.command", cmd)
-        self.git("config", "--local", "--replace-all", "hook.build-scratch-env.event", "post-checkout")
+        subprocess.run(["just", "install-worktree-hook"], cwd=self.main, env=self.env, check=True, capture_output=True)
 
     def add(self, name: str = "wt", *options: str) -> subprocess.CompletedProcess[str]:
         return self.git("worktree", "add", "-q", *options, "-b", name, str(self.base / name))

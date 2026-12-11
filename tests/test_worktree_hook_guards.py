@@ -2,7 +2,10 @@ from __future__ import annotations
 
 import unittest
 
-from worktree_fixture import SOURCE, ZERO, WorktreeFixture
+if __package__:
+    from .worktree_fixture import SOURCE, ZERO, WorktreeFixture
+else:
+    from worktree_fixture import SOURCE, ZERO, WorktreeFixture
 
 
 class WorktreeGuardTests(WorktreeFixture):
