@@ -35,6 +35,12 @@
       "plugin::clusters": {
         "value": 0
       },
+      "test-audit::clusters": {
+        "value": 0
+      },
+      "verify-features::clusters": {
+        "value": 0
+      },
       "worktree-hook-guard-tests::clusters": {
         "value": 0
       },

@@ -36,6 +36,8 @@ Open the target checkout in an agent host with the plugin installed. Name the sk
 - `kill-comments` — Supply a diff. Expect a public API's requires and effects, and explanations of non-obvious constraints, to survive cleanup. An input precondition becomes a type, a raised or returned error, or a test, never an assert.
 - `local-code-review` — Supply the base ref and checked commit. Expect findings tied to the reviewed revision. A bug fix with no new or updated fail-before and pass-after test is Important, as is a check-then-write race, a dropped unknown field, a missing outbound deadline, or an unbounded queue.
 
+<!-- judgment: feat.route-task feat.bug-fix feat.investigate feat.perf-hillclimb feat.kill-comments feat.local-code-review - interactive LLM skill prompts require a live host session -->
+
 ## Gotchas
 
 Run deterministic checks before asking for local code review. Use the same workload for both performance measurements.

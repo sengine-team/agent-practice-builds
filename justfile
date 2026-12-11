@@ -27,9 +27,9 @@ lint:
 setup-py:
     uv sync --locked
 
-# Lint the hook and tests with Ruff.
+# Lint the hook, scripts and tests with Ruff.
 lint-py:
-    uv run --locked ruff check --no-fix plugin tests
+    uv run --locked ruff check --no-fix plugin scripts tests
 
 # Typecheck the hook and tests with basedpyright in strict mode.
 typecheck-py:
@@ -110,6 +110,20 @@ mutate-py *args:
     fi
     exec uv run --locked mutmut run $targets
 
+# Run deterministic fenced shell proof blocks from docs/features/*.md in isolated scratch directories.
+verify-features *args:
+    #!/bin/sh
+    set -eu
+    if [ "$#" -eq 0 ]; then set -- --strict-coverage; fi
+    exec scripts/with-build-scratch python3 -B scripts/verify_features.py "$@"
+
+# Scan test files statically for monolithic files, assertionless tests, sleep flakiness and tautologies.
+test-audit *args:
+    #!/bin/sh
+    set -eu
+    if [ "$#" -eq 0 ]; then set -- tests; fi
+    exec python3 -B scripts/audit_tests.py "$@"
+
 # Check indexed documentation.
 docs:
     agent-practice-docs check --strict
@@ -118,8 +132,8 @@ docs:
 agent-practice-sprawl *ARGS:
     @agent-practice-sprawl check --no-update "$@"
 
-# Run the shell, Python and config checks, tests and both repository checks.
-check: format-check-config lint lint-py lint-config typecheck-py test docs agent-practice-sprawl
+# Run the shell, Python and config checks, tests, feature proofs, test audit and both repository checks.
+check: format-check-config lint lint-py lint-config typecheck-py test verify-features test-audit docs agent-practice-sprawl
 
 # Full local and CI gate.
 ci: check

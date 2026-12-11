@@ -6,12 +6,12 @@ last_verified: 2026-12-11
 
 # Agent Practice Builds features
 
-Choose a feature by the task you want to perform. For repeatable checks, use the [project verification skill](../../.agents/skills/verify-app/SKILL.md).
+Choose a feature by the task you want to perform. Run `just verify-features` for automated fenced proof blocks, and see the [project verification skill](../../.agents/skills/verify-app/SKILL.md) for manual and judgment flows.
 
 ## Coverage
 
-Coverage is complete for the 20 shipped skills, the optional shell hook, the unified four-host installer, the custom-lint replay, and the four build helpers.
-The hook has direct input and output evidence. The installer and the custom-lint replay have substitute-host and fixture evidence. The three skill guides describe the packaged workflows. Their example prompts still need individual live host runs.
+Coverage is complete for the 20 shipped skills, the optional shell hook, the unified four-host installer, the custom-lint replay, the four build helpers, the deterministic feature proof runner (`scripts/verify_features.py`), and the static test-cleanup pre-check (`scripts/audit_tests.py`).
+The hook, build helpers, custom-lint replay, feature runner, and test auditor have automated fenced proof blocks executed by `just verify-features`. The installer and host-registration flows have substitute-host tests plus an explicit manual entry. The three skill guides mark their interactive LLM prompts explicitly as `judgment` blocks so automated runs never fake LLM checks.
 
 | Feature | What you can do | Actors | Surfaces |
 | --- | --- | --- | --- |
@@ -19,4 +19,4 @@ The hook has direct input and output evidence. The installer and the custom-lint
 | [Set up strict repository checks](strict-checks.md) | Choose among 8 skills for language and config checks, then replay a custom lint before adopting it. | human, llm | skill |
 | [Verify changes and maintain project recipes](project-verification.md) | Choose among 6 skills for verification and upkeep. | human, llm | skill |
 | [Pytest reminders](pytest-reminders.md) | Opt in and get a recipe suggestion for a shell call. | human, llm | hook |
-| [Build tools](build-tools.md) | Install the plugin, isolate scratch files and wait for CPU capacity. | human, llm | cli |
+| [Build tools](build-tools.md) | Install the plugin, isolate scratch files, wait for CPU capacity, run feature proofs and statically audit tests. | human, llm | cli |

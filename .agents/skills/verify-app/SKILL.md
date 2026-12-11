@@ -38,7 +38,15 @@ just --show verify-tests
 
 ## Drive
 
-For `feat.pytest-reminder` and `feat.pytest-opt-out`, send the same Codex shell event twice. Remove the marker between calls. Compare the replies with [the expected outcomes](../../../docs/features/pytest-reminders.md).
+Run all deterministic fenced proof blocks across `docs/features/*.md` in isolated scratch directories with:
+
+```sh
+just verify-features --strict-coverage
+```
+
+Use `--feature feat.<id>` to target one feature, `--list` to inspect automated versus `manual` / `judgment` blocks without executing, or `--json` for machine-readable output. The runner executes only `verify` / `proof` shell blocks and reports `manual` / `judgment` blocks separately without running them.
+
+For manual hook inspection of `feat.pytest-reminder` and `feat.pytest-opt-out`, send the same Codex shell event twice. Remove the marker between calls. Compare the replies with [the expected outcomes](../../../docs/features/pytest-reminders.md).
 
 ```sh
 python3 -I "$repo/plugin/hooks/remind.py" < event.json > "$evidence/marked.json"
@@ -49,11 +57,11 @@ python3 -I "$repo/plugin/hooks/remind.py" < event.json > "$evidence/unmarked.out
 test ! -s "$evidence/unmarked.out"
 ```
 
-Choose a prompt from [development playbooks](../../../docs/features/task-playbooks.md#driving-it), [strict checks](../../../docs/features/strict-checks.md#driving-it) or [project verification](../../../docs/features/project-verification.md#driving-it). The custom-lint replay is a test fixture under `setup-strict-checks`. Run its test from this checkout. Run the prompt in a disposable target checkout with the plugin loaded. Compare the agent's result with the feature doc. The package inventory test checks all 20 skill names and their metadata separately.
+For `judgment` entries, choose a prompt from [development playbooks](../../../docs/features/task-playbooks.md#driving-it), [strict checks](../../../docs/features/strict-checks.md#driving-it) or [project verification](../../../docs/features/project-verification.md#driving-it). Run the prompt in a disposable target checkout with the plugin loaded and compare the agent's result with the feature doc. The package inventory test checks all 20 skill names and their metadata separately.
 
 ## Evidence
 
-Keep the marked JSON reply and the empty unmarked reply. Record Pass for each observed expected result, Fail for a mismatch, or Unrun with the reason. For a skill prompt, retain the prompt and the resulting diff or transcript. Record actual host installation separately from tests using host substitutes.
+Keep the `just verify-features` summary (or `--json` report) plus any marked JSON reply and empty unmarked reply. Record Pass for each observed expected result, Fail for a mismatch, or Unrun with the reason. For a skill prompt, retain the prompt and the resulting diff or transcript. Record actual host installation separately from tests using host substitutes.
 
 ## Cleanup
 
@@ -67,7 +75,7 @@ printf 'Hook evidence: %s\n' "$evidence"
 
 ## Helpers
 
-From the repository root, run `just test discover -s tests -p test_hook.py` for the four host event shapes and Antigravity delivery. Use `test_skills.py` for the package inventory, `test_install_stage.py` and `test_install_hosts.py` for the unified installer with host substitutes, `test_worktree_hook.py` and `test_worktree_hook_guards.py` for disposable worktrees, `test_wait_for_cpu.py` for controlled load samples, and `test_custom_lint_replay.py` for the fail-closed custom lint.
+From the repository root, run `just verify-features` (`scripts/verify_features.py`) for deterministic feature proofs and `just test-audit` (`scripts/audit_tests.py`) for static test smell triage. Run `just test discover -s tests -p test_hook.py` for the four host event shapes and Antigravity delivery. Use `test_skills.py` for the package inventory, `test_install_stage.py` and `test_install_hosts.py` for the unified installer with host substitutes, `test_worktree_hook.py` and `test_worktree_hook_guards.py` for disposable worktrees, `test_wait_for_cpu.py` for controlled load samples, `test_custom_lint_replay.py` for the fail-closed custom lint, `test_verify_features.py` for the feature proof runner, and `test_audit_tests.py` for the static test auditor.
 
 ## Feature-to-Source Map
 
@@ -79,4 +87,4 @@ Paths start at the repository root. Each named skill directory contributes its `
 | [Set up strict repository checks](../../../docs/features/strict-checks.md) | Under `plugin/skills/`: `setup-strict-checks/`, `strict-python-checks/`, `strict-typescript-checks/`, `strict-rust-checks/`, `strict-shell-checks/`, `strict-qml-checks/`, `strict-lua-checks/`, `strict-config-checks/`. The custom-lint replay fixture is `plugin/skills/setup-strict-checks/fixtures/custom-lint-replay/`. |
 | [Verify changes and maintain project recipes](../../../docs/features/project-verification.md) | Under `plugin/skills/`: `agent-practice-builds/`, `mutation-testing/`, `test-cleanup/`, `upgrade-deps/`, `create-verification-skill/`, `migrate-features/`. |
 | [Pytest reminders](../../../docs/features/pytest-reminders.md) | `plugin/hooks/remind.py`, `plugin/hooks/hooks.json`, `plugin/hooks.json` |
-| [Build tools](../../../docs/features/build-tools.md) | `install.sh` (one entry for Claude Code, Codex, Grok and Antigravity), `justfile`, `scripts/with-build-scratch`, `scripts/clean-build-scratch`, `scripts/copy-build-scratch-env`, `scripts/wait-for-cpu`, host and marketplace manifests under `plugin/`, `.agents/` and `.claude-plugin/` |
+| [Build tools](../../../docs/features/build-tools.md) | `install.sh` (one entry for Claude Code, Codex, Grok and Antigravity), `justfile`, `scripts/with-build-scratch`, `scripts/clean-build-scratch`, `scripts/copy-build-scratch-env`, `scripts/wait-for-cpu`, `scripts/verify_features.py`, `scripts/audit_tests.py`, host and marketplace manifests under `plugin/`, `.agents/` and `.claude-plugin/` |

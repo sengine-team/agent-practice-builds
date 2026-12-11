@@ -7,6 +7,17 @@ description: Use when splitting test files, removing duplicate tests, simplifyin
 
 Before editing, run the affected suite through its usual recipe. Record the collected cases, including parameter values, skips and expected failures. For an existing intermittent failure, record the failure and use [bug-fix](../bug-fix/SKILL.md) to investigate it. An unrelated failure cannot serve as proof that a test detected a fault.
 
+## Run the static pre-check first
+
+Before opening test files for manual inspection, run the deterministic pre-check `scripts/audit_tests.py` (or `just test-audit` when wired into the repository) across the target paths. It scans Python, Bash/Bats, TypeScript/JavaScript, and Rust test files and flags four structural candidates immediately:
+
+- `monolithic-file`: files exceeding line or test-count limits (`--max-lines`, `--max-tests`), ready to split by behavior.
+- `assertionless-test`: test cases with no explicit assertion or expected-panic/error check.
+- `sleep-flakiness`: `sleep`, `setTimeout`, or timer waits inside test code.
+- `tautological-assertion`: constant truthy checks, self-comparisons (`x == x`), or `|| true` neutralized checks.
+
+Use `--json` for structured triage or `--exit-zero` during advisory scans, and open only the flagged files plus any suite files the user asked to reorganize.
+
 ## Split by the behavior under test
 
 Group unit tests by the production module or public behavior they exercise. Follow the repository's test naming and discovery conventions. Where a Sprawl module map exists, check its source paths, test paths and ownership descriptions. Keep an integration or end-to-end scenario together when the interaction between modules is what it verifies.

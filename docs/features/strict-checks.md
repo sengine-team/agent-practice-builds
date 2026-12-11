@@ -42,6 +42,12 @@ Ask the installed agent to use `setup-strict-checks` from the target checkout. N
 - `strict-config-checks` — Provide Markdown and TOML files. Expect recipes for markdownlint-cli2 and taplo.
 - `custom-lint-replay` — From this checkout, run `just test discover -s tests -p test_custom_lint_replay.py`. The deny case fails with the rule id. The repaired case and the allow cases pass. A missing rule, an ignore, or a bad config fails closed and stays unpromoted.
 
+```sh verify feat.custom-lint-replay
+python3 -B -m unittest discover -s "$REPO_ROOT/tests" -p test_custom_lint_replay.py
+```
+
+<!-- judgment: feat.setup-strict-checks feat.strict-python-checks feat.strict-typescript-checks feat.strict-rust-checks feat.strict-shell-checks feat.strict-qml-checks feat.strict-lua-checks feat.strict-config-checks - interactive LLM skill prompts require a live host session -->
+
 ## Gotchas
 
 Each language uses suffixed recipe names. The setup skill owns the shared justfile settings and composes the full gate.

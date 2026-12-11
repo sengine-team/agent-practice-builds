@@ -14,7 +14,27 @@ max_unpushed_commits = 30
 max_root_source_files = 1
 
 [graph]
-loose = ["plugin/hooks/remind.py"]
+loose = ["plugin/hooks/remind.py", "scripts/verify_features.py", "scripts/audit_tests.py"]
+
+[[module]]
+name = "verify-features"
+paths = ["scripts/verify_features.py"]
+tests = ["tests/test_verify_features.py"]
+budget_lines = 557
+reason = "Budget matches the 557 measured lines."
+owns = "Parse docs/features/*.md and run deterministic fenced shell proof blocks in isolated scratch directories."
+capabilities = ["subprocess"]
+consumers = []
+
+[[module]]
+name = "test-audit"
+paths = ["scripts/audit_tests.py"]
+tests = ["tests/test_audit_tests.py"]
+budget_lines = 606
+reason = "Budget matches the 606 measured lines."
+owns = "Scan Python, Bash, TypeScript, and Rust test files statically for structural smells before LLM cleanup."
+capabilities = []
+consumers = []
 
 [[module]]
 name = "worktree-hook-tests"

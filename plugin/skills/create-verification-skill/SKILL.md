@@ -23,10 +23,10 @@ Create `.agents/skills/verify-app/SKILL.md` with these fixed sections so any hos
 
 - **Launch:** Exact build/start commands, environment variables, and isolated scratch paths.
 - **Doctor:** Fast prerequisite checks (binaries, ports, fixtures, and `agent-practice-docs` version supporting `kind: feature`).
-- **Drive:** How to execute verification against sub-feature IDs in `docs/features/*.md`. The feature docs own external inputs and expected outcomes; `verify-app` owns launch, isolation, and driver mechanics and refers to `feat.<id>` entries.
+- **Drive:** How to execute verification against sub-feature IDs in `docs/features/*.md`. The feature docs own external inputs and expected outcomes; `verify-app` owns launch, isolation, and driver mechanics and refers to `feat.<id>` entries. Wire a `just verify-features` recipe calling `scripts/verify_features.py` so deterministic shell proof blocks run without an LLM copy-pasting commands.
 - **Evidence:** Where proof logs, screenshots, or command transcripts are written and what constitutes `Pass`, `Fail`, or `Unrun (<reason>)`.
 - **Cleanup:** Exact teardown commands (stop daemons/sandboxes, remove temp dirs) that preserve the evidence summary.
-- **Helpers:** Reusable wrapper scripts or fixture generators if needed.
+- **Helpers:** Reusable wrapper scripts or fixture generators if needed (including `scripts/verify_features.py` for automated feature proofs).
 - **Feature-to-Source Map:** A short table mapping each `docs/features/<slug>.md` to the source paths that implement it so `maintain-verification-skill` checks only features whose mapped files changed since `last_verified`.
 
 ## 3. Seed `docs/features/`
@@ -35,13 +35,13 @@ Create `.agents/skills/verify-app/SKILL.md` with these fixed sections so any hos
 2. Scaffold 3–5 core feature docs (`agent-practice-docs new feature <slug>`) as 30–60 line undated files (`docs/features/<slug>.md`) with the four required H2s:
    - `## Sub-features` (stable slug-independent IDs `feat.<id>` with actor/surface tags)
    - `## How to get to it` (UI route, CLI subcommand, MCP tool, API endpoint, and any human↔LLM continuation point)
-   - `## Driving it` (concrete external inputs and observable outcomes; zero internal module/function narration)
+   - `## Driving it` (concrete external inputs and observable outcomes; zero internal module/function narration). Tag deterministic shell proofs with `` ```sh verify feat.<id> `` (or `<!-- verify: feat.<id> -->` above a `sh`/`bash` fence); each block runs in an isolated scratch directory with `REPO_ROOT`, `SCRATCH_DIR`, `EVIDENCE_DIR`, and `TMPDIR` exported. Mark interactive UI, host-registration, destructive, or LLM-evaluation steps explicitly as manual or judgment (` ```sh manual feat.<id> <reason> `, ` ```text judgment feat.<id> <reason> `, or `<!-- manual: feat.<id> <reason> -->` / `<!-- judgment: feat.<id> <reason> -->`) so automated runs and `maintain-verification-skill` execute deterministic proofs directly and report manual/judgment items separately without running them.
    - `## Gotchas` (preconditions, idempotency, locks, non-obvious flags, operator traps)
 3. For an existing repository with broader shipped behavior, run `migrate-features` next to backfill the remaining surfaces.
 
 ## 4. Prove end-to-end once
 
-1. Run **Doctor** and **Launch** from `.agents/skills/verify-app/SKILL.md`.
+1. Run **Doctor** and **Launch** from `.agents/skills/verify-app/SKILL.md`, and run `just verify-features --strict-coverage` (or `python3 scripts/verify_features.py --list`) to confirm every `feat.<id>` is either an automated proof or an explicit manual/judgment entry.
 2. Drive at least one seeded feature live and record its `Pass` evidence.
 3. Run **Cleanup** and confirm the recorded evidence survives teardown.
 4. Run `agent-practice-docs reindex && agent-practice-docs check --strict` and `just check`.

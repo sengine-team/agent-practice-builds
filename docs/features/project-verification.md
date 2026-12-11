@@ -36,6 +36,8 @@ Name the skill in a request from the target project. For runtime verification, s
 - `create-verification-skill` — Ask the agent to exercise a public entry point on scratch data. Expect a local verify-app skill with commands and evidence.
 - `migrate-features` — Ask for a feature inventory. Expect operator instructions, stable IDs and an explicit record of unrun behavior.
 
+<!-- judgment: feat.agent-practice-builds feat.mutation-testing feat.test-cleanup feat.upgrade-deps feat.create-verification-skill feat.migrate-features - interactive LLM skill prompts require a live host session -->
+
 ## Gotchas
 
 Run mutation tests and dependency upgrades on demand. A test cleanup needs fail-before and pass-after evidence, not only a green suite. Use disposable data for live feature checks.
