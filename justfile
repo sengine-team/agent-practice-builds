@@ -174,7 +174,7 @@ upgrade-deps *args:
 
 # Report CLI flags, subcommands and just recipes that docs/features do not match.
 feature-drift *args:
-    python3 scripts/feature_drift.py "$@"
+    @python3 -B scripts/feature_drift.py "$@"
 
 # Reclaim completed test runs on the configured scratch disk.
 clean:

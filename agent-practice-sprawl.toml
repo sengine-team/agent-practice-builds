@@ -14,7 +14,7 @@ max_unpushed_commits = 30
 max_root_source_files = 1
 
 [graph]
-loose = ["plugin/hooks/remind.py", "scripts/verify_features.py", "scripts/audit_tests.py", "scripts/feature_drift.py"]
+loose = ["plugin/hooks/remind.py", "scripts/verify_features.py", "scripts/audit_tests.py", "scripts/feature_drift.py", "scripts/feature_drift_parse.py"]
 
 [[module]]
 name = "verify-features"
@@ -86,7 +86,7 @@ owns = "Verify host selection, missing CLIs and Codex hook trust."
 
 [[module]]
 name = "feature-drift"
-paths = ["scripts/feature_drift.py"]
+paths = ["scripts/feature_drift.py", "scripts/feature_drift_parse.py"]
 tests = ["tests/test_feature_drift.py"]
 budget_lines = 576
 reason = "Budget matches the 576 measured lines because the shared tests budget and unassigned budget are full."

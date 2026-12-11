@@ -1,4 +1,4 @@
-"""Compare a repository's CLI help and just recipes with docs/features."""
+"""Compare a repository's CLI help and just recipes with feature docs."""
 
 from __future__ import annotations
 
@@ -9,24 +9,22 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, override
+from typing import TYPE_CHECKING
+
+from feature_drift_parse import (
+    claimed_in_docs,
+    parse_flags,
+    parse_just_list,
+    parse_subcommands,
+    recipe_names,
+)
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
-    from typing import Any, Literal
+    from typing import Literal
 
     Kind = Literal["flag", "subcommand", "recipe"]
     Status = Literal["undocumented", "removed"]
 
-_LONG_FLAG = re.compile(r"(?<![\w-])(--[A-Za-z0-9][A-Za-z0-9-]*)")
-_SHORT_FLAG = re.compile(r"(?<![\w-])(-[A-Za-z])(?![\w-])")
-_FLAG_TOKEN = re.compile(r"--[A-Za-z0-9][A-Za-z0-9-]*|-[A-Za-z]")
-_RECIPE = re.compile(r"(?<![\w.-])just[ \t]+([A-Za-z_][A-Za-z0-9_-]*)")
-_TOKEN = re.compile(r"--[A-Za-z0-9][A-Za-z0-9-]*|-[A-Za-z]|(?:\./|\.\./)*[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*")
-_IDENT = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
-_USAGE = re.compile(r"usage:", re.IGNORECASE)
-_COMMANDS_HEADING = re.compile(r"^(?:commands|subcommands)\s*:?\s*$", re.IGNORECASE)
-_COMMAND_LINE = re.compile(r"^ {2,4}([A-Za-z][A-Za-z0-9_-]*)(?:  |\s*$)")
 _JUSTFILES = ("justfile", "Justfile", ".justfile")
 _KIND_ORDER = {"flag": 0, "subcommand": 1, "recipe": 2}
 _STATUS_ORDER = {"undocumented": 0, "removed": 1}
@@ -34,6 +32,12 @@ _STATUS_ORDER = {"undocumented": 0, "removed": 1}
 
 class InspectionError(Exception):
     """The repository's public surface could not be read."""
+
+
+class ParsedArgs(argparse.Namespace):
+    repo: Path
+    strict: bool
+    commands: list[str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,295 +52,149 @@ class Finding:
     status: Status
     kind: Kind
     name: str
-    command: str
+    command: str = ""
 
 
-@dataclass(frozen=True, slots=True)
-class Surface:
-    flags: set[str]
-    subcommands: set[str]
-
-
-@dataclass(frozen=True, slots=True)
-class CommandDrift:
-    live: Surface
-    documented_flags: set[str]
-    claimed: Surface
-
-
-def append_action(commands: list[str]) -> type[argparse.Action]:
-    class AppendCommand(argparse.Action):
-        @override
-        def __call__(
-            self,
-            parser: argparse.ArgumentParser,
-            namespace: argparse.Namespace,
-            values: str | Sequence[Any] | None,
-            option_string: str | None = None,
-        ) -> None:
-            if isinstance(values, str):
-                commands.append(values)
-                setattr(namespace, self.dest, tuple(commands))
-
-    return AppendCommand
-
-
-def build_parser(commands: list[str]) -> argparse.ArgumentParser:
+def parse_options(argv: list[str]) -> Options:
     parser = argparse.ArgumentParser(
         prog="feature_drift",
-        description="Compare CLI --help surfaces and just recipes with docs/features.",
+        description="Compare CLI help and just recipes with docs/features.",
     )
     parser.add_argument("repo", type=Path, help="repository to inspect")
     parser.add_argument(
         "--strict",
         action="store_true",
-        help="exit 1 when a public surface is undocumented or removed",
+        help="exit 1 when a surface is undocumented or removed",
     )
     parser.add_argument(
         "--command",
-        action=append_action(commands),
+        dest="commands",
+        action="append",
+        default=[],
         metavar="COMMAND",
-        help="command prefix to run with --help, relative to the repository. Repeat for more than one command. Defaults to ./install.sh when that file exists.",
+        help="command prefix to run with --help. Repeat for more than one command.",
     )
-    return parser
-
-
-def parse_options(argv: list[str]) -> Options:
-    commands: list[str] = []
-    namespace = build_parser(commands).parse_args(argv)
-    repo = namespace.repo
-    strict = namespace.strict
-    if not isinstance(repo, Path) or not isinstance(strict, bool):
-        raise InspectionError("could not read arguments")
-    return Options(repo=repo, commands=tuple(commands), strict=strict)
+    namespace = ParsedArgs()
+    parser.parse_args(argv, namespace)
+    return Options(namespace.repo, tuple(namespace.commands), namespace.strict)
 
 
 def resolve_commands(repo: Path, commands: tuple[str, ...]) -> tuple[str, ...]:
-    if commands:
-        return commands
-    if (repo / "install.sh").is_file():
-        return ("./install.sh",)
-    return ()
+    return commands or (("./install.sh",) if (repo / "install.sh").is_file() else ())
 
 
-def command_markers(command: str) -> tuple[str, ...]:
-    argv = shlex.split(command)
-    chosen = argv[0] if argv else command
-    for token in argv:
-        if "/" in token or token.endswith((".sh", ".py")):
-            chosen = token
-            break
-    name = Path(chosen).name
-    ordered = [chosen, name, "./" + name]
-    markers: list[str] = []
-    for marker in ordered:
-        if marker and marker not in markers:
-            markers.append(marker)
-    return tuple(markers)
+def command_marker(argv: list[str]) -> tuple[str, bool]:
+    executable = Path(argv[0]).name
+    is_python = re.fullmatch(r"python(?:[0-9.]+)?", executable) is not None
+    if is_python or executable in {"sh", "bash"}:
+        for index, argument in enumerate(argv[1:], 1):
+            if is_python and argument == "-m" and index + 1 < len(argv):
+                return argv[index + 1], True
+            if not argument.startswith("-"):
+                return Path(argument).name, False
+    return executable, False
 
 
-def run_help(repo: Path, command: str) -> str:
-    argv = shlex.split(command)
-    if not argv:
-        raise InspectionError("command is empty")
+def run(repo: Path, argv: list[str], label: str, include_stderr: bool = True) -> str:
     try:
-        completed = subprocess.run([*argv, "--help"], cwd=repo, capture_output=True, text=True, check=False)
-    except OSError as exc:
-        raise InspectionError(f"{command} --help failed: {exc}") from exc
-    if completed.returncode != 0:
-        raise InspectionError(f"{command} --help exited {completed.returncode}")
-    return completed.stdout + completed.stderr
-
-
-def justfile_exists(repo: Path) -> bool:
-    return any((repo / name).is_file() for name in _JUSTFILES)
-
-
-def run_just_list(repo: Path) -> str:
-    if not justfile_exists(repo):
-        return ""
-    try:
-        completed = subprocess.run(
-            ["just", "--list", "--unsorted"],
-            cwd=repo,
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-    except OSError as exc:
-        raise InspectionError(f"just --list failed: {exc}") from exc
-    if completed.returncode != 0:
-        raise InspectionError(f"just --list exited {completed.returncode}")
-    return completed.stdout
-
-
-def parse_flags(text: str) -> set[str]:
-    return set(_LONG_FLAG.findall(text)) | set(_SHORT_FLAG.findall(text))
-
-
-def subcommands_from_usage(text: str) -> set[str]:
-    found: set[str] = set()
-    for line in text.splitlines():
-        if _USAGE.search(line) is None:
-            continue
-        visible = re.sub(r"\[[^\[\]]*\]", " ", line)
-        for group in re.findall(r"\{([^{}]+)\}", visible):
-            parts = [part.strip() for part in group.split(",")]
-            if parts and all(_IDENT.fullmatch(part) for part in parts):
-                found.update(parts)
-    return found
-
-
-def subcommands_from_section(text: str) -> set[str]:
-    found: set[str] = set()
-    in_section = False
-    for line in text.splitlines():
-        if _COMMANDS_HEADING.fullmatch(line.strip()):
-            in_section = True
-            continue
-        if not in_section:
-            continue
-        if not line.startswith(" "):
-            in_section = False
-            continue
-        match = _COMMAND_LINE.match(line)
-        if match is not None:
-            found.add(match.group(1))
-    return found
-
-
-def parse_subcommands(text: str) -> set[str]:
-    return subcommands_from_usage(text) | subcommands_from_section(text)
-
-
-def parse_just_list(text: str) -> set[str]:
-    names: set[str] = set()
-    for line in text.splitlines():
-        if not line.startswith((" ", "\t")):
-            continue
-        token = line.split()[0]
-        if _IDENT.fullmatch(token):
-            names.add(token)
-    return names
+        completed = subprocess.run(argv, cwd=repo, capture_output=True, text=True, check=False)
+    except (OSError, UnicodeError) as exc:
+        raise InspectionError(f"{label} failed: {exc}") from exc
+    if completed.returncode:
+        raise InspectionError(f"{label} exited {completed.returncode}")
+    return completed.stdout + ("\n" + completed.stderr if include_stderr else "")
 
 
 def read_docs(repo: Path) -> str:
     root = repo / "docs" / "features"
-    if not root.is_dir():
+    if not root.is_dir() or root.parent.is_symlink() or root.is_symlink():
         return ""
-    return "\n".join(path.read_text(encoding="utf-8") for path in sorted(root.glob("*.md")))
+    try:
+        return "\n".join(
+            path.read_text(encoding="utf-8")
+            for path in sorted(root.glob("*.md"))
+            if not path.is_symlink() and path.is_file()
+        )
+    except (OSError, UnicodeError) as exc:
+        raise InspectionError(f"could not read feature docs: {exc}") from exc
 
 
-def _mentions(token: str, markers: Sequence[str]) -> bool:
-    if token in markers:
-        return True
-    for marker in markers:
-        name = Path(marker).name
-        if token == name or token.endswith("/" + name):
-            return True
-    return False
+def compare(
+    live: set[str], claimed: set[str], status: Status, kind: Kind, command: str = ""
+) -> list[Finding]:
+    names = live - claimed if status == "undocumented" else claimed - live
+    return [Finding(status, kind, name, command) for name in sorted(names)]
 
 
-def claimed_on_line(tokens: Sequence[str], markers: Sequence[str]) -> tuple[set[str], set[str]]:
-    flags: set[str] = set()
-    subcommands: set[str] = set()
-    if not any(_mentions(token, markers) for token in tokens):
-        return flags, subcommands
-    for index, token in enumerate(tokens):
-        if not _mentions(token, markers) or index + 1 == len(tokens):
-            continue
-        nxt = tokens[index + 1]
-        if _IDENT.fullmatch(nxt):
-            subcommands.add(nxt)
-    flags.update(token for token in tokens if _FLAG_TOKEN.fullmatch(token))
-    return flags, subcommands
-
-
-def claimed_in_docs(docs: str, markers: Sequence[str]) -> tuple[set[str], set[str]]:
-    flags: set[str] = set()
-    subcommands: set[str] = set()
-    for line in docs.splitlines():
-        line_flags, line_subs = claimed_on_line(_TOKEN.findall(line), markers)
-        flags.update(line_flags)
-        subcommands.update(line_subs)
-    return flags, subcommands
-
-
-def compare_command(drift: CommandDrift, command: str) -> list[Finding]:
-    live = drift.live
-    claimed = drift.claimed
-    findings = [Finding("undocumented", "flag", name, command) for name in sorted(live.flags - drift.documented_flags)]
-    findings.extend(
-        Finding("undocumented", "subcommand", name, command) for name in sorted(live.subcommands - claimed.subcommands)
-    )
-    findings.extend(Finding("removed", "flag", name, command) for name in sorted(claimed.flags - live.flags))
-    findings.extend(Finding("removed", "subcommand", name, command) for name in sorted(claimed.subcommands - live.subcommands))
-    return findings
-
-
-def recipe_findings(live: set[str], documented: set[str]) -> list[Finding]:
-    findings = [Finding("undocumented", "recipe", name, "") for name in sorted(live - documented)]
-    findings.extend(Finding("removed", "recipe", name, "") for name in sorted(documented - live))
+def inspect(options: Options) -> list[Finding]:
+    if not options.repo.is_dir():
+        raise InspectionError(f"{options.repo} is not a directory")
+    docs = read_docs(options.repo)
+    documented_flags = parse_flags(docs)
+    findings: list[Finding] = []
+    for command in resolve_commands(options.repo, options.commands):
+        try:
+            argv = shlex.split(command)
+        except ValueError as exc:
+            raise InspectionError(f"invalid command: {exc}") from exc
+        if not argv:
+            raise InspectionError("command is empty")
+        help_text = run(options.repo, [*argv, "--help"], f"{command} --help")
+        marker, python_module = command_marker(argv)
+        live_flags, live_subcommands = (
+            parse_flags(help_text),
+            parse_subcommands(help_text),
+        )
+        claimed_flags, claimed_subcommands = claimed_in_docs(docs, marker, python_module=python_module)
+        findings.extend(compare(live_flags, documented_flags, "undocumented", "flag", command))
+        findings.extend(
+            compare(
+                live_subcommands,
+                claimed_subcommands,
+                "undocumented",
+                "subcommand",
+                command,
+            )
+        )
+        findings.extend(compare(live_flags, claimed_flags, "removed", "flag", command))
+        findings.extend(compare(live_subcommands, claimed_subcommands, "removed", "subcommand", command))
+    justfile = any((options.repo / name).is_file() for name in _JUSTFILES)
+    recipes: set[str] = set()
+    if justfile:
+        recipes = parse_just_list(run(options.repo, ["just", "--list", "--unsorted"], "just --list", False))
+    documented = recipe_names(docs)
+    findings.extend(compare(recipes, documented, "undocumented", "recipe"))
+    findings.extend(compare(recipes, documented, "removed", "recipe"))
     return findings
 
 
 def format_findings(findings: list[Finding]) -> str:
     ordered = sorted(
         findings,
-        key=lambda item: (_STATUS_ORDER[item.status], _KIND_ORDER[item.kind], item.name, item.command),
+        key=lambda item: (
+            _STATUS_ORDER[item.status],
+            _KIND_ORDER[item.kind],
+            item.name,
+            item.command,
+        ),
     )
-    lines = [f"{item.status} {item.kind} {item.name}" + (f" ({item.command})" if item.command else "") for item in ordered]
-    if not lines:
-        return ""
-    return "\n".join(lines) + "\n"
-
-
-def inspect(options: Options) -> list[Finding]:
-    repo = options.repo
-    if not repo.is_dir():
-        raise InspectionError(f"{repo} is not a directory")
-    docs = read_docs(repo)
-    doc_flags = parse_flags(docs)
-    findings: list[Finding] = []
-    for command in resolve_commands(repo, options.commands):
-        help_text = run_help(repo, command)
-        claimed_flags, claimed_subs = claimed_in_docs(docs, command_markers(command))
-        findings.extend(
-            compare_command(
-                CommandDrift(
-                    Surface(parse_flags(help_text), parse_subcommands(help_text)),
-                    doc_flags,
-                    Surface(claimed_flags, claimed_subs),
-                ),
-                command,
-            )
-        )
-    findings.extend(recipe_findings(parse_just_list(run_just_list(repo)), set(_RECIPE.findall(docs))))
-    return findings
+    return "".join(
+        f"{item.status} {item.kind} {item.name}" + (f" ({item.command})" if item.command else "") + "\n"
+        for item in ordered
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = sys.argv[1:] if argv is None else argv
     try:
-        options = parse_options(args)
-    except SystemExit as exc:
-        code = exc.code
-        if code is None or code == 0:
-            return 0
-        if isinstance(code, int):
-            return code
-        return 2
-    try:
+        options = parse_options(sys.argv[1:] if argv is None else argv)
         findings = inspect(options)
+    except SystemExit as exc:
+        return exc.code if isinstance(exc.code, int) else 2
     except InspectionError as exc:
         print(exc, file=sys.stderr)
         return 2
-    text = format_findings(findings)
-    if text:
-        sys.stdout.write(text)
-    if options.strict and findings:
-        return 1
-    return 0
+    sys.stdout.write(format_findings(findings))
+    return 1 if options.strict and findings else 0
 
 
 if __name__ == "__main__":

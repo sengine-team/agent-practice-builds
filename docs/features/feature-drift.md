@@ -37,10 +37,10 @@ The following proof checks both exit codes against a recipe missing from the fea
 
 ```sh verify feat.feature-drift
 printf 'lint:\n    true\n' > "$SCRATCH_DIR/justfile"
-python3 "$REPO_ROOT/scripts/feature_drift.py" "$SCRATCH_DIR" > report
+just --justfile "$REPO_ROOT/justfile" feature-drift "$SCRATCH_DIR" > report
 test "$(cat report)" = "undocumented recipe lint"
 code=0
-python3 "$REPO_ROOT/scripts/feature_drift.py" --strict "$SCRATCH_DIR" > strict-report || code=$?
+just --justfile "$REPO_ROOT/justfile" feature-drift --strict "$SCRATCH_DIR" > strict-report || code=$?
 test "$code" -eq 1
 cmp report strict-report
 ```
