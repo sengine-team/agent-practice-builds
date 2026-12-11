@@ -19,10 +19,18 @@ loose = ["plugin/hooks/remind.py"]
 [[module]]
 name = "worktree-hook-tests"
 paths = []
-tests = ["tests/test_worktree_hook.py"]
-budget_lines = 135
-reason = "Transferred 135 measured lines from the tests budget."
+tests = ["tests/worktree_fixture.py", "tests/test_worktree_hook.py"]
+budget_lines = 120
+reason = "Copy cases and the shared fixture measured 104 lines. Budget is that size plus 15 percent."
 owns = "Exercise the build scratch environment hook in Git worktrees."
+
+[[module]]
+name = "worktree-hook-guard-tests"
+paths = []
+tests = ["tests/test_worktree_hook_guards.py"]
+budget_lines = 73
+reason = "Guard cases measured 63 lines. Budget is that size plus 15 percent."
+owns = "Exercise the cases where the worktree hook copies nothing."
 
 [[module]]
 name = "custom-lint-replay"
@@ -35,10 +43,26 @@ owns = "Prove a custom lint fails closed before a language skill adopts it."
 [[module]]
 name = "installer-tests"
 paths = []
-tests = ["tests/test_install.py"]
-budget_lines = 322
-reason = "Dedicated four-host installer tests approved by ap:ovr in b-20261211-1925-4882."
-owns = "Verify installer arguments, staging and host registrations in disposable homes."
+tests = ["tests/install_fixture.py"]
+budget_lines = 264
+reason = "Host substitutes measured 229 lines after the plugin-id check. Budget is that size plus 15 percent."
+owns = "Provide the disposable host substitutes the installer tests drive."
+
+[[module]]
+name = "installer-stage-tests"
+paths = []
+tests = ["tests/test_install_stage.py"]
+budget_lines = 126
+reason = "Staging cases measured 109 lines after the stable-hash and uninstall checks. Budget is that size plus 15 percent."
+owns = "Verify content-hash staging, idempotent install, dry-run and uninstall."
+
+[[module]]
+name = "installer-host-tests"
+paths = []
+tests = ["tests/test_install_hosts.py"]
+budget_lines = 75
+reason = "Host-selection cases measured 65 lines after the registration checks. Budget is that size plus 15 percent."
+owns = "Verify host selection, missing CLIs and Codex hook trust."
 
 [[module]]
 name = "tests"

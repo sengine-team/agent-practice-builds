@@ -20,7 +20,25 @@
     "functions": {},
     "module-capability": {},
     "module-cluster": {
+      "custom-lint-replay::clusters": {
+        "value": 0
+      },
+      "installer-host-tests::clusters": {
+        "value": 0
+      },
+      "installer-stage-tests::clusters": {
+        "value": 0
+      },
+      "installer-tests::clusters": {
+        "value": 0
+      },
       "plugin::clusters": {
+        "value": 0
+      },
+      "worktree-hook-guard-tests::clusters": {
+        "value": 0
+      },
+      "worktree-hook-tests::clusters": {
         "value": 0
       }
     },

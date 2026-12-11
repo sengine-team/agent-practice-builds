@@ -11,7 +11,7 @@ System(agentPracticeBuilds, $agentPracticeBuildsLabel, "Agent plugin: a verifica
 System_Ext(agentPracticeDocs, $agentPracticeDocsLabel, "Checks indexed docs; this repo's just docs runs it")
 System_Ext(agentPracticeSprawl, $agentPracticeSprawlLabel, "Checks code structure against a baseline; this repo's just agent-practice-sprawl runs it")
 
-Rel(contributor, agentPracticeBuilds, "Installs for one host", "sh ./install.sh <host>")
+Rel(contributor, agentPracticeBuilds, "Installs for the hosts on PATH", "sh ./install.sh")
 Rel(contributor, host, "Asks for changes and checks")
 Rel(contributor, targetProject, "Runs recipes", "just")
 Rel(host, agentPracticeBuilds, "Loads the skill; sends shell tool calls to the hook", "hook event JSON")

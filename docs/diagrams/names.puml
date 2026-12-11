@@ -37,6 +37,6 @@
 !$scratchWrapperLabel = "with-build-scratch"
 !$scratchCleanerLabel = "clean-build-scratch"
 !$hookTestsLabel = "test_hook.py"
-!$skillTestsLabel = "test_skills.py, test_worktree_hook.py"
+!$skillTestsLabel = "test_skills.py, worktree hook tests"
 !$copyEnvLabel = "copy-build-scratch-env"
 !$gitLabel = "Git"

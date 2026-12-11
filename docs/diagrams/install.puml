@@ -1,45 +1,53 @@
 @startuml install
 !include style.iuml
-title install.sh: install for one host (install.sh)
+title install.sh: stage once, then register each selected host (install.sh)
 
 start
-if (One argument: -h or ~--help?) then (yes)
+if (-h or --help?) then (yes)
   :Print usage;
   :exit 0;
   stop
-elseif (One argument: claude, codex,
-grok or agy?) then (no)
+else (no)
+endif
+if (Host selection is valid?) then (no)
   :Print usage to stderr;
   :exit 2;
   stop
 else (yes)
 endif
-if (That CLI is on PATH?) then (no)
-  :Print "Install the <host> CLI and
-  make it available on PATH.";
-  :exit 127;
+:Default selection is auto;
+if (A requested CLI is missing?) then (yes)
+  if (Selection is auto?) then (yes)
+    :Skip that host;
+  else (no)
+    :exit 1 before writing;
+    stop
+  endif
+else (no)
+endif
+if (--dry-run?) then (yes)
+  :Print the plan for the selected hosts;
+  :exit 0;
   stop
+else (no)
+endif
+:Lock the staging directory;
+if (--uninstall?) then (no)
+  :Publish one content-hashed version;
 else (yes)
 endif
-:root = physical directory of install.sh;
-switch (Host?)
-case (claude)
-  :exec claude plugin install agent-practice-builds
-  --marketplace <root>;
-case (codex)
-  :codex plugin marketplace add <root>;
-  note right: A failure stops the script (set -e)
-  :codex plugin add
-  agent-practice-builds@agent-practice-builds-local;
-  if (agent-ops supports trust-codex-hooks --plugin?) then (yes)
-    :Trust the plugin's hooks;
-  else (no)
-    :Warn that hook trust needs manual setup;
+if (claude or codex?) then (yes)
+  :Register or remove the staged marketplace;
+  if (Codex install, and trust helper supports --plugin?) then (yes)
+    :Trust the plugin hooks;
+  elseif (Helper missing or too old?) then (yes)
+    :Warn once and continue;
+  else (trust command fails)
+    :exit 1;
+    stop
   endif
-case (grok)
-  :exec grok plugin install <root>/plugin --trust;
-case (agy)
-  :exec agy plugin install <root>/plugin;
-endswitch
+else (grok or agy)
+  :Install or remove the staged local bundle;
+endif
 stop
 @enduml

@@ -34,7 +34,7 @@ A contributor installs the plugin for one coding agent host: Claude Code, Codex,
 
 ![Containers: justfile, install.sh, marketplace and plugin manifests, skills, hook registration, remind.py, test_hook.py, scratch scripts](diagrams/container.png)
 
-The justfile is the entry point. Its `install` recipe calls `install.sh`, which hands off to the host's own `plugin install` command. Claude and Codex find the plugin through the two marketplace manifests. Both manifests are named `agent-practice-builds-local` and point at `./plugin`. Grok and Antigravity install `plugin/` directly. Two hook registration files start `remind.py`:
+The justfile is the entry point. Its `install` recipe calls `install.sh`, which stages one content-hashed tree and then registers each selected host. Claude and Codex find the plugin through the two marketplace manifests. Both manifests are named `agent-practice-builds-local` and point at `./plugin`. Grok installs the staged `plugin/` directory. Antigravity installs a staged bundle of its own. Two hook registration files start `remind.py`:
 
 - `plugin/hooks/hooks.json` registers it for Claude Code, Codex and Grok.
 - `plugin/hooks.json` registers it for Antigravity, together with a second `--deliver` call.
@@ -44,8 +44,10 @@ The `test` recipe runs every test file inside the scratch wrapper:
 - `tests/test_hook.py` runs `remind.py` with each host's event format.
 - `tests/test_remind_unit.py` exercises the hook in-process to speed up mutation testing. See [the unit-test split plan](plans/2026-12-06-tests-unit-split.md).
 - `tests/test_skills.py` checks each skill's name and description, that the router and main skill name every strict-check skill, and that `docs/install.md` gives the right skill count.
+- `tests/test_install_stage.py` and `tests/test_install_hosts.py` drive `install.sh` with host substitutes. `tests/install_fixture.py` supplies those substitutes.
+- `tests/test_custom_lint_replay.py` runs the fail-closed custom-lint fixture.
 - `tests/test_wait_for_cpu.py` tests the CPU gate with controlled load samples.
-- `tests/test_worktree_hook.py` creates real worktrees and checks what the copy hook does.
+- `tests/test_worktree_hook.py` checks that a new worktree receives the scratch setting. `tests/test_worktree_hook_guards.py` checks the cases that copy nothing. Both use `tests/worktree_fixture.py`.
 
 `lint` runs shfmt and ShellCheck over `install.sh` and the four scripts. `lint-py` runs Ruff over `plugin/` and `tests/`, and `typecheck-py` runs basedpyright in strict mode. [pyproject.toml](../pyproject.toml) holds these development tools plus `pytest` and `mutmut` (used by optional `just mutate-py`), locked in `uv.lock`. It checks the hook against Python 3.10, the floor in the install guide, and the tests against 3.12. The code keeps its own line wrapping: `ruff format` would push the hook past its Sprawl budget. `format-check-config` checks the justfile with `just --fmt` and the TOML files with taplo. `lint-config` runs markdownlint-cli2 over the Markdown files, `taplo lint` over the TOML files, and `yamllint --strict` over YAML files. These two recipes are the ones `strict-config-checks` teaches, so this repository runs its own config advice. [mise.toml](../mise.toml) pins each tool's version. `.taplo.toml` keeps the one-line arrays the companion tools write, and `.markdownlint-cli2.yaml` turns off only line length. `clean` runs the cleaner. `install-worktree-hook` stores the post-checkout hook in the checkout's own git config, so git runs `copy-build-scratch-env` after each `git worktree add`.
 
@@ -105,8 +107,14 @@ A busy lock, a stray entry or another project's marker means the cleaner skips t
 
 The cleaner first checks its one argument, the project name, and exits 2 if it is missing, empty or contains `/`. After that check, an unset `BUILD_SCRATCH_ROOT` means it exits 0 without touching anything. The picture follows [scripts/clean-build-scratch](../scripts/clean-build-scratch).
 
-## How install.sh picks a host command
+## How install.sh stages one tree and registers each host
 
-![Activity: install.sh checks its argument and the host CLI, then runs that host's plugin install](diagrams/install.png)
+![Activity: install.sh selects hosts, stages one content-hashed tree, then registers or removes each host](diagrams/install.png)
 
-The installer accepts exactly one host name from `claude`, `codex`, `grok` and `agy` (Antigravity). It prints usage and exits 0 for `-h` or `--help`. Invalid arguments exit 2, and a host CLI missing from `PATH` exits 127. For Codex, the script adds the marketplace and plugin, then trusts the plugin's hooks if `agent-ops` supports `trust-codex-hooks --plugin`. If that command is unavailable, the installer prints a warning and finishes successfully. Each other host takes a single install command. Grok's install passes `--trust`. The picture follows [install.sh](../install.sh).
+`install.sh` is the only installer. The scratch scripts do not register plugins. The script owns host selection, the staged tree, and the registration calls.
+
+The default selection is `auto`: every supported CLI found on `PATH`, with a skip message for the ones that are missing. `--host all` and an explicit list (`claude`, `codex`, `grok`, `agy`, a comma list, or repeated `--host`) require every named CLI and exit 1 before writing anything when one is missing. `--host none` stages the tree and registers nobody. `--dry-run` prints the plan and writes nothing. `--uninstall` removes registrations and does not publish a new tree. `-h` and `--help` print usage and exit 0. Any other argument exits 2. A positional host name still works and prints a deprecation warning.
+
+Staging writes one directory under `${XDG_DATA_HOME:-$HOME/.local/share}/agent-practices/agent-practice-builds/versions/`, named by a Git tree hash of the plugin and the marketplace manifests. A lock on that staging directory keeps two runs from publishing at once. Claude Code and Codex register that staged marketplace. Grok installs the staged `plugin/` directory with `--trust`. Antigravity validates and installs a staged bundle that keeps its own hook manifest and drops `hooks/hooks.json`. For Codex, a trust helper that accepts `--plugin` runs after install. A missing or older helper prints one warning and the install still succeeds. A trust command that runs and fails exits 1.
+
+The [installation guide](install.md) is the operator walkthrough. The picture follows [install.sh](../install.sh).

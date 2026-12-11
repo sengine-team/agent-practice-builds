@@ -70,7 +70,7 @@ printf 'Hook evidence: %s\n' "$evidence"
 
 ## Helpers
 
-From the repository root, run `just test discover -s tests -p test_hook.py` for the four host event shapes and Antigravity delivery. Use `test_skills.py` for the package inventory, `test_install.py` for installer calls with host substitutes, `test_worktree_hook.py` for disposable worktrees and `test_wait_for_cpu.py` for controlled load samples.
+From the repository root, run `just test discover -s tests -p test_hook.py` for the four host event shapes and Antigravity delivery. Use `test_skills.py` for the package inventory, `test_install_stage.py` and `test_install_hosts.py` for the unified installer with host substitutes, `test_worktree_hook.py` and `test_worktree_hook_guards.py` for disposable worktrees, `test_wait_for_cpu.py` for controlled load samples, and `test_custom_lint_replay.py` for the fail-closed custom lint.
 
 ## Feature-to-Source Map
 
@@ -79,7 +79,7 @@ Paths start at the repository root. Each named skill directory contributes its `
 | Feature | Source paths |
 | --- | --- |
 | [Choose and run a development playbook](../../../docs/features/task-playbooks.md) | Under `plugin/skills/`: `route-task/`, `bug-fix/`, `investigate/`, `perf-hillclimb/`, `kill-comments/`, `local-code-review/`. |
-| [Set up strict repository checks](../../../docs/features/strict-checks.md) | Under `plugin/skills/`: `setup-strict-checks/`, `strict-python-checks/`, `strict-typescript-checks/`, `strict-rust-checks/`, `strict-shell-checks/`, `strict-qml-checks/`, `strict-lua-checks/`, `strict-config-checks/`. |
+| [Set up strict repository checks](../../../docs/features/strict-checks.md) | Under `plugin/skills/`: `setup-strict-checks/`, `strict-python-checks/`, `strict-typescript-checks/`, `strict-rust-checks/`, `strict-shell-checks/`, `strict-qml-checks/`, `strict-lua-checks/`, `strict-config-checks/`. The custom-lint replay fixture is `plugin/skills/setup-strict-checks/fixtures/custom-lint-replay/`. |
 | [Verify changes and maintain project recipes](../../../docs/features/project-verification.md) | Under `plugin/skills/`: `agent-practice-builds/`, `mutation-testing/`, `test-cleanup/`, `upgrade-deps/`, `create-verification-skill/`, `migrate-features/`. |
 | [Pytest reminders](../../../docs/features/pytest-reminders.md) | `plugin/hooks/remind.py`, `plugin/hooks/hooks.json`, `plugin/hooks.json` |
-| [Build tools](../../../docs/features/build-tools.md) | `install.sh`, `justfile`, `scripts/with-build-scratch`, `scripts/clean-build-scratch`, `scripts/copy-build-scratch-env`, `scripts/wait-for-cpu`, host and marketplace manifests under `plugin/`, `.agents/` and `.claude-plugin/` |
+| [Build tools](../../../docs/features/build-tools.md) | `install.sh` (one entry for Claude Code, Codex, Grok and Antigravity), `justfile`, `scripts/with-build-scratch`, `scripts/clean-build-scratch`, `scripts/copy-build-scratch-env`, `scripts/wait-for-cpu`, host and marketplace manifests under `plugin/`, `.agents/` and `.claude-plugin/` |

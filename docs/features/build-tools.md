@@ -16,7 +16,7 @@ surfaces: [cli]
 
 ## Sub-features
 
-- `feat.host-install` (`human` / `cli`) Stage the plugin and register it with the selected hosts.
+- `feat.host-install` (`human` / `cli`) Stage one tree with `./install.sh` and register it with the selected hosts. `auto` uses every CLI on PATH, `all` requires four, and `none` stages only.
 - `feat.scratch-run` (`llm` / `cli`) Give a command a private temporary directory.
 - `feat.scratch-clean` (`human` / `cli`) Reclaim completed project runs.
 - `feat.worktree-settings` (`human` / `cli`) Copy scratch settings into new Git worktrees.
@@ -29,6 +29,7 @@ The [installation guide](../install.md) covers host prerequisites and registrati
 
 ## Driving it
 
+- Run `./install.sh --dry-run` from this checkout. It prints the plan for every detected host and writes nothing. `./install.sh --host none` stages one version and calls no host CLI. `./install.sh --host all` exits 1 before writing when any of the four CLIs is missing. A usage error exits 2.
 - Run `just install --host codex`, substituting `claude`, `grok` or `agy` for another host. Start a fresh session and look for the plugin's skills.
 - On Linux with util-linux `flock`, set `BUILD_SCRATCH_ROOT` to an existing writable scratch directory. Run `scripts/with-build-scratch printenv TMPDIR` to see the private run directory.
 - With the same root, run `scripts/clean-build-scratch agent-practice-builds`. Completed, marked runs disappear. Locked runs stay in place.

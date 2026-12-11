@@ -24,6 +24,7 @@ surfaces: [skill]
 - `feat.strict-qml-checks` (`llm` / `skill`) Check Qt 6 QML imports and types.
 - `feat.strict-lua-checks` (`llm` / `skill`) Check standalone or embedded Lua.
 - `feat.strict-config-checks` (`llm` / `skill`) Check repository configuration files.
+- `feat.custom-lint-replay` (`llm` / `skill`) Prove a custom lint fails closed before a language skill adopts it.
 
 ## How to get to it
 
@@ -39,6 +40,7 @@ Ask the installed agent to use `setup-strict-checks` from the target checkout. N
 - `strict-qml-checks` — Provide a QML module. Expect qmllint to use its import paths.
 - `strict-lua-checks` — Name the Lua host. Expect lint settings to account for globals that host provides.
 - `strict-config-checks` — Provide Markdown and TOML files. Expect recipes for markdownlint-cli2 and taplo.
+- `custom-lint-replay` — From this checkout, run `just test discover -s tests -p test_custom_lint_replay.py`. The deny case fails with the rule id. The repaired case and the allow cases pass. A missing rule, an ignore, or a bad config fails closed and stays unpromoted.
 
 ## Gotchas
 
