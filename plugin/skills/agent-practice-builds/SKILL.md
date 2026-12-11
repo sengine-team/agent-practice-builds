@@ -24,13 +24,13 @@ To add strict linters, formatters, or typecheckers, or to tighten existing ones,
 
 When writing or changing tests for behavioral logic, use `mutation-testing` to run diff-scoped mutation testing (or targeted semantic mutants when no tool is configured) so the new tests are proven to detect bugs rather than merely execute lines.
 
-When cleaning up, splitting, or deleting tests, use `test-cleanup` so shared fixtures stay out of the assertions and the change proves the suite still catches the same faults.
+When cleaning up, splitting, or deleting tests, use `test-cleanup` to compare collected cases and verify that retained tests still detect the sampled faults.
 
 After deterministic checks pass and before opening or updating a pull request, use `local-code-review` to run a repo-aware, two-stage pre-PR code review with base-branch rule pinning and a bounded incremental fix-and-re-review loop.
 
 To add a repeatable `just upgrade-deps` recipe (kept outside `just check` and `just ci`) for previewing outdated packages and safely upgrading lockfiles or pinned tools, use `upgrade-deps`.
 
-For Layer 3 runtime verification, expose a `just smoke` recipe whenever a repo ships a CLI, service, or UI (running an end-to-end CLI smoke script, headless Playwright check, or `gui-sandbox` check against the real artifact — see [Layer 3 smoke recipes](references/recipes.md#layer-3-runtime-smoke-recipes-just-smoke)) and compose it into `just ci` when it is fast and hermetic. For single-session interactive work, use `route-task` to route requests into `bug-fix` (repro-first), `investigate` (read-only), `perf-hillclimb` (measured optimization), `kill-comments` (comment-slop cleanup), feature, refactor, or `start-project-run`.
+For Layer 3 runtime verification, expose a `just smoke` recipe whenever a repo ships a CLI, service, or UI (running an end-to-end CLI smoke script, headless Playwright check, or `gui-sandbox` check against the real artifact — see [Layer 3 smoke recipes](references/recipes.md#layer-3-runtime-smoke-recipes-just-smoke)) and compose it into `just ci` when it is fast and hermetic. For single-session interactive work, use `route-task` to route requests into `bug-fix` (repro-first), `investigate` (read-only), `perf-hillclimb` (measured optimization), `kill-comments` (comment-slop cleanup), `test-cleanup`, feature, refactor, or `start-project-run`.
 
 When asked to propose agent permissions, start with the project's verified `just` entry points. Inspect each recipe and its forwarded arguments so the proposal reflects what the command can do.
 

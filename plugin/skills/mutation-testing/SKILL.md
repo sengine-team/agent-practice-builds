@@ -17,7 +17,7 @@ Whenever you write or change tests for behavioral logic, run a mutation pass bef
 2. **Inspect every surviving mutant:**
    - **Real gap:** strengthen or add a unit test that fails on the mutant, then re-run until it is killed.
    - **Equivalent mutant** (changes syntax without changing observable behavior): leave it alone or mark it with the tool's inline ignore annotation and a short reason.
-   - **Dead weight:** if a slow test never kills any mutant, simplify or drop it.
+   - **Dead weight:** if a slow test kills none of the sampled mutants, inspect its other obligations. Before removing it, follow [test-cleanup](../test-cleanup/SKILL.md) to verify what the remaining suite covers.
 3. **When no mutation tool is configured yet** (or for languages without a native AST mutator): inject 2–3 targeted semantic mutants by hand—flip a boundary (`<` to `<=`), invert a condition, drop a branch or side effect, or reintroduce a past bug class from `git log`—run the unit test recipe to confirm the tests fail on each, and revert every mutant before finishing. Never leave a mutant in the working tree.
 
 ## 2. Tools by language

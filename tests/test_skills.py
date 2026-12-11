@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import re
 import unittest
 from pathlib import Path
@@ -23,7 +21,8 @@ EXPECTED_SKILLS = {
     "strict-shell-checks",
     "strict-qml-checks",
     "strict-lua-checks",
-    "strict-config-checks", "test-cleanup",
+    "strict-config-checks",
+    "test-cleanup",
     "upgrade-deps",
 }
 REPO_ROOT = SKILLS_DIR.parents[1]

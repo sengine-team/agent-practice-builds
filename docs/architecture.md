@@ -15,7 +15,7 @@ The skills live under `plugin/skills/`:
 - `strict-python-checks`, `strict-typescript-checks`, `strict-rust-checks`, `strict-shell-checks`, `strict-qml-checks` and `strict-lua-checks` each set up the strict linters, formatters and typecheckers for one language.
 - `strict-config-checks` sets up checks for the justfile, GitHub Actions workflows, Markdown, YAML, TOML and Dockerfiles.
 - `mutation-testing` guides diff-scoped mutation testing when writing or changing tests, with optional `mutate-*` recipes kept outside `just check`.
-- `test-cleanup` splits oversized test files along module boundaries, removes tests that prove nothing, and requires fail-before/pass-after plus targeted mutation evidence before calling the cleanup coverage-neutral.
+- `test-cleanup` groups tests by behavior, compares collected cases and checks that retained tests still detect faults caught before cleanup.
 - `local-code-review` runs a two-stage, repo-aware pre-PR code review with base-branch rule pinning and a bounded incremental fix-and-re-review loop.
 - `upgrade-deps` wires on-demand `just upgrade-deps` recipes (kept outside `just check`) for previewing outdated packages and upgrading lockfiles and pinned tools safely.
 - `route-task` routes coding work to the relevant workflow.

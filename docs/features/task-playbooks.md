@@ -29,7 +29,7 @@ Open the target checkout in an agent host with the plugin installed. Name the sk
 
 ## Driving it
 
-- `route-task` — “Route this flaky test failure.” Expect a bug-fix checklist.
+- `route-task` — “Route this flaky test failure.” Expect a bug-fix checklist. For “Split this test file and consolidate its duplicates,” expect the [test-cleanup workflow](project-verification.md#driving-it).
 - `bug-fix` — Supply a failing input. Expect the original reproduction to pass after the fix and a regression test to cover it.
 - `investigate` — Ask where a setting takes effect. Expect file and line references with the working tree untouched.
 - `perf-hillclimb` — Supply a repeatable slow command. Expect comparable before and after measurements for each retained change.
