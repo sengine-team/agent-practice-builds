@@ -17,6 +17,7 @@ Pick the first playbook that fits:
 | Read-only "how does X work?" or "why was Y built this way?" | **`investigate`** | `investigate` (read-only; zero edits) |
 | Slow query, high latency, memory, build/CI speed | **`perf`** | `perf-hillclimb` → `just check` |
 | New feature or behavioral change (single session) | **`feature`** | Read `docs/features/` (if present) → `design-module-boundaries` (if crossing boundaries) → `work-within-a-module` → `mutation-testing` → `just check` / `just smoke` → `verify-user-flow` (human UI/CLI or LLM MCP/API flow) → update `docs/features/` → `local-code-review` |
+| Clean up, split, or delete tests without losing coverage | **`test-cleanup`** | `test-cleanup` → `mutation-testing` → `just check` |
 | Structural cleanup without behavior change | **`refactor`** | `refactor-into-modules` (or `work-within-a-module`) → `agent-practice-sprawl` → `just check` → `local-code-review` |
 | Missing runtime verify skill or unmapped existing features | **`verify-setup`** | `create-verification-skill` (creates `.agents/skills/verify-app/SKILL.md` + seeds `docs/features/`) → `migrate-features` (backfill existing human & LLM behavior) |
 | Multi-unit, multi-hour, or unattended project work | **`project-run`** | Hand off directly to `start-project-run` (or `oversee` for cross-project work) |

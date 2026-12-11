@@ -24,6 +24,8 @@ To add strict linters, formatters, or typecheckers, or to tighten existing ones,
 
 When writing or changing tests for behavioral logic, use `mutation-testing` to run diff-scoped mutation testing (or targeted semantic mutants when no tool is configured) so the new tests are proven to detect bugs rather than merely execute lines.
 
+When cleaning up, splitting, or deleting tests, use `test-cleanup` so shared fixtures stay out of the assertions and the change proves the suite still catches the same faults.
+
 After deterministic checks pass and before opening or updating a pull request, use `local-code-review` to run a repo-aware, two-stage pre-PR code review with base-branch rule pinning and a bounded incremental fix-and-re-review loop.
 
 To add a repeatable `just upgrade-deps` recipe (kept outside `just check` and `just ci`) for previewing outdated packages and safely upgrading lockfiles or pinned tools, use `upgrade-deps`.

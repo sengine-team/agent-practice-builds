@@ -23,7 +23,7 @@ EXPECTED_SKILLS = {
     "strict-shell-checks",
     "strict-qml-checks",
     "strict-lua-checks",
-    "strict-config-checks",
+    "strict-config-checks", "test-cleanup",
     "upgrade-deps",
 }
 REPO_ROOT = SKILLS_DIR.parents[1]

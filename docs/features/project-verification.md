@@ -18,6 +18,7 @@ surfaces: [skill]
 
 - `feat.agent-practice-builds` (`llm` / `skill`) Find the project’s checks and expose them as recipes.
 - `feat.mutation-testing` (`llm` / `skill`) Check whether tests catch changes in behavior.
+- `feat.test-cleanup` (`llm` / `skill`) Split and prune tests without losing regressions.
 - `feat.upgrade-deps` (`llm` / `skill`) Preview and update locked dependencies and pinned tools.
 - `feat.create-verification-skill` (`llm` / `skill`) Create a repeatable runtime check for a project.
 - `feat.migrate-features` (`llm` / `skill`) Map capabilities that already ship.
@@ -30,12 +31,13 @@ Name the skill in a request from the target project. For runtime verification, s
 
 - `agent-practice-builds` — Ask for a focused test and the full CI command. Expect recipes that preserve the project’s arguments and environment.
 - `mutation-testing` — Supply changed tests and the code they cover. Expect a diff-scoped mutation run and an explanation or stronger test for each survivor.
+- `test-cleanup` — Point at a grab-bag or flaky suite. Expect module-sized test files, deleted empty tests, and fail-before/pass-after plus mutation evidence.
 - `upgrade-deps` — Ask for an upgrade preview. Expect an on-demand recipe accepting `--check` and a separate path to apply upgrades.
 - `create-verification-skill` — Ask the agent to exercise a public entry point on scratch data. Expect a local verify-app skill with commands and evidence.
 - `migrate-features` — Ask for a feature inventory. Expect operator instructions, stable IDs and an explicit record of unrun behavior.
 
 ## Gotchas
 
-Run mutation tests and dependency upgrades on demand. Use disposable data for live feature checks.
+Run mutation tests and dependency upgrades on demand. A test cleanup needs fail-before and pass-after evidence, not only a green suite. Use disposable data for live feature checks.
 
 Package checks cover skill names and descriptions. Individual host sessions are Unrun (no host session exercised for each prompt).
