@@ -7,9 +7,9 @@ set positional-arguments
 default:
     @just --list --unsorted
 
-# Install this checkout for one agent (claude, codex, grok, or agy).
-install agent:
-    @sh ./install.sh "$1"
+# Install this plugin for the selected hosts.
+install *args:
+    @./install.sh "$@"
 
 # Exercise the plugin hook with each host's event format. Pass unittest names to select tests.
 test *args:

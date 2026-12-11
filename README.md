@@ -14,7 +14,7 @@ An optional hook adds a reminder. When an agent runs a plain pytest command such
 
 ## Get started in three steps
 
-1. **Install the plugin.** Clone this repository. From the checkout on Linux, macOS or WSL, run `sh ./install.sh codex`. Use `claude`, `grok` or `agy` for Claude Code, Grok or Antigravity. Then start a fresh agent session. The [installation guide](docs/install.md) covers prerequisites, native Windows, checking that the skill loaded, updating and uninstalling.
+1. **Install the plugin.** Clone this repository. From the checkout on Linux, macOS or WSL, run `./install.sh --host codex`. Use `claude`, `grok` or `agy` for Claude Code, Grok or Antigravity. Then start a fresh agent session. The [installation guide](docs/install.md) covers prerequisites, native Windows, checking that the skill loaded, updating and uninstalling.
 2. **Ask the agent to find your checks.** Open your own project and ask: **“Use Agent Practice Builds to find the checks CI runs. Show me how to run one focused test and how to verify the whole change.”** If a check has no recipe yet, ask the agent to wrap the existing command in one.
 3. **Run the commands it found.** For example, run `just test -k 'one or two' -v` for one focused selection and `just check` for the full gate. To turn on the pytest reminder, add one comment line to the test recipe.
 

@@ -33,6 +33,14 @@ reason = "The tests budget is already at its cap, so the custom-lint replay proo
 owns = "Prove a custom lint fails closed before a language skill adopts it."
 
 [[module]]
+name = "installer-tests"
+paths = []
+tests = ["tests/test_install.py"]
+budget_lines = 322
+reason = "Dedicated four-host installer tests approved by ap:ovr in b-20261211-1925-4882."
+owns = "Verify installer arguments, staging and host registrations in disposable homes."
+
+[[module]]
 name = "tests"
 paths = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*"]
 budget_lines = 330

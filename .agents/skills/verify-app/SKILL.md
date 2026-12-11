@@ -70,7 +70,7 @@ printf 'Hook evidence: %s\n' "$evidence"
 
 ## Helpers
 
-From the repository root, run `just test discover -s tests -p test_hook.py` for the four host event shapes and Antigravity delivery. Use `test_skills.py` for the package inventory, `test_install_codex.py` for installer calls with host substitutes, `test_worktree_hook.py` for disposable worktrees and `test_wait_for_cpu.py` for controlled load samples.
+From the repository root, run `just test discover -s tests -p test_hook.py` for the four host event shapes and Antigravity delivery. Use `test_skills.py` for the package inventory, `test_install.py` for installer calls with host substitutes, `test_worktree_hook.py` for disposable worktrees and `test_wait_for_cpu.py` for controlled load samples.
 
 ## Feature-to-Source Map
 

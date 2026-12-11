@@ -6,16 +6,17 @@ last_verified: 2026-12-11
 
 # Install the Agent Practice Builds plugin
 
-Install the plugin by cloning this repository and running one command for your agent host. The command registers the checkout with the host, so keep the checkout where it is afterwards. This page covers what you need first, the command for each host, how to check that it worked, and how to update or remove it.
+Run `./install.sh` from the checkout to install the plugin for every supported CLI on your PATH. The installer registers a staged copy, so you can move the checkout afterwards.
 
 ## What you need first
 
-The skill itself needs only Git and your agent's CLI. The other tools are for the optional parts.
+The installer uses Git, a POSIX shell, `jq`, `flock`, and the selected host CLIs.
 
 | Tool | Needed for | Check with |
 | --- | --- | --- |
-| Git | Cloning | `git --version` |
+| Git | Cloning and hashing staged files | `git --version` |
 | The agent CLI: `claude`, `codex`, `grok` or `agy` | Installing | `claude --version`, or the same for your CLI |
+| `jq` and `flock` | Reading host listings and serializing installer runs | `command -v jq flock` |
 | A POSIX `sh` | Running `install.sh` on Linux, macOS or WSL | `command -v sh` |
 | Python 3.10 or newer, named `python3` | The optional pytest reminder hook | `python3 --version` |
 | `just` | Running recipes, in this checkout and in your projects | `just --version` |
@@ -29,7 +30,7 @@ On macOS with Homebrew, run `brew install just`. On Linux or inside WSL, use you
 
 ```sh
 mise exec just@1.59.0 -- just --list
-mise exec just@1.59.0 -- just install codex
+mise exec just@1.59.0 -- just install --host codex
 ```
 
 To install mise itself, follow the [mise getting started guide](https://mise.jdx.dev/getting-started.html).
@@ -45,26 +46,17 @@ cd agent-practice-builds
 
 ## Install directly without mise or just
 
-On Linux, macOS or WSL, run the installer from the checkout with your host's name:
+Choose hosts with `--host`. These examples also work as `just install` followed by the same arguments.
 
 ```sh
-sh ./install.sh codex
+./install.sh --dry-run
+./install.sh --host codex
+./install.sh --host claude,codex
 ```
 
-Replace `codex` with `claude`, `grok` or `agy`. If you have just, `just install codex` runs the same script. The installer stops with exit status 127 if the named CLI is not on your PATH. Run it with no argument, or with `--help`, to see its usage:
+The default, `auto`, installs for each available CLI and reports those it skips. Use `all` to require all four hosts or `none` to stage the bundles only. An explicit host list requires every selected CLI. You can also repeat `--host`. The positional host argument is deprecated. Run `./install.sh --help` for usage. A usage error exits 2 and a runtime error exits 1.
 
-```text
-Usage: sh install.sh {claude|codex|grok|agy}
-```
-
-Each host gets a different command. All of them use the absolute path of this checkout.
-
-| Host | `install.sh` runs | What changes |
-| --- | --- | --- |
-| Claude Code | `claude plugin install agent-practice-builds --marketplace <checkout>` | Adds the checkout as the marketplace `agent-practice-builds-local` in your user settings, then installs the plugin at user scope. |
-| Codex | `codex plugin marketplace add <checkout>`, then `codex plugin add agent-practice-builds@agent-practice-builds-local` | Adds the checkout as the marketplace `agent-practice-builds-local` in Codex's configuration, then installs the plugin from it. |
-| Grok | `grok plugin install <checkout>/plugin --trust` | Installs the local `plugin/` directory and trusts it without a confirmation prompt. |
-| Antigravity | `agy plugin install <checkout>/plugin` | Installs the local `plugin/` directory. |
+Versions are stored under `${XDG_DATA_HOME:-$HOME/.local/share}/agent-practices/agent-practice-builds/versions/`, keyed by content. Claude Code and Codex register the staged marketplace. Grok replaces existing entries for this plugin and trusts the staged plugin. Antigravity validates and installs a separate bundle containing its own hook manifest.
 
 For Codex, `install.sh` then runs `agent-ops trust-codex-hooks --plugin agent-practice-builds@agent-practice-builds-local` so new sessions do not stop at "Hooks need review"; if `agent-ops` is missing or too old for `--plugin`, it prints one warning and continues, and if the trust command fails, the install fails.
 
@@ -79,7 +71,7 @@ Start a fresh agent session after installing. The plugin contains an executable 
 | Claude Code | `claude plugin marketplace add ./` then `claude plugin install agent-practice-builds@agent-practice-builds-local` |
 | Codex | `codex plugin marketplace add ./` then `codex plugin add agent-practice-builds@agent-practice-builds-local` |
 | Grok | `grok plugin install ./plugin --trust` |
-| Antigravity | `agy plugin install ./plugin` |
+| Antigravity | Copy `plugin` to a fresh directory. In the copy, delete `hooks/hooks.json` and keep the root `hooks.json`. Run `agy plugin validate --strict <copy>`, then `agy plugin install <copy>`. |
 
 These commands also work on Linux, macOS or WSL from the checkout root. For the reminder on Windows, install Python so that `python3` runs in the agent's environment. The recipes in this repository's justfile run under `sh`, and the scratch scripts are Linux-only.
 
@@ -91,7 +83,7 @@ These commands also work on Linux, macOS or WSL from the checkout root. For the 
    | --- | --- | --- |
    | Claude Code | `claude plugin list` | `agent-practice-builds@agent-practice-builds-local`, `Status: ✔ enabled` |
    | Codex | `codex plugin list` | `agent-practice-builds@agent-practice-builds-local  installed, enabled` |
-   | Grok | `grok plugin list` | `agent-practice-builds [local: <checkout>/plugin]` |
+   | Grok | `grok plugin list` | `agent-practice-builds [local: <staged version>/plugin]` |
    | Antigravity | `agy plugin list` | `agent-practice-builds (enabled, 0.1.12)` and `Components: 20 skills, 1 hook` |
 
 2. **Check the skill.** In a fresh session, ask: **“Use the agent-practice-builds skill. What does it cover?”** The agent should load the skill and describe handing off repository verification, setting up build and test recipes, and the pytest reminder.
@@ -102,26 +94,20 @@ The [quickstart](quickstart.md#annotate-the-pytest-recipe-to-get-reminders) show
 ## Fix a failed install or a quiet reminder
 
 - **The installer prints `Install the <host> CLI and make it available on PATH.`** The named CLI is not on PATH in this shell. Install it, or open the shell your agent uses.
-- **The installer prints its usage line.** The host name was missing or misspelled. Use exactly one of `claude`, `codex`, `grok` or `agy`.
-- **The install stopped partway.** For Codex, the marketplace can be added even if the plugin install then fails. Run the [uninstall commands](#uninstall-the-plugin) for your host, ignore errors about entries that do not exist, and run the installer again.
+- **The installer prints its usage line.** Check the option spelling and host list with `./install.sh --help`.
+- **The install stopped partway.** For Codex, the marketplace can be added even if the plugin install then fails. Correct the reported error and rerun the installer.
 - **The skill loads but the reminder stays quiet.** First [test the hook by hand](quickstart.md#annotate-the-pytest-recipe-to-get-reminders). If it answers there, the host is not running it. Check that `python3 --version` reports 3.10 or newer in the agent's environment. Also check the host's own settings for plugin hooks. In Antigravity, `agy plugin list` should show `1 hook` for the plugin. Then check the [annotation and command requirements](manual.md#point-agents-to-the-pytest-recipe).
 
 ## Update the plugin
 
-Pull the new version into the same checkout, then refresh your host's copy:
+Pull the changes and rerun the installer for the hosts you want to update. For example:
 
 ```sh
 git pull
+./install.sh --host codex
 ```
 
-| Host | Commands |
-| --- | --- |
-| Claude Code | `claude plugin marketplace update agent-practice-builds-local` then `claude plugin update agent-practice-builds@agent-practice-builds-local` |
-| Codex | `codex plugin remove agent-practice-builds@agent-practice-builds-local` then `codex plugin add agent-practice-builds@agent-practice-builds-local` |
-| Grok | `grok plugin update agent-practice-builds` |
-| Antigravity | `agy plugin uninstall agent-practice-builds` then `sh ./install.sh agy`, or `agy plugin install ./plugin` on native Windows |
-
-Start a fresh session and run the host's list command again. If the version has not changed, uninstall as below and install again.
+Start a fresh session and check the host’s plugin list.
 
 ### Move from the earlier agentic-builds name
 
@@ -140,7 +126,7 @@ Hosts and project checkouts can update at different times. An old hook reads `# 
 
 ## Uninstall the plugin
 
-Run the commands for your host. Removing the marketplace entry is only needed for Claude Code and Codex.
+Run `./install.sh --uninstall --host codex`, substituting your host or host list. The installer keeps staged versions available for existing sessions. For a manual installation, use the commands for your host.
 
 | Host | Commands |
 | --- | --- |

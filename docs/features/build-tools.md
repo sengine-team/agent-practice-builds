@@ -16,7 +16,7 @@ surfaces: [cli]
 
 ## Sub-features
 
-- `feat.host-install` (`human` / `cli`) Register the checkout with a host.
+- `feat.host-install` (`human` / `cli`) Stage the plugin and register it with the selected hosts.
 - `feat.scratch-run` (`llm` / `cli`) Give a command a private temporary directory.
 - `feat.scratch-clean` (`human` / `cli`) Reclaim completed project runs.
 - `feat.worktree-settings` (`human` / `cli`) Copy scratch settings into new Git worktrees.
@@ -29,7 +29,7 @@ The [installation guide](../install.md) covers host prerequisites and registrati
 
 ## Driving it
 
-- Run `just install codex`, substituting `claude`, `grok` or `agy` for another host. Start a fresh session and look for the plugin's skills.
+- Run `just install --host codex`, substituting `claude`, `grok` or `agy` for another host. Start a fresh session and look for the plugin's skills.
 - On Linux with util-linux `flock`, set `BUILD_SCRATCH_ROOT` to an existing writable scratch directory. Run `scripts/with-build-scratch printenv TMPDIR` to see the private run directory.
 - With the same root, run `scripts/clean-build-scratch agent-practice-builds`. Completed, marked runs disappear. Locked runs stay in place.
 - In the main worktree of a disposable clone, create an ignored `.env.just` with `printf 'BUILD_SCRATCH_ROOT=%s\n' "$BUILD_SCRATCH_ROOT" > .env.just`. Run `just install-worktree-hook`, then `git worktree add --detach ../scratch-copy HEAD`. Expect `cmp .env.just ../scratch-copy/.env.just` to exit zero.
@@ -39,4 +39,4 @@ The [installation guide](../install.md) covers host prerequisites and registrati
 
 Without a configured scratch root the wrapper runs the command with its existing environment.
 The CPU gate proceeds after its wait limit unless you pass `--fail-on-timeout`.
-Live host registration and installation into the user's PATH are Unrun (persistent user settings).
+Install, update from a changed checkout and uninstall were verified with all four host CLIs in disposable homes.
