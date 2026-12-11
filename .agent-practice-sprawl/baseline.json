@@ -23,6 +23,9 @@
       "custom-lint-replay::clusters": {
         "value": 0
       },
+      "feature-drift::clusters": {
+        "value": 0
+      },
       "installer-host-tests::clusters": {
         "value": 0
       },

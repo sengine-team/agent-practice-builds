@@ -172,6 +172,10 @@ upgrade-deps *args:
     just upgrade-deps-py "$@"
     just upgrade-deps-tools "$@"
 
+# Report CLI flags, subcommands and just recipes that docs/features do not match.
+feature-drift *args:
+    python3 scripts/feature_drift.py "$@"
+
 # Reclaim completed test runs on the configured scratch disk.
 clean:
     @scripts/clean-build-scratch agent-practice-builds

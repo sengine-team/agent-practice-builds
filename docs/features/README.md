@@ -10,7 +10,7 @@ Choose a feature by the task you want to perform. Run `just verify-features` for
 
 ## Coverage
 
-Coverage is complete for the 20 shipped skills, the optional shell hook, the unified four-host installer, the custom-lint replay, the four build helpers, the deterministic feature proof runner (`scripts/verify_features.py`), and the static test-cleanup pre-check (`scripts/audit_tests.py`).
+Coverage is complete for the 20 shipped skills, the optional shell hook, the unified four-host installer, the custom-lint replay, the four build helpers, the deterministic feature proof runner (`scripts/verify_features.py`), the feature drift checker, and the static test-cleanup pre-check (`scripts/audit_tests.py`).
 The hook, build helpers, custom-lint replay, feature runner, and test auditor have automated fenced proof blocks executed by `just verify-features`. The installer and host-registration flows have substitute-host tests plus an explicit manual entry. The three skill guides mark their interactive LLM prompts explicitly as `judgment` blocks so automated runs never fake LLM checks.
 
 | Feature | What you can do | Actors | Surfaces |
@@ -20,3 +20,4 @@ The hook, build helpers, custom-lint replay, feature runner, and test auditor ha
 | [Verify changes and maintain project recipes](project-verification.md) | Choose among 6 skills for verification and upkeep. | human, llm | skill |
 | [Pytest reminders](pytest-reminders.md) | Opt in and get a recipe suggestion for a shell call. | human, llm | hook |
 | [Build tools](build-tools.md) | Install the plugin, isolate scratch files, wait for CPU capacity, run feature proofs and statically audit tests. | human, llm | cli |
+| [Compare command help and just recipes with feature docs](feature-drift.md) | Report flags, subcommands and just recipes that feature docs omit or still name. | human, llm | cli |

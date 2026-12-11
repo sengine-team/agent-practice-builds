@@ -75,7 +75,7 @@ printf 'Hook evidence: %s\n' "$evidence"
 
 ## Helpers
 
-From the repository root, run `just verify-features` (`scripts/verify_features.py`) for deterministic feature proofs and `just test-audit` (`scripts/audit_tests.py`) for static test smell triage. Run `just test discover -s tests -p test_hook.py` for the four host event shapes and Antigravity delivery. Use `test_skills.py` for the package inventory, `test_install_stage.py` and `test_install_hosts.py` for the unified installer with host substitutes, `test_worktree_hook.py` and `test_worktree_hook_guards.py` for disposable worktrees, `test_wait_for_cpu.py` for controlled load samples, `test_custom_lint_replay.py` for the fail-closed custom lint, `test_verify_features.py` for the feature proof runner, and `test_audit_tests.py` for the static test auditor.
+From the repository root, run `just verify-features` (`scripts/verify_features.py`) for deterministic feature proofs and `just test-audit` (`scripts/audit_tests.py`) for static test smell triage. Run `just test discover -s tests -p test_hook.py` for the four host event shapes and Antigravity delivery. Use `test_skills.py` for the package inventory, `test_install_stage.py` and `test_install_hosts.py` for the unified installer with host substitutes, `test_worktree_hook.py` and `test_worktree_hook_guards.py` for disposable worktrees, `test_wait_for_cpu.py` for controlled load samples, `test_custom_lint_replay.py` for the fail-closed custom lint, `test_verify_features.py` for the feature proof runner, `test_audit_tests.py` for the static test auditor, and `test_feature_drift.py` for the drift checker.
 
 ## Feature-to-Source Map
 
@@ -88,3 +88,4 @@ Paths start at the repository root. Each named skill directory contributes its `
 | [Verify changes and maintain project recipes](../../../docs/features/project-verification.md) | Under `plugin/skills/`: `agent-practice-builds/`, `mutation-testing/`, `test-cleanup/`, `upgrade-deps/`, `create-verification-skill/`, `migrate-features/`. |
 | [Pytest reminders](../../../docs/features/pytest-reminders.md) | `plugin/hooks/remind.py`, `plugin/hooks/hooks.json`, `plugin/hooks.json` |
 | [Build tools](../../../docs/features/build-tools.md) | `install.sh` (one entry for Claude Code, Codex, Grok and Antigravity), `justfile`, `scripts/with-build-scratch`, `scripts/clean-build-scratch`, `scripts/copy-build-scratch-env`, `scripts/wait-for-cpu`, `scripts/verify_features.py`, `scripts/audit_tests.py`, host and marketplace manifests under `plugin/`, `.agents/` and `.claude-plugin/` |
+| [Compare command help and just recipes with feature docs](../../../docs/features/feature-drift.md) | `scripts/feature_drift.py`, `tests/test_feature_drift.py`, and the `feature-drift` recipe in `justfile` |
