@@ -23,6 +23,7 @@ The [quickstart](docs/quickstart.md) walks through these steps in a small projec
 ## Find the rest of the documentation
 
 - [Installation](docs/install.md): prerequisites, install commands for each host, how to check the skill and hook loaded, update and uninstall.
+- [Feature map](docs/features/README.md) lists the shipped skills, hook and build tools.
 - [Quickstart](docs/quickstart.md): a ten-minute walkthrough from an empty project to recipes, the reminder and scratch cleanup.
 - [Manual](docs/manual.md): how to wrap existing commands, hand verification to an implementer, put temporary files on a scratch disk and annotate the pytest recipe.
 - [Recipe examples by toolchain](plugin/skills/agent-practice-builds/references/recipes.md): Python, Node, Rust, CMake, shell, QML, Lua and mixed repositories.

@@ -1,0 +1,47 @@
+---
+kind: feature
+status: draft
+last_verified: 2026-12-11
+actors: [human, llm]
+surfaces: [skill]
+---
+
+# Set up strict repository checks
+
+## Agent Index
+
+- **Kind:** feature
+- **Status:** draft
+- **Read when:** Choosing a skill for this task.
+
+## Sub-features
+
+- `feat.setup-strict-checks` (`llm` / `skill`) Select checks for the repository’s languages and configuration.
+- `feat.strict-python-checks` (`llm` / `skill`) Configure Python lint and type checks.
+- `feat.strict-typescript-checks` (`llm` / `skill`) Check TypeScript and JavaScript.
+- `feat.strict-rust-checks` (`llm` / `skill`) Check Rust crates and workspaces.
+- `feat.strict-shell-checks` (`llm` / `skill`) Check shell scripts for the correct dialect.
+- `feat.strict-qml-checks` (`llm` / `skill`) Check Qt 6 QML imports and types.
+- `feat.strict-lua-checks` (`llm` / `skill`) Check standalone or embedded Lua.
+- `feat.strict-config-checks` (`llm` / `skill`) Check repository configuration files.
+
+## How to get to it
+
+Ask the installed agent to use `setup-strict-checks` from the target checkout. Name a language skill directly when only that toolchain needs work.
+
+## Driving it
+
+- `setup-strict-checks` — Give the agent a mixed-language project. Expect shared recipes to call the language-specific checks.
+- `strict-python-checks` — Provide a uv project. Expect Ruff and strict basedpyright checks.
+- `strict-typescript-checks` — Provide a TypeScript package. Expect recipes for ESLint and the TypeScript compiler.
+- `strict-rust-checks` — Provide a Cargo workspace. Expect formatting and Clippy recipes.
+- `strict-shell-checks` — Provide a POSIX script. Expect shfmt and ShellCheck to use POSIX settings.
+- `strict-qml-checks` — Provide a QML module. Expect qmllint to use its import paths.
+- `strict-lua-checks` — Name the Lua host. Expect lint settings to account for globals that host provides.
+- `strict-config-checks` — Provide Markdown and TOML files. Expect recipes for markdownlint-cli2 and taplo.
+
+## Gotchas
+
+Each language uses suffixed recipe names. The setup skill owns the shared justfile settings and composes the full gate.
+
+Package checks cover skill names and descriptions. Individual host sessions are Unrun (no host session exercised for each prompt).

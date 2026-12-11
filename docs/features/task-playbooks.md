@@ -1,0 +1,43 @@
+---
+kind: feature
+status: draft
+last_verified: 2026-12-11
+actors: [human, llm]
+surfaces: [skill]
+---
+
+# Choose and run a development playbook
+
+## Agent Index
+
+- **Kind:** feature
+- **Status:** draft
+- **Read when:** Choosing a skill for this task.
+
+## Sub-features
+
+- `feat.route-task` (`llm` / `skill`) Choose a playbook for an unclassified request.
+- `feat.bug-fix` (`llm` / `skill`) Repair a reproducible defect.
+- `feat.investigate` (`llm` / `skill`) Trace existing behavior.
+- `feat.perf-hillclimb` (`llm` / `skill`) Measure a performance change.
+- `feat.kill-comments` (`llm` / `skill`) Remove comments that restate the code.
+- `feat.local-code-review` (`llm` / `skill`) Review a branch before opening a pull request.
+
+## How to get to it
+
+Open the target checkout in an agent host with the plugin installed. Name the skill in your request or ask `route-task` to choose one.
+
+## Driving it
+
+- `route-task` — “Route this flaky test failure.” Expect a bug-fix checklist.
+- `bug-fix` — Supply a failing input. Expect the original reproduction to pass after the fix and a regression test to cover it.
+- `investigate` — Ask where a setting takes effect. Expect file and line references with the working tree untouched.
+- `perf-hillclimb` — Supply a repeatable slow command. Expect comparable before and after measurements for each retained change.
+- `kill-comments` — Supply a diff. Expect explanations of non-obvious constraints to survive cleanup.
+- `local-code-review` — Supply the base ref and checked commit. Expect findings tied to the reviewed revision.
+
+## Gotchas
+
+Run deterministic checks before asking for local code review. Use the same workload for both performance measurements.
+
+Package checks cover skill names and descriptions. Individual host sessions are Unrun (no host session exercised for each prompt).

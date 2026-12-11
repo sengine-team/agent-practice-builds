@@ -1,0 +1,41 @@
+---
+kind: feature
+status: draft
+last_verified: 2026-12-11
+actors: [human, llm]
+surfaces: [skill]
+---
+
+# Verify changes and maintain project recipes
+
+## Agent Index
+
+- **Kind:** feature
+- **Status:** draft
+- **Read when:** Choosing a skill for this task.
+
+## Sub-features
+
+- `feat.agent-practice-builds` (`llm` / `skill`) Find the project’s checks and expose them as recipes.
+- `feat.mutation-testing` (`llm` / `skill`) Check whether tests catch changes in behavior.
+- `feat.upgrade-deps` (`llm` / `skill`) Preview and update locked dependencies and pinned tools.
+- `feat.create-verification-skill` (`llm` / `skill`) Create a repeatable runtime check for a project.
+- `feat.migrate-features` (`llm` / `skill`) Map capabilities that already ship.
+
+## How to get to it
+
+Name the skill in a request from the target project. For runtime verification, start with its feature index and follow the local verify-app skill.
+
+## Driving it
+
+- `agent-practice-builds` — Ask for a focused test and the full CI command. Expect recipes that preserve the project’s arguments and environment.
+- `mutation-testing` — Supply changed tests and the code they cover. Expect a diff-scoped mutation run and an explanation or stronger test for each survivor.
+- `upgrade-deps` — Ask for an upgrade preview. Expect an on-demand recipe accepting `--check` and a separate path to apply upgrades.
+- `create-verification-skill` — Ask the agent to exercise a public entry point on scratch data. Expect a local verify-app skill with commands and evidence.
+- `migrate-features` — Ask for a feature inventory. Expect operator instructions, stable IDs and an explicit record of unrun behavior.
+
+## Gotchas
+
+Run mutation tests and dependency upgrades on demand. Use disposable data for live feature checks.
+
+Package checks cover skill names and descriptions. Individual host sessions are Unrun (no host session exercised for each prompt).

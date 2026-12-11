@@ -1,0 +1,85 @@
+---
+name: verify-app
+description: Use when checking the shipped Agent Practice Builds skills, shell reminder or local build helpers in this checkout.
+---
+
+# Verify Agent Practice Builds
+
+## Launch
+
+Run the blocks in order in a fresh shell from the repository root. Set TMPDIR to writable scratch space if the host limits temporary storage. The hook reads one event from standard input and exits.
+
+```sh
+set -eu
+repo=$(pwd -P)
+scratch=$(mktemp -d)
+evidence=$(mktemp -d)
+mkdir "$scratch/project"
+export PLUGIN_DATA="$scratch/plugin-data"
+cd "$scratch/project"
+cat > justfile <<'EOF'
+# agent-practice-builds: pytest
+verify-tests *args:
+    pytest {{args}}
+EOF
+printf '%s\n' '{"tool_input":{"cmd":"pytest -k smoke -v"}}' > event.json
+```
+
+## Doctor
+
+Check the runtime and driver prerequisites. The optional scaffold probe runs in a subshell, so the hook still starts in its scratch project.
+
+```sh
+python3 -c 'import sys; assert sys.version_info >= (3, 10)'
+test -r "$repo/plugin/hooks/remind.py"
+command -v just
+just --show verify-tests
+if ! (cd "$repo" && agent-practice-docs new feature smoke --dry-run); then
+    printf '%s\n' 'Feature scaffold unavailable. Use an existing feature file as the template.' >&2
+fi
+```
+
+## Drive
+
+For `feat.pytest-reminder` and `feat.pytest-opt-out`, send the same Codex shell event twice. Remove the marker between calls. Compare the replies with [the expected outcomes](../../../docs/features/pytest-reminders.md).
+
+```sh
+python3 -I "$repo/plugin/hooks/remind.py" < event.json > "$evidence/marked.json"
+python3 -c 'import json, sys; r=json.load(open(sys.argv[1])); assert r["hookSpecificOutput"]["additionalContext"].endswith("just verify-tests -k smoke -v")' "$evidence/marked.json"
+sed '1d' justfile > unmarked
+mv unmarked justfile
+python3 -I "$repo/plugin/hooks/remind.py" < event.json > "$evidence/unmarked.out"
+test ! -s "$evidence/unmarked.out"
+```
+
+Choose a prompt from [development playbooks](../../../docs/features/task-playbooks.md#driving-it), [strict checks](../../../docs/features/strict-checks.md#driving-it) or [project verification](../../../docs/features/project-verification.md#driving-it). Each skill name matches its sub-feature ID after the `feat.` prefix. Run the prompt in a disposable target checkout with the plugin loaded. Compare the agent's result with the feature doc. The package inventory test checks all 19 skill names and their metadata separately.
+
+## Evidence
+
+Keep the marked JSON reply and the empty unmarked reply. Record Pass for each observed expected result, Fail for a mismatch, or Unrun with the reason. For a skill prompt, retain the prompt and the resulting diff or transcript. Record actual host installation separately from tests using host substitutes.
+
+## Cleanup
+
+```sh
+cd "$repo"
+rm -r -- "${scratch:?}"
+test -s "$evidence/marked.json"
+test -f "$evidence/unmarked.out"
+printf 'Hook evidence: %s\n' "$evidence"
+```
+
+## Helpers
+
+From the repository root, run `just test discover -s tests -p test_hook.py` for the four host event shapes and Antigravity delivery. Use `test_skills.py` for the package inventory, `test_install_codex.py` for installer calls with host substitutes, `test_worktree_hook.py` for disposable worktrees and `test_wait_for_cpu.py` for controlled load samples.
+
+## Feature-to-Source Map
+
+Paths start at the repository root. Each named skill directory contributes its `SKILL.md`.
+
+| Feature | Source paths |
+| --- | --- |
+| [Choose and run a development playbook](../../../docs/features/task-playbooks.md) | Under `plugin/skills/`: `route-task/`, `bug-fix/`, `investigate/`, `perf-hillclimb/`, `kill-comments/`, `local-code-review/`. |
+| [Set up strict repository checks](../../../docs/features/strict-checks.md) | Under `plugin/skills/`: `setup-strict-checks/`, `strict-python-checks/`, `strict-typescript-checks/`, `strict-rust-checks/`, `strict-shell-checks/`, `strict-qml-checks/`, `strict-lua-checks/`, `strict-config-checks/`. |
+| [Verify changes and maintain project recipes](../../../docs/features/project-verification.md) | Under `plugin/skills/`: `agent-practice-builds/`, `mutation-testing/`, `upgrade-deps/`, `create-verification-skill/`, `migrate-features/`. |
+| [Pytest reminders](../../../docs/features/pytest-reminders.md) | `plugin/hooks/remind.py`, `plugin/hooks/hooks.json`, `plugin/hooks.json` |
+| [Build tools](../../../docs/features/build-tools.md) | `install.sh`, `justfile`, `scripts/with-build-scratch`, `scripts/clean-build-scratch`, `scripts/copy-build-scratch-env`, `scripts/wait-for-cpu`, host and marketplace manifests under `plugin/`, `.agents/` and `.claude-plugin/` |
