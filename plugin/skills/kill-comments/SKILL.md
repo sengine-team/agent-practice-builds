@@ -16,8 +16,10 @@ Code should explain *what* it does through clear names, types, and small functio
    - Hedging or apology comments (`# HACK`, `# probably fine`, `# might need refactor`).
    - Commented-out code and decorative section banners (`# === helpers ===`).
 2. **Convert to executable code, then delete:**
-   - Comments stating an invariant, precondition, or ordering rule → convert into an `assert`, a narrower type, a descriptive helper name, or a unit test, then delete the comment.
+   - An input precondition becomes a narrower type, a check that raises or returns an error, or a test. Never an `assert`. `assert` is removed under `python -O` and `NDEBUG`, so it is only for an internal invariant the caller cannot violate.
+   - An internal invariant or ordering rule becomes an `assert`, a narrower type, a descriptive helper name, or a test, then the comment goes.
 3. **Keep only (briefly):**
+   - A declarative contract on a public API: the inputs it requires, and the effects it promises.
    - Non-obvious *why*: an external API quirk, protocol/spec citation, OS or hardware bug workaround, concurrency/lock ordering rule that types cannot enforce, or tool-parsed directives (`# agent-practice-builds: pytest`, `# noqa`, license headers, docstrings required by public API linters).
 
 ## 2. Verify zero behavior change

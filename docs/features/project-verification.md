@@ -30,9 +30,9 @@ Name the skill in a request from the target project. For runtime verification, s
 ## Driving it
 
 - `agent-practice-builds` — Ask for a focused test and the full CI command. Expect recipes that preserve the project’s arguments and environment.
-- `mutation-testing` — Supply changed tests and the code they cover. Expect a diff-scoped mutation run and an explanation or stronger test for each survivor.
+- `mutation-testing` — Supply changed tests and the code they cover. Expect legal inputs split into disjoint subdomains and boundaries before a diff-scoped mutation run, one replayable property when a rule spans inputs or histories, and an explanation or stronger test for each survivor.
 - `test-cleanup` — Ask to split a mixed suite and consolidate duplicates. Expect a before-and-after case inventory and a retained test that fails on each sampled fault the deleted cases caught.
-- `upgrade-deps` — Ask for an upgrade preview. Expect an on-demand recipe accepting `--check` and a separate path to apply upgrades.
+- `upgrade-deps` — Ask for an upgrade preview. Expect an on-demand recipe accepting `--check`, a separate path to apply upgrades, and a single selected version of each dependency outside a dated migration.
 - `create-verification-skill` — Ask the agent to exercise a public entry point on scratch data. Expect a local verify-app skill with commands and evidence.
 - `migrate-features` — Ask for a feature inventory. Expect operator instructions, stable IDs and an explicit record of unrun behavior.
 

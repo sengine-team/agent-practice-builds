@@ -81,6 +81,8 @@ export default defineConfig(
 ```
 
 - `strictTypeChecked` already turns on `no-floating-promises`, `no-misused-promises`, `no-unsafe-argument` and `no-unnecessary-type-assertion`. `switch-exhaustiveness-check` is not in it, so the config adds it.
+- The `strictTypeChecked` preset already enables [`@typescript-eslint/no-deprecated`](https://typescript-eslint.io/rules/no-deprecated/). Before recommending it for other presets, trial it on two or three repositories.
+- A custom architecture rule is not proved by this skill's name. Replay it with the fail-closed procedure in `setup-strict-checks`: the output must contain the rule id and the full repair sentence, and the proof fails when the file is ignored or the config is missing. Do not copy `local/no-db-in-controller` here while its ledger says `promoted` is false.
 - The project service lints a file only if a `tsconfig.json` includes it. Files such as `vitest.config.ts` sit outside `src` and `test`, so ESLint reports "was not found by the project service". List them in `allowDefaultProject`, or widen the tsconfig `include`. A glob in `allowDefaultProject` may not use `**`, may match at most 8 files by default, and must not also be in a tsconfig `include`.
 
 ### Plain JavaScript or Qt JS

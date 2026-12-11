@@ -81,6 +81,7 @@ Separate bug discovery from false-positive filtering so the review stays high-si
 Search the diff and its surrounding repository context for concrete defects. When your host supports subagents, run 2–4 independent read-only finder passes in parallel (or run distinct focused passes sequentially in a single session):
 
 - **Correctness and callers:** logic errors, off-by-one/boundary bugs, broken assumptions at call sites, state or lifecycle mismatches, race conditions, and error-handling gaps.
+- **Data integrity:** a check and a later write with an await, a lock release, or another query between them; a read-modify-write that drops fields it does not know; an outbound call with no deadline; a queue with no bound.
 - **Rules, security, and config:** violations of pinned base-branch rules, unsafe shell/path/permission handling, secret or PII leaks, backward-incompatible schema/config changes.
 - **Behavioral regressions and missing coverage:** edge cases where changed behavior diverges from documented contracts or lacks assertions.
 - **Parity and ripple (companion updates):** surfaces that now disagree with the diff or missed a companion update — documentation, READMEs, skills/prompts, UIs or clients calling changed CLI flags/outputs/APIs, installers, hooks, systemd units, schemas, config examples, and sibling consumers. Flag concrete contract mismatches (such as a UI calling a renamed/removed flag or docs advertising stale defaults) as `Important`; flag minor wording drift as `Nit`.
@@ -98,7 +99,7 @@ Independently verify every candidate finding against the actual source files (no
 
 Tag every surviving finding with one of three labels and a `file:line` citation:
 
-- **`Important` (blocking):** A real bug, behavioral regression, security/data-loss risk, or pinned-rule violation introduced by this branch. Must be fixed—or explicitly dismissed with a written reason—before the review passes.
+- **`Important` (blocking):** A real bug, behavioral regression, security/data-loss risk, or pinned-rule violation introduced by this branch. A bug fix that changes behavior and has no new or updated test that fails before the fix and passes after it is also `Important`. Must be fixed—or explicitly dismissed with a written reason—before the review passes.
 - **`Nit` (non-blocking):** A minor clarity or maintainability improvement. Worth considering, never blocks the PR.
 - **`Pre-existing` (non-blocking):** A real bug already present at `<merge-base>` that this branch did not introduce. Record it for awareness without blaming or blocking the author.
 

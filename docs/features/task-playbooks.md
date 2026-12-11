@@ -33,8 +33,8 @@ Open the target checkout in an agent host with the plugin installed. Name the sk
 - `bug-fix` — Supply a failing input. Expect the original reproduction to pass after the fix and a regression test to cover it.
 - `investigate` — Ask where a setting takes effect. Expect file and line references with the working tree untouched.
 - `perf-hillclimb` — Supply a repeatable slow command. Expect comparable before and after measurements for each retained change.
-- `kill-comments` — Supply a diff. Expect explanations of non-obvious constraints to survive cleanup.
-- `local-code-review` — Supply the base ref and checked commit. Expect findings tied to the reviewed revision.
+- `kill-comments` — Supply a diff. Expect a public API's requires and effects, and explanations of non-obvious constraints, to survive cleanup. An input precondition becomes a type, a raised or returned error, or a test, never an assert.
+- `local-code-review` — Supply the base ref and checked commit. Expect findings tied to the reviewed revision. A bug fix with no new or updated fail-before and pass-after test is Important, as is a check-then-write race, a dropped unknown field, a missing outbound deadline, or an unbounded queue.
 
 ## Gotchas
 

@@ -25,6 +25,14 @@ reason = "Transferred 135 measured lines from the tests budget."
 owns = "Exercise the build scratch environment hook in Git worktrees."
 
 [[module]]
+name = "custom-lint-replay"
+paths = []
+tests = ["tests/test_custom_lint_replay.py", "plugin/skills/setup-strict-checks/fixtures/custom-lint-replay/**/*.test.ts"]
+budget_lines = 276
+reason = "The tests budget is already at its cap, so the custom-lint replay proof has its own budget."
+owns = "Prove a custom lint fails closed before a language skill adopts it."
+
+[[module]]
 name = "tests"
 paths = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*"]
 budget_lines = 330

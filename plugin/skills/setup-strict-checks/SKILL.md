@@ -138,7 +138,17 @@ Exclude generated and vendored code by path in each tool's config, such as Ruff 
 - **Pre-push hook:** optionally run `just check` from `.git/hooks/pre-push`.
 - **Monorepos:** give each package its own justfile. The root justfile delegates, for example `just --justfile packages/api/justfile check`.
 
-## 7. Verify the gate fails
+## 7. Replay a custom rule before promoting it
+
+A check that only looks at skill names does not prove a custom lint rule. Copy [fixtures/custom-lint-replay/](fixtures/custom-lint-replay/) to a temp directory and run `npm ci --ignore-scripts` inside the copy before running its `just ci`. From this plugin’s checkout, run `just test discover -s tests -p test_custom_lint_replay.py` to exercise the deny, repair, allow and misconfiguration cases. A green exit is not proof.
+
+The worked rule is `local/no-db-in-controller`. The diagnostic must be this sentence, and the output must contain the rule id: "Do not import a database client from a controller. Move the query into a service module and call that service from the controller." The fixture formatter prints that sentence and the rule id unchanged, because ESLint's default formatter drops the final period. "Restricted import" or "architecture violation" fails the replay.
+
+Fail the proof when `src/controllers/orders.ts` is gitignored, when `eslint --print-config` says that file is ignored, when `eslint.config.*` is missing, or when `local/no-db-in-controller` is not severity `error`. The deny file must fail with the rule id and that sentence. The fixed controller, a service that imports the database client, a controller that uses `import type`, and `src/controllers/orders.test.ts` must pass. Record an allow-case failure in `ledger.json` under `false_positives` and leave `promoted` false. Keep `gaps` as `["dynamic-import"]` until a dynamic `import()` is caught. Do not copy this rule into a language skill while `promoted` is false.
+
+Trial Ruff `ASYNC` and `S113` on two or three repositories before adding them to the `strict-python-checks` default `select`. Trial `@typescript-eslint/no-deprecated` before recommending it for presets that do not already enable it.
+
+## 8. Verify the gate fails
 
 1. Run `just ci` from a fresh shell and confirm it exits 0.
 2. Add a disposable lint or type error. Confirm `just ci` exits non-zero with a clear message, then revert it.

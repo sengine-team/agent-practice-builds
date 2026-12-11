@@ -72,7 +72,9 @@ skill covers one toolchain:
 - **Mutation testing**: `mutation-testing` runs diff-scoped `mutate-*` recipes (kept outside `just check`) or targeted semantic mutants when writing or changing tests.
 - **Test cleanup**: `test-cleanup` splits oversized test files along module boundaries, checks test doubles against their contracts, and compares collected cases and repeats sampled faults before and after cleanup.
 - **Local code review**: `local-code-review` runs a tiered (`fast` -> `standard` -> `deep`, plus opt-in `frontier` at elevated reasoning effort), two-stage, repo-aware pre-PR review with base-branch rule pinning, `Important`/`Nit`/`Pre-existing` tags, and a bounded incremental re-review loop.
-- **Dependency upgrades**: `upgrade-deps` wires on-demand `just upgrade-deps` recipes (with `--check` preview and clean-tree guards, kept outside `just check`) for `uv`, `npm`, `cargo`, and `mise`.
+- **Dependency upgrades**: `upgrade-deps` wires on-demand `just upgrade-deps` recipes (with `--check` preview and clean-tree guards, kept outside `just check`) for `uv`, `npm`, `cargo`, and `mise`. Two versions of one dependency are allowed only during a migration that names its end date.
+
+A test that only checks skill names does not prove a custom lint rule. Replay the rule with the fail-closed procedure in `setup-strict-checks` before promoting it.
 
 Keep check-only recipes such as `lint`, `format-check` and `typecheck` separate
 from recipes that change files, such as `lint-fix` and `format`. Only the

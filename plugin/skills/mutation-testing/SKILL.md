@@ -11,14 +11,15 @@ Load `setup-strict-checks` first for the shared justfile conventions.
 
 ## 1. Mutate while writing tests
 
-Whenever you write or change tests for behavioral logic, run a mutation pass before declaring the tests done:
+Whenever you write or change tests for behavioral logic, partition the legal inputs before mutants, then run a mutation pass before declaring the tests done:
 
-1. **Run the diff-scoped mutation recipe** (`just mutate`, or the language recipe such as `just mutate-py`, `just mutate-ts`, or `just mutate-rs`) against the files or diff you changed. Pass `--full` (for example `just mutate-py --full`) when you want a full-repository mutation scan across all configured targets.
-2. **Inspect every surviving mutant:**
+1. **Partition legal inputs first.** Split the spec's legal inputs into disjoint subdomains that together cover every legal input, and cover each subdomain's boundaries. When a rule spans many inputs or histories, state one replayable property: a round-trip, an invariant, or a metamorphic relation. Keep a failing case replayable, including one from a known-bad implementation. Example: mutating a returned snapshot must not change the owner's state.
+2. **Run the diff-scoped mutation recipe** (`just mutate`, or the language recipe such as `just mutate-py`, `just mutate-ts`, or `just mutate-rs`) against the files or diff you changed. Pass `--full` (for example `just mutate-py --full`) when you want a full-repository mutation scan across all configured targets.
+3. **Inspect every surviving mutant:**
    - **Real gap:** strengthen or add a unit test that fails on the mutant, then re-run until it is killed.
    - **Equivalent mutant** (changes syntax without changing observable behavior): leave it alone or mark it with the tool's inline ignore annotation and a short reason.
    - **Dead weight:** if a slow test kills none of the sampled mutants, inspect its other obligations. Before removing it, follow [test-cleanup](../test-cleanup/SKILL.md) to verify what the remaining suite covers.
-3. **When no mutation tool is configured yet** (or for languages without a native AST mutator): inject 2–3 targeted semantic mutants by hand—flip a boundary (`<` to `<=`), invert a condition, drop a branch or side effect, or reintroduce a past bug class from `git log`—run the unit test recipe to confirm the tests fail on each, and revert every mutant before finishing. Never leave a mutant in the working tree.
+4. **When no mutation tool is configured yet** (or for languages without a native AST mutator): inject 2–3 targeted semantic mutants by hand—flip a boundary (`<` to `<=`), invert a condition, drop a branch or side effect, or reintroduce a past bug class from `git log`—run the unit test recipe to confirm the tests fail on each, and revert every mutant before finishing. Never leave a mutant in the working tree.
 
 ## 2. Tools by language
 
@@ -32,7 +33,7 @@ Use the native AST or compiler-integrated tool for each language so invalid muta
 | Go | `gremlins` (`go-gremlins/gremlins`) | `mutate-go` (diff-scoped `gremlins unleash`) |
 | Java / JVM | `PIT` (`pitest`) | Maven/Gradle plugin |
 | C / C++ | `Mull` | LLVM plugin with `gitDiffRef` |
-| Shell, Lua, QML, or polyglot | `universalmutator` or manual semantic mutants | `mutate-<lang>` or step 1.3 above |
+| Shell, Lua, QML, or polyglot | `universalmutator` or manual semantic mutants | `mutate-<lang>` or step 1.4 above |
 
 ## 3. Justfile and gate conventions
 

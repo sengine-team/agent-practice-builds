@@ -59,6 +59,7 @@ The selected families are almost always right. Other families fire on legitimate
 - **DI frameworks** such as FastAPI `Depends()` or Click: add `[tool.ruff.lint.flake8-bugbear] extend-immutable-calls = [...]` rather than disabling `B008`.
 - **Opt-in families:** add `T20`, `TRY`, `ERA`, `ISC`, `PLR`, or `PLW` only when the project wants them. For example, add `T20` only if the code has no intentional `print()` output.
 - **Security rules (`S`, bandit):** ask the owner before adding `S`. If the project already selects `"ALL"`, `S` is already on; keep it and fix its findings.
+- **Trial before default:** do not add `ASYNC` or `S113` to `select` until both have been tried on two or three repositories. `ASYNC` flags a blocking call inside an async function. `S113` flags an HTTP call with no timeout. A noisy trial stays opt-in.
 
 ## Existing repositories
 

@@ -1,0 +1,5 @@
+{
+  "promoted": false,
+  "false_positives": [],
+  "gaps": ["dynamic-import"]
+}

@@ -39,6 +39,6 @@ Before telling the user a task is done, show concrete evidence from this session
 - **Repro or behavior proof:** The exact command and observed output proving the changed behavior actually works on the real artifact (not just mocked unit tests).
 - **Feature map sync:** If external human- or LLM-driven behavior changed in a repo with `docs/features/`, update the affected `docs/features/<slug>.md` (and `last_verified` after live proof) in the same PR.
 - **Repository gate:** Exit status and summary of the repository gate (`just check`, plus `just smoke` if present).
-- **Scope & comment check:** `git status -s` / `git diff --stat` confirming no stray files, debug prints, unrelated edits, or narrating/restating comments (apply `kill-comments`: delete comments that restate what the code does; keep only non-obvious *why* constraints that types, names, or assertions cannot express).
+- **Scope & comment check:** `git status -s` / `git diff --stat` confirming no stray files, debug prints, unrelated edits, or narrating/restating comments (apply `kill-comments`: delete comments that restate what the code does; keep a public API's requires and effects, and non-obvious *why* constraints that types, names, or checks cannot express).
 
 If any required check could not run, say so explicitly and mark verification incomplete.

@@ -15,6 +15,7 @@ Load `setup-strict-checks` first for the shared justfile conventions (`set shell
 - **Require a clean tree before mutating.** Before upgrading lockfiles, fail fast when tracked files have uncommitted edits (allow `--check` / preview mode on any tree).
 - **Support `--check` (preview) vs upgrade.** Bare `just upgrade-deps` refreshes lockfiles within declared version ranges; `just upgrade-deps --check` lists outdated packages without writing files.
 - **Keep major/breaking bumps opt-in.** Default to compatible lockfile upgrades (`uv lock --upgrade`, `cargo update`, `npm update`). Treat major version bumps across constraints as an explicit, separate step with changelog review.
+- **One selected version.** Do not leave two versions of one dependency selected, except during a migration that names its end date.
 - **Always verify with the full gate afterward.** After upgrading, inspect `git diff` on lockfiles/manifests and run the repository's full gate before committing. Never bundle dependency upgrades with unrelated feature or bugfix commits.
 - **Fail when the tool is missing.** Follow `setup-strict-checks`: a missing `uv`, `npm`, `cargo`, or `mise` binary exits non-zero with an install message.
 
