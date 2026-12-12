@@ -28,8 +28,9 @@ Add strict linters, formatters, and typecheckers to the build gate. Contributors
 - Lua (luacheck or selene, StyLua, lua-language-server, `luac`): `strict-lua-checks`
 - Justfiles, GitHub Actions, Markdown, YAML, TOML, Dockerfiles: `strict-config-checks`
 - Mutation testing (diff-scoped `mutate-*` recipes and the test-authoring mutation loop): `mutation-testing`
+- Fuzz testing (bounded `just fuzz` recipes and crash-seed replay in `just test`): `fuzz-testing`
 
-Most repositories need `strict-config-checks` as well as their language skills. Keep `mutate-*` recipes outside `check` so the fast gate stays fast; agents run them when writing or changing tests.
+Most repositories need `strict-config-checks` as well as their language skills. Keep `mutate-*` and `fuzz` recipes outside `check` so the fast gate stays fast; agents run them when writing or changing tests, or when a parser or decoder needs generated inputs.
 
 ## 3. Justfile conventions
 

@@ -24,6 +24,8 @@ To add strict linters, formatters, or typecheckers, or to tighten existing ones,
 
 When writing or changing tests for behavioral logic, use `mutation-testing` to run diff-scoped mutation testing (or targeted semantic mutants when no tool is configured) so the new tests are proven to detect bugs rather than merely execute lines.
 
+When a parser, decoder, or unsafe boundary needs generated inputs, use `fuzz-testing` to add a bounded `just fuzz` recipe kept outside `just check` and `just test`, and to replay minimized crash seeds in the normal test recipe.
+
 When cleaning up, splitting, or deleting tests, use `test-cleanup` to compare collected cases and verify that retained tests still detect the sampled faults.
 
 After deterministic checks pass and before opening or updating a pull request, use `local-code-review` to run a repo-aware, two-stage pre-PR code review with base-branch rule pinning and a bounded incremental fix-and-re-review loop.

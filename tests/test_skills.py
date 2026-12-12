@@ -10,7 +10,7 @@ EXPECTED_SKILLS = {
     "strict-typescript-checks", "strict-rust-checks", "strict-shell-checks",
     "strict-qml-checks", "strict-lua-checks", "strict-config-checks",
     "strict-html-checks", "strict-css-checks", "strict-js-checks", "strict-cpp-checks",
-    "test-cleanup", "upgrade-deps",
+    "fuzz-testing", "test-cleanup", "upgrade-deps",
 }
 REPO_ROOT = SKILLS_DIR.parents[1]
 ROUTER = "setup-strict-checks"

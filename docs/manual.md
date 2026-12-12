@@ -49,13 +49,14 @@ for more ways to wrap existing project commands.
 
 ## Add strict linters and typecheckers
 
-The plugin ships seventeen skills in this section. The `agent-practice-builds`
+The plugin ships eighteen skills in this section. The `agent-practice-builds`
 skill finds and runs a project's existing checks. Twelve add strict linters,
 formatters and typecheckers to a new project, or to an existing one without
-reformatting the whole tree, `mutation-testing` verifies that new or changed
-tests catch bugs, `test-cleanup` splits grab-bag tests and checks that retained tests
-still catch the sampled faults, `local-code-review` runs a repo-aware pre-PR
-review after deterministic checks pass, and `upgrade-deps` wires safe
+reformatting the whole tree. `mutation-testing` verifies that new or changed
+tests catch bugs. `fuzz-testing` searches parsers and decoders with bounded
+generated inputs. `test-cleanup` splits grab-bag tests and checks that retained
+tests still catch the sampled faults. `local-code-review` runs a repo-aware
+pre-PR review after deterministic checks pass. `upgrade-deps` wires safe
 on-demand dependency and tool upgrade recipes.
 
 Start with `setup-strict-checks`. It picks the language skills the project
@@ -74,6 +75,7 @@ skill covers one toolchain:
 - **Lua**: `strict-lua-checks` sets up `luac -p`, `luacheck` or `selene`, `stylua` and `lua-language-server --check` with declared host globals.
 - **Config files**: `strict-config-checks` checks the justfile, GitHub Actions workflows, Markdown, YAML, TOML and Dockerfiles.
 - **Mutation testing**: `mutation-testing` runs diff-scoped `mutate-*` recipes (kept outside `just check`) or targeted semantic mutants when writing or changing tests.
+- **Fuzz testing**: `fuzz-testing` wires a bounded `just fuzz` recipe that depends on `_wait-cpu`, writes corpora to scratch, and stays outside `just check` and `just test`. Minimized crash seeds are committed and replayed by the normal test recipe. Rust uses `cargo-fuzz` and `proptest`. C and C++ use libFuzzer with ASan and UBSan through a CMake preset. Python uses Hypothesis as a test-only MPL-2.0 dependency. Atheris 3.1.0 is documented for CPython 3.11 through 3.14, not 3.15. The 3.1.0 wheels on PyPI are CPython 3.12, 3.13, and 3.14, so Atheris is not the default. TypeScript and JavaScript use `fast-check`. `jazzer.js` is only an opt-in parser fuzzer pinned at 4.0.0, because upstream open-source maintenance stopped there.
 - **Test cleanup**: `test-cleanup` splits oversized test files along module boundaries, checks test doubles against their contracts, and compares collected cases and repeats sampled faults before and after cleanup.
 - **Local code review**: `local-code-review` runs a tiered (`fast` -> `standard` -> `deep`, plus opt-in `frontier` at elevated reasoning effort), two-stage, repo-aware pre-PR review with base-branch rule pinning, `Important`/`Nit`/`Pre-existing` tags, and a bounded incremental re-review loop.
 - **Dependency upgrades**: `upgrade-deps` wires on-demand `just upgrade-deps` recipes (with `--check` preview and clean-tree guards, kept outside `just check`) for `uv`, `npm`, `cargo`, and `mise`. Two versions of one dependency are allowed only during a migration that names its end date.
