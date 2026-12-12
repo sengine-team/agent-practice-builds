@@ -19,8 +19,8 @@ Add strict linters, formatters, and typecheckers to the build gate. Contributors
 - Python (Ruff, basedpyright): `strict-python-checks`
 - TypeScript, and JavaScript in a TypeScript project (tsc, ESLint): `strict-typescript-checks`
 - Standalone vanilla JavaScript (oxlint, `node --check`, `tsc --checkJs`): `strict-js-checks`
-- HTML5, XHTML5, and EPUB content documents (`html-validate`, `xmllint`, lychee): `strict-html-checks`
-- Web, EPUB, and print CSS (Stylelint 18+, Biome): `strict-css-checks`
+- HTML5, XHTML5, and EPUB content documents (`html-validate`, `xmllint`, lychee): `strict-html-checks`. Pick `web-app` or `epub-standard-ebooks` before linting.
+- Web, EPUB, and print CSS (Stylelint 18+, Biome): `strict-css-checks`. Pick `web-app` or `epub-standard-ebooks` before linting.
 - C and C++ (Clang 23, clang-tidy, clang-format, ctest, sanitizers): `strict-cpp-checks`
 - Rust (Clippy, rustfmt): `strict-rust-checks`
 - Shell (ShellCheck, shfmt): `strict-shell-checks`

@@ -40,8 +40,8 @@ Ask the installed agent to use `setup-strict-checks` from the target checkout. N
 - `strict-python-checks` — Provide a uv project. Expect Ruff and strict basedpyright checks.
 - `strict-typescript-checks` — Provide a TypeScript package. Expect recipes for ESLint and the TypeScript compiler.
 - `strict-js-checks` — Provide standalone `.js` files and an HTML page with an inline script. Expect oxlint, `node --check`, and `tsc --checkJs`.
-- `strict-html-checks` — Provide HTML5 and XHTML files. Expect html-validate, xmllint, and lychee fragment checks.
-- `strict-css-checks` — Provide web CSS and an EPUB stylesheet. Expect Stylelint 18 and a separate EPUB profile.
+- `strict-html-checks` — Provide a web-app HTML5 page or a Standard Ebooks XHTML chapter. Expect the matching validator profile: html-validate for HTML5, xmllint and `epub:type` for EPUB.
+- `strict-css-checks` — Provide web-app CSS or a Standard Ebooks stylesheet. Expect Stylelint 18 with low-specificity web rules, or an EPUB profile that keeps those caps off contextual selectors.
 - `strict-cpp-checks` — Provide a C++ file that returns a dangling view. Expect Clang 23 lifetime warnings as errors.
 - `strict-rust-checks` — Provide a Cargo workspace. Expect formatting and Clippy recipes.
 - `strict-shell-checks` — Provide a POSIX script. Expect shfmt and ShellCheck to use POSIX settings.
