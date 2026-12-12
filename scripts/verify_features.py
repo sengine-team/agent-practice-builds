@@ -256,9 +256,11 @@ def resolve_scratch_base(scratch_root: Path | None) -> Path | None:
 
 
 def _decode_stream(data: bytes | str | None) -> str:
-    if isinstance(data, bytes):
-        return data.decode("utf-8", errors="replace")
-    return data or ""
+    return data.decode("utf-8", errors="replace") if isinstance(data, bytes) else data or ""
+
+
+def _physical(path: Path) -> str:
+    return subprocess.run(["sh", "-c", 'CDPATH=; cd -- "$1" && pwd -P', "sh", str(path)], capture_output=True, text=True, check=True).stdout.strip()
 
 
 def execute_proof_block(
@@ -280,10 +282,10 @@ def execute_proof_block(
         script_path.write_text(block.body + suffix, encoding="utf-8")
         cmd = ["bash", "-euo", "pipefail", str(script_path)] if block.lang.lower() == "bash" else ["sh", "-eu", str(script_path)]
         env = os.environ | {
-            "REPO_ROOT": str(repo_root.resolve()),
-            "SCRATCH_DIR": str(scratch),
-            "EVIDENCE_DIR": str(evidence_dir),
-            "TMPDIR": str(tmp_dir),
+            "REPO_ROOT": _physical(repo_root),
+            "SCRATCH_DIR": _physical(scratch),
+            "EVIDENCE_DIR": _physical(evidence_dir),
+            "TMPDIR": _physical(tmp_dir),
             "FEATURE_FILE": block.path,
             "FEATURE_IDS": ",".join(block.feature_ids),
         }

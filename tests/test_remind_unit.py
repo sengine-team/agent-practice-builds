@@ -33,8 +33,9 @@ class ReminderUnitTests(unittest.TestCase):
                 "uv run echo hi",
             ):
                 self.assertIsNone(remind.reminder(ignored, root))
-            for alt in ("Justfile", ".justfile"):
-                alt_dir = root / f"dir_{alt.strip('.')}"
+            # Names must stay distinct on volumes that ignore case (macOS, Windows).
+            for dirname, alt in (("capital-justfile", "Justfile"), ("dot-justfile", ".justfile")):
+                alt_dir = root / dirname
                 alt_dir.mkdir()
                 (alt_dir / alt).write_text(MAPPING)
                 self.assertEqual(remind.reminder("pytest -q", alt_dir), WANT)
@@ -72,11 +73,13 @@ class ReminderUnitTests(unittest.TestCase):
                 non_pytest = ev | {"cwd": str(root), "toolCall": {"args": {"CommandLine": "echo hi"}}}
                 self.assertEqual(remind.dispatch(non_pytest, False), {"decision": "allow"})
                 self.assertFalse(pending.exists())
-                # Pytest command with conversationId: creates 0o700 dir, queues atomically, delivers once.
+                # Pytest command with conversationId: queues atomically and delivers once.
+                # Windows ignores mkdir mode, so the 0o700 check is POSIX-only.
                 for _ in range(2):
                     reply = remind.dispatch(ev | no_id, False)
                     self.assertEqual(reply, {"decision": "allow", "reason": WANT})
-                self.assertEqual(nested.stat().st_mode & 0o777, 0o700)
+                if os.name == "posix":
+                    self.assertEqual(nested.stat().st_mode & 0o777, 0o700)
                 self.assertEqual(remind.dispatch(ev, True), {"injectSteps": [{"systemMessage": {"systemMessage": WANT}}]})
                 self.assertEqual(remind.dispatch(ev, True), {})
             with patch.dict(os.environ, {}, clear=False):

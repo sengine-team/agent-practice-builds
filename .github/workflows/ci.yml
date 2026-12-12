@@ -79,12 +79,13 @@ jobs:
       - name: Put sh and python3 on PATH
         if: runner.os == 'Windows'
         run: |
-          set -euo pipefail
-          bindir="$RUNNER_TEMP/pybin"
-          mkdir -p "$bindir"
-          python_exe="$(python -c 'import sys; print(sys.executable)')"
-          cp "$python_exe" "$bindir/python3.exe"
-          cygpath -w "$bindir" >> "$GITHUB_PATH"
+          set -eu
+          # Copy python3.exe beside the real interpreter. A private directory
+          # becomes the venv home, and the Windows launcher then looks for
+          # python.exe there and exits 103.
+          python -c 'import os, shutil, sys
+          dest = os.path.join(os.path.dirname(sys.executable), "python3.exe")
+          shutil.copy2(sys.executable, dest)'
           printf '%s\n' 'C:\Program Files\Git\usr\bin' >> "$GITHUB_PATH"
 
       - name: Sync Python tools
