@@ -17,6 +17,36 @@ max_root_source_files = 1
 loose = ["plugin/hooks/remind.py", "scripts/verify_features.py", "scripts/audit_tests.py", "scripts/feature_drift.py", "scripts/feature_drift_parse.py"]
 
 [[module]]
+name = "comment-audit"
+paths = ["scripts/audit_comments.py"]
+tests = ["tests/test_audit_comments.py"]
+budget_lines = 637
+reason = "Budget matches the 637 measured lines."
+owns = "Scan git diffs and target files for comment slop and emit exact file:line targets."
+capabilities = ["subprocess"]
+consumers = []
+
+[[module]]
+name = "review-harness"
+paths = ["scripts/review_harness.py"]
+tests = ["tests/test_review_harness.py"]
+budget_lines = 781
+reason = "Budget matches the 781 measured lines."
+owns = "Compute diff stats, select review tier, pin base-branch rules, and track HEAD review state."
+capabilities = ["subprocess"]
+consumers = []
+
+[[module]]
+name = "perf-hillclimb"
+paths = ["scripts/perf_hillclimb.py"]
+tests = ["tests/test_perf_hillclimb.py"]
+budget_lines = 753
+reason = "Budget matches the 753 measured lines."
+owns = "Run N-iteration baseline/candidate benchmarks, compute median/p95/delta, and auto-revert non-winners via git."
+capabilities = ["subprocess"]
+consumers = []
+
+[[module]]
 name = "verify-features"
 paths = ["scripts/verify_features.py"]
 tests = ["tests/test_verify_features.py"]

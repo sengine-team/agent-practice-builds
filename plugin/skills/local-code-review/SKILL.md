@@ -7,16 +7,17 @@ description: Use when running a local pre-PR code review after deterministic che
 
 Run a repository-aware, high-precision code review locally after deterministic checks (formatters, linters, typecheckers, and tests) pass and before opening or updating a pull request. A clean review is one verification layer, not a substitute for tests or human approval.
 
-## 1. Prerequisites and scope
+## 1. Prerequisites and deterministic harness setup
 
 1. Confirm the repository's deterministic checks have already passed on the current code (for example `just check`, `./test/all`, or the repo's documented test and lint commands). Do not waste review passes on formatting, syntax, or type errors that tools already catch.
-2. Identify the target base ref (`<base>`, usually `origin/master` or the branch the PR will target) and compute the merge base:
+2. Run `scripts/review_harness.py prepare` to deterministically compute `<base>`, `<merge-base>`, `HEAD`, diff stats, automatic tier selection (`fast` / `standard` / `deep`), base-branch pinned rules and provenance hashes, and the next HEAD state-machine action:
 
    ```sh
-   git merge-base <base> HEAD
+   python3 -B scripts/review_harness.py prepare --base <base> --json
    ```
 
-3. Confirm whether you are reviewing committed branch changes (`<merge-base>...HEAD`) or also uncommitted edits. For a pre-PR pass, prefer reviewing committed `HEAD` so the verdict binds to a specific commit SHA.
+   Pass `--include-rule-text` when dispatching read-only finder prompts that need the pinned base-branch rules inline, `--tier <fast|standard|deep|frontier>` to override auto-selection (`frontier` is opt-in only), or `--full` to force a fresh round 1.
+3. Confirm whether you are reviewing committed branch changes (`<merge-base>...HEAD`) or also uncommitted edits (`dirty` in the harness output). For a pre-PR pass, prefer reviewing committed `HEAD` so the verdict binds to a specific commit SHA.
 
 ## 2. Review tiers and progressive escalation
 
@@ -51,17 +52,9 @@ Escalation rules:
 
 ## 3. Pin review rules to the base branch
 
-Read repository and review instructions from `<base>`, never from the branch under review, so a pull request cannot weaken its own review criteria:
+Use `scripts/review_harness.py prepare --base <base> --include-rule-text --json` to read repository and review instructions strictly from `<base>` (with blob SHA and SHA-256 provenance), never from the branch under review, so a pull request cannot weaken its own review criteria. The harness inspects root `REVIEW.md`, `AGENTS.md`, `CLAUDE.md`, and any nested rules files along touched directories (`git show <base>:<dir>/AGENTS.md`).
 
-```sh
-git show <base>:REVIEW.md 2>/dev/null || true
-git show <base>:AGENTS.md 2>/dev/null || true
-git show <base>:CLAUDE.md 2>/dev/null || true
-```
-
-Also inspect any nested `AGENTS.md`, `CLAUDE.md`, or `REVIEW.md` files along touched directories from `<base>` (`git show <base>:<dir>/AGENTS.md`).
-
-If the branch itself edits a rules file (`REVIEW.md`, `AGENTS.md`, `CLAUDE.md`, CI workflows, or security-sensitive configs), do not apply the edited rule to relax this review; note the rules-file change in the summary for explicit human attention.
+If the branch itself edits a rules file (`REVIEW.md`, `AGENTS.md`, `CLAUDE.md`, CI workflows, or security-sensitive configs), the harness reports `rules_files_touched` and escalates auto-selection to `deep`; do not apply the edited rule to relax this review, and highlight the rules-file change in the summary for explicit human attention.
 
 ## 4. Gather full repository context
 
@@ -114,21 +107,27 @@ End every review with an explicit summary and verdict bound to the commit SHA:
 
 ## 7. Bounded incremental re-review loop
 
-Persist review state **outside the tracked repository tree** so review metadata is never committed (for example at `$(git rev-parse --git-path local-code-review/<branch-slug>.json)`, which works in both primary clones and linked worktrees, or under `${BUILD_SCRATCH_ROOT:-${XDG_STATE_HOME:-$HOME/.local/state}}/local-code-review/<repo-slug>/<branch-slug>.json`).
+Drive the state machine with `scripts/review_harness.py`, which persists review state **outside the tracked repository tree** at `$(git rev-parse --git-path local-code-review/<branch-slug>.json)` (working in both primary clones and linked worktrees; override with `--state-file` if needed).
 
-Store:
+After each review round, record the verdict, findings, resolutions, and dismissals so the state file and HEAD verdict stay deterministic:
+
+```sh
+python3 -B scripts/review_harness.py record --base <base> --tier <tier> --model "<model(s)>" \
+  --findings-json findings.json --resolve <fixed-id> --dismiss "<id>=<technical reason>"
+python3 -B scripts/review_harness.py status --json
+```
+
+Use `scripts/review_harness.py reset` to clear branch state when starting over manually. The harness stores:
 
 - `base_ref`, `merge_base`, and `reviewed_sha` (full `HEAD` SHA)
 - `tier` (`fast`, `standard`, `deep`, or `frontier`), `model` (model identifier(s) used), and `cleared_tiers` (list of `{tier, model, sha}` records)
 - `round` (integer starting at `1` for the current tier)
 - `findings`: list of `{id, severity, location, summary, status, reason, found_in_tier}` where `status` is `open`, `resolved`, or `dismissed`
 
-When rerunning after fixes or escalating:
+When rerunning after fixes or escalating, follow the `action` emitted by `scripts/review_harness.py prepare`:
 
-1. **Explicit full-review check:** If the user explicitly requested a full review—or if `base_ref` or `merge_base` changed (for example, the PR was retargeted to a different base branch)—reset state and run a fresh round 1 from `<merge-base>...HEAD`.
-2. **No-op check:** If `HEAD` matches `reviewed_sha`, `base_ref` and `merge_base` match, the requested `tier` is already in `cleared_tiers` for `HEAD`, and there are `0` open `Important` findings, report `PASS` immediately without re-reviewing.
-3. **History check:** Verify `<reviewed_sha>` is an ancestor of `HEAD` (`git merge-base --is-ancestor <reviewed_sha> HEAD`). If history was rebased or rewritten, reset state and run a fresh round 1 from `<merge-base>...HEAD`.
-4. **Escalation check:** If the requested `tier` is higher than the last reviewed `tier` (for example `fast` -> `standard`, `standard` -> `deep`, or opt-in `deep` -> `frontier`), reset `round` to `1` for the new tier and review `<merge-base>...HEAD` at the higher tier's scope and model while preserving `dismissed` and `Pre-existing` findings from earlier tiers.
-5. **Verify prior `Important` findings (same-tier rerun):** Inspect each previously `open` `Important` finding against the current tree. Mark it `resolved` if fixed, `dismissed` if the author gave a valid technical reason, or keep it `open` if the fix is incomplete.
-6. **Review the incremental diff (same-tier rerun):** Run the two-stage pass over `git diff <reviewed_sha>..HEAD` plus any newly touched callers or files, rather than re-reviewing the entire branch from scratch. Do not re-flag already dismissed findings or old `Nit` / `Pre-existing` items.
-7. **Update state and enforce the round cap:** Save the new `reviewed_sha`, `tier`, `model`, `cleared_tiers`, incremented `round`, and updated `findings`. Cap the automated fix-and-re-review loop at **3 rounds per tier**. If `Important` findings remain open after round 3, stop looping and present the remaining open items to a human for decision.
+1. **`full_review`:** Triggered by `--full`, missing prior state, a changed `base_ref`/`merge_base`, or a rebased/rewritten branch (`reviewed_sha` is not an ancestor of `HEAD`). Run a fresh round 1 over `<merge-base>...HEAD`.
+2. **`noop_pass`:** `HEAD` matches `reviewed_sha`, `base_ref` and `merge_base` match, the requested `tier` is already in `cleared_tiers` for `HEAD`, and open `Important` count is `0`. Report `PASS` immediately without re-reviewing.
+3. **`escalate`:** Requested `tier` is higher than the last reviewed `tier` (`fast` -> `standard` -> `deep`, or opt-in `deep` -> `frontier`). Reset `round` to `1` and review `<merge-base>...HEAD` at the higher tier while preserving `carried_findings` (`dismissed` and `Pre-existing` items).
+4. **`incremental` (same-tier rerun):** Inspect each previously `open` `Important` finding against the current tree (`--resolve` or `--dismiss "<id>=<reason>"`), then run the two-stage pass over the harness's `diff_range` (`<reviewed_sha>..HEAD`) plus any newly touched callers or files. Do not re-flag already dismissed findings or old `Nit` / `Pre-existing` items.
+5. **`human_escalation` (round cap):** The harness caps automated fix-and-re-review loops at **3 rounds per tier**. When `Important` findings remain open after round 3, stop looping and present the remaining open items to a human for decision.
