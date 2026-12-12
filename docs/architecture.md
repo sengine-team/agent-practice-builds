@@ -6,7 +6,7 @@ last_verified: 2026-12-12
 
 # Agent Practice Builds architecture
 
-Agent Practice Builds helps coding agents find, configure and run a project's verification commands through `just` recipes. It ships 25 skills and an optional hook that suggests the annotated pytest recipe. The repository also provides four POSIX shell scripts. Two manage scratch directories, one copies scratch settings into new Git worktrees, and one waits for CPU load to drop before a build.
+Agent Practice Builds helps coding agents find, configure and run a project's verification commands through `just` recipes. It ships 26 skills and an optional hook that suggests the annotated pytest recipe. The repository also provides four POSIX shell scripts. Two manage scratch directories, one copies scratch settings into new Git worktrees, and one waits for CPU load to drop before a build.
 
 The skills live under `plugin/skills/`:
 
@@ -16,6 +16,7 @@ The skills live under `plugin/skills/`:
 - `strict-config-checks` sets up checks for the justfile, GitHub Actions workflows, Markdown, YAML, TOML and Dockerfiles.
 - `mutation-testing` guides diff-scoped mutation testing when writing or changing tests, with optional `mutate-*` recipes kept outside `just check`.
 - `fuzz-testing` guides bounded fuzzing of parsers, decoders, and unsafe boundaries, with a `just fuzz` recipe kept outside `just check` and `just test`, and with minimized crash seeds replayed by the normal test recipe.
+- `property-ui-testing` explores random valid UI action sequences against core invariants, with a bounded `just test-ui-properties` recipe kept outside `just check` and `just test`.
 - `test-cleanup` groups tests by behavior, compares collected cases and checks that retained tests still detect faults caught before cleanup.
 - `local-code-review` runs a two-stage, repo-aware pre-PR code review with base-branch rule pinning and a bounded incremental fix-and-re-review loop.
 - `upgrade-deps` wires on-demand `just upgrade-deps` recipes (kept outside `just check`) for previewing outdated packages and upgrading lockfiles and pinned tools safely.

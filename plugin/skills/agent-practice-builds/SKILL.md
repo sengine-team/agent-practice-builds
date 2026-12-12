@@ -26,6 +26,8 @@ When writing or changing tests for behavioral logic, use `mutation-testing` to r
 
 When a parser, decoder, or unsafe boundary needs generated inputs, use `fuzz-testing` to add a bounded `just fuzz` recipe kept outside `just check` and `just test`, and to replay minimized crash seeds in the normal test recipe.
 
+When a web, desktop, or terminal UI needs random valid action sequences to find invariant violations, use `property-ui-testing`. Keep that work on the bounded `just test-ui-properties` recipe. That recipe depends on `_wait-cpu` and stays outside `just check` and `just test`.
+
 When cleaning up, splitting, or deleting tests, use `test-cleanup` to compare collected cases and verify that retained tests still detect the sampled faults.
 
 After deterministic checks pass and before opening or updating a pull request, use `local-code-review` to run a repo-aware, two-stage pre-PR code review with base-branch rule pinning and a bounded incremental fix-and-re-review loop.
@@ -42,7 +44,7 @@ Git does not copy the ignored `.env.just` into a new worktree, so builds there f
 
 Document what `just clean` removes. For a shared scratch disk, mark each owned run and hold a lock for its lifetime. Clean only marked, unlocked runs for the project. Verify repeat cleanup, concurrent sibling builds, and the resulting artifact. When storage fills, check free inodes as well as bytes on the failing path.
 
-When setting up or upgrading any repository to these build standards, add this justfile recipe and make `test`, `typecheck`, `check`, and `ci` depend on it. If the public typecheck recipe is language-suffixed, such as `typecheck-py`, that recipe depends on `_wait-cpu` as well. Keep each recipe's existing body and other dependencies. `just` runs `_wait-cpu` once per invocation even when several recipes list it.
+When setting up or upgrading any repository to these build standards, add this justfile recipe and make `test`, `typecheck`, `check`, and `ci` depend on it. If the public typecheck recipe is language-suffixed, such as `typecheck-py`, that recipe depends on `_wait-cpu` as well. When the justfile has `test-ui-properties`, that recipe depends on `_wait-cpu` too. Keep each recipe's existing body and other dependencies. `just` runs `_wait-cpu` once per invocation even when several recipes list it.
 
 ```just
 _wait-cpu:
@@ -52,6 +54,7 @@ test *args: _wait-cpu
 typecheck: _wait-cpu
 check: _wait-cpu
 ci: _wait-cpu
+test-ui-properties *args: _wait-cpu
 ```
 
 If `wait-for-cpu` is absent from `PATH`, the recipe does nothing. That is the one missing-tool exception: other missing check tools still fail. `_wait-cpu` writes no files, so it can sit on `check`. Install `wait-for-cpu` from `scripts/wait-for-cpu` to `~/.local/bin/wait-for-cpu` with `just install-cpu-gate`. On Linux it averages CPU utilization from `/proc/stat` for 15s (`--window`). At or above 85% (`--threshold`) it polls every 30s (`--poll`) up to `--max-wait` (default 300s), then proceeds, or exits 124 with `--fail-on-timeout`. See [CPU-load gating for parallel builds](references/recipes.md#gate-parallel-builds-on-cpu-load-wait-for-cpu).

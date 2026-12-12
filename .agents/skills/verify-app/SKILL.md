@@ -57,7 +57,7 @@ python3 -I "$repo/plugin/hooks/remind.py" < event.json > "$evidence/unmarked.out
 test ! -s "$evidence/unmarked.out"
 ```
 
-For `judgment` entries, choose a prompt from [development playbooks](../../../docs/features/task-playbooks.md#driving-it), [strict checks](../../../docs/features/strict-checks.md#driving-it) or [project verification](../../../docs/features/project-verification.md#driving-it). Run the prompt in a disposable target checkout with the plugin loaded and compare the agent's result with the feature doc. The package inventory test checks all 25 skill names and their metadata separately.
+For `judgment` entries, choose a prompt from [development playbooks](../../../docs/features/task-playbooks.md#driving-it), [strict checks](../../../docs/features/strict-checks.md#driving-it) or [project verification](../../../docs/features/project-verification.md#driving-it). Run the prompt in a disposable target checkout with the plugin loaded and compare the agent's result with the feature doc. The package inventory test checks all 26 skill names and their metadata separately.
 
 ## Evidence
 
@@ -85,7 +85,7 @@ Paths start at the repository root. Each named skill directory contributes its `
 | --- | --- |
 | [Choose and run a development playbook](../../../docs/features/task-playbooks.md) | Under `plugin/skills/`: `route-task/`, `bug-fix/`, `investigate/`, `perf-hillclimb/`, `kill-comments/`, `local-code-review/`. |
 | [Set up strict repository checks](../../../docs/features/strict-checks.md) | Under `plugin/skills/`: `setup-strict-checks/`, `strict-python-checks/`, `strict-typescript-checks/`, `strict-js-checks/`, `strict-html-checks/`, `strict-css-checks/`, `strict-cpp-checks/`, `strict-rust-checks/`, `strict-shell-checks/`, `strict-qml-checks/`, `strict-lua-checks/`, `strict-config-checks/`. The custom-lint replay fixture is `plugin/skills/setup-strict-checks/fixtures/custom-lint-replay/`. |
-| [Verify changes and maintain project recipes](../../../docs/features/project-verification.md) | Under `plugin/skills/`: `agent-practice-builds/`, `mutation-testing/`, `fuzz-testing/`, `test-cleanup/`, `upgrade-deps/`, `create-verification-skill/`, `migrate-features/`. |
+| [Verify changes and maintain project recipes](../../../docs/features/project-verification.md) | Under `plugin/skills/`: `agent-practice-builds/`, `mutation-testing/`, `fuzz-testing/`, `property-ui-testing/`, `test-cleanup/`, `upgrade-deps/`, `create-verification-skill/`, `migrate-features/`. |
 | [Pytest reminders](../../../docs/features/pytest-reminders.md) | `plugin/hooks/remind.py`, `plugin/hooks/hooks.json`, `plugin/hooks.json` |
 | [Build tools](../../../docs/features/build-tools.md) | `install.sh` (one entry for Claude Code, Codex, Grok and Antigravity), `justfile`, `scripts/with-build-scratch`, `scripts/clean-build-scratch`, `scripts/copy-build-scratch-env`, `scripts/wait-for-cpu`, `scripts/verify_features.py`, `scripts/audit_tests.py`, host and marketplace manifests under `plugin/`, `.agents/` and `.claude-plugin/` |
 | [Compare command help and just recipes with feature docs](../../../docs/features/feature-drift.md) | `scripts/feature_drift.py`, `scripts/feature_drift_parse.py`, `tests/test_feature_drift.py`, and the `feature-drift` recipe in `justfile` |

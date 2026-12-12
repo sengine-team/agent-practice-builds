@@ -16,7 +16,7 @@ Pick the first playbook that fits:
 | Bug, regression, crash, or diagnosis of a specific flaky test | **`bug-fix`** | Read `docs/features/` (if present) → `bug-fix` → `just check` / `just smoke` → `local-code-review` (if PR-bound) |
 | Read-only "how does X work?" or "why was Y built this way?" | **`investigate`** | `investigate` (read-only; zero edits) |
 | Slow query, high latency, memory, build/CI speed | **`perf`** | `perf-hillclimb` → `just check` |
-| New feature or behavioral change (single session) | **`feature`** | Read `docs/features/` (if present) → `design-module-boundaries` (if crossing boundaries) → `work-within-a-module` → `mutation-testing` → `just check` / `just smoke` → `verify-user-flow` (human UI/CLI or LLM MCP/API flow) → update `docs/features/` → `local-code-review` |
+| New feature or behavioral change (single session) | **`feature`** | Read `docs/features/` (if present) → `design-module-boundaries` (if crossing boundaries) → `work-within-a-module` → `mutation-testing` → `property-ui-testing` (when the project has a UI; keep `test-ui-properties` outside `just check` and `just test`) → `just check` / `just smoke` → `verify-user-flow` (human UI/CLI or LLM MCP/API flow) → update `docs/features/` → `local-code-review` |
 | Split or prune a test suite, or triage flakes during suite cleanup | **`test-cleanup`** | `test-cleanup` (includes targeted mutation checks) → repository gate |
 | Remove redundant comments only, including in tests | **`kill-comments`** | `kill-comments` → `just check` |
 | Structural cleanup without behavior change | **`refactor`** | `refactor-into-modules` (or `work-within-a-module`) → `agent-practice-sprawl` → `just check` → `local-code-review` |
