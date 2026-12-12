@@ -51,26 +51,35 @@ Every language skill follows these rules.
 - **Check recipes never write files.** `lint-*` reports diagnostics, `format-check-*` reports formatting, and `typecheck-*` runs the typechecker. Mutating helpers such as `lint-fix-py` and `format-py` stay out of `check` and `ci`.
 - **File lists come from `git ls-files`** with a pattern, so ignored, generated, and untracked files stay out. A language recipe fails when the list is empty, so a typo cannot pass silently. Config recipes are the exception: no matching files means nothing to check.
 - **A missing tool fails** with a clear message, such as `install shfmt`. Never skip a check because its tool is absent.
+- **`_wait-cpu` is mandatory** whenever this skill sets up or upgrades a repository. Add the recipe below. Make `test`, `typecheck`, `check`, and `ci` depend on it. A language-suffixed public typecheck recipe, such as `typecheck-py`, depends on it too. If `wait-for-cpu` is absent from `PATH`, the recipe does nothing. That is the only missing-tool exception. `_wait-cpu` writes no files.
+
+  ```just
+  _wait-cpu:
+      @if command -v wait-for-cpu >/dev/null 2>&1; then wait-for-cpu; fi
+  ```
 
 ### Compose the gate
 
 Order `check` fast first, so the cheap failures show up early: format, lint, typecheck, test.
 
 ```just
+_wait-cpu:
+    @if command -v wait-for-cpu >/dev/null 2>&1; then wait-for-cpu; fi
+
 setup: setup-py
 format-check: format-check-py format-check-sh format-check-config
 lint: lint-py lint-sh lint-config
-typecheck: typecheck-py
-test: test-py
+typecheck: _wait-cpu typecheck-py
+test: _wait-cpu test-py
 
-check: format-check lint typecheck test
+check: _wait-cpu format-check lint typecheck test
 
-ci: check
+ci: _wait-cpu check
 ```
 
 List only the languages the repository has. Every name in a composite must be a recipe the justfile defines, or `just` refuses to run. Language skills also define extra gate recipes, such as `syntax-lua`, `doc-check-rs` and `check-exclusions-config` below. Add each one you adopt to the composite it belongs to, such as `lint` or `check`.
 
-A single-language repository can name its recipes `lint`, `format-check`, and `typecheck` directly. If a typechecker is too slow for `check`, such as a full `tsc -b` on a large monorepo, leave it out of `typecheck` and add it as `ci: check typecheck-slow`. It still runs in `ci`.
+A single-language repository can name its recipes `lint`, `format-check`, and `typecheck` directly. If a typechecker is too slow for `check`, such as a full `tsc -b` on a large monorepo, leave it out of `typecheck` and add it as `ci: _wait-cpu check typecheck-slow`. It still runs in `ci`.
 
 Add `docs` (`agent-practice-docs check --strict`) and `agent-practice-sprawl` (`agent-practice-sprawl check --no-update "$@"`) to `check` only when the repository has adopted them.
 
@@ -99,11 +108,11 @@ Heavy build and check commands, such as `cargo`, `tsc -b`, and `uv sync`, run th
 
 1. Add the tools with pinned versions.
 2. Write the strict config from each language skill.
-3. Add the check recipes, compose `check` and `ci`, and get a green run from a fresh shell.
+3. Add `_wait-cpu`, the check recipes, compose `check` and `ci`, and get a green run from a fresh shell.
 
 ### Existing repository
 
-Adopt strictness without loosening the rules.
+Adopt strictness without loosening the rules. Add `_wait-cpu` and the recipe dependencies if they are missing.
 
 1. Never weaken global strictness to make the first run pass. Do not drop `typeCheckingMode = "strict"`, and do not add blanket ignores.
 2. Fix the real defects in a cleanup pass when the count is small enough. Prefer fixes to suppressions. An inline suppression names the rule and gives a reason.
@@ -156,5 +165,5 @@ Trial Ruff `ASYNC` and `S113` on two or three repositories before adding them to
 
 1. Run `just ci` from a fresh shell and confirm it exits 0.
 2. Add a disposable lint or type error. Confirm `just ci` exits non-zero with a clear message, then revert it.
-3. Remove one tool from `PATH` and confirm its recipe fails with the install message.
+3. Remove one check tool from `PATH` and confirm its recipe fails with the install message. Removing `wait-for-cpu` from `PATH` must leave `_wait-cpu` as a no-op.
 4. Run `just ci` again and confirm it exits 0.

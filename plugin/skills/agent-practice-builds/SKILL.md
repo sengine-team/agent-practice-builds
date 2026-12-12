@@ -40,14 +40,26 @@ Git does not copy the ignored `.env.just` into a new worktree, so builds there f
 
 Document what `just clean` removes. For a shared scratch disk, mark each owned run and hold a lock for its lifetime. Clean only marked, unlocked runs for the project. Verify repeat cleanup, concurrent sibling builds, and the resulting artifact. When storage fills, check free inodes as well as bytes on the failing path.
 
-When multiple parallel workers run heavy builds or test suites on the same Linux host, gate them with `wait-for-cpu` (`scripts/wait-for-cpu`, installed to `~/.local/bin/wait-for-cpu` via `just install-cpu-gate`). It measures average CPU utilization over `/proc/stat` for 15s (`--window`), and if utilization is at or above 85% (`--threshold`), polls every 30s (`--poll`) up to a bounded `--max-wait` (default 300s) before proceeding (or exits 124 with `--fail-on-timeout`). See [CPU-load gating for parallel builds](references/recipes.md#gate-parallel-builds-on-cpu-load-wait-for-cpu).
+When setting up or upgrading any repository to these build standards, add this justfile recipe and make `test`, `typecheck`, `check`, and `ci` depend on it. If the public typecheck recipe is language-suffixed, such as `typecheck-py`, that recipe depends on `_wait-cpu` as well. Keep each recipe's existing body and other dependencies. `just` runs `_wait-cpu` once per invocation even when several recipes list it.
+
+```just
+_wait-cpu:
+    @if command -v wait-for-cpu >/dev/null 2>&1; then wait-for-cpu; fi
+
+test *args: _wait-cpu
+typecheck: _wait-cpu
+check: _wait-cpu
+ci: _wait-cpu
+```
+
+If `wait-for-cpu` is absent from `PATH`, the recipe does nothing. That is the one missing-tool exception: other missing check tools still fail. `_wait-cpu` writes no files, so it can sit on `check`. Install `wait-for-cpu` from `scripts/wait-for-cpu` to `~/.local/bin/wait-for-cpu` with `just install-cpu-gate`. On Linux it averages CPU utilization from `/proc/stat` for 15s (`--window`). At or above 85% (`--threshold`) it polls every 30s (`--poll`) up to `--max-wait` (default 300s), then proceeds, or exits 124 with `--fail-on-timeout`. See [CPU-load gating for parallel builds](references/recipes.md#gate-parallel-builds-on-cpu-load-wait-for-cpu).
 
 For the optional pytest reminder, the hook matches only a recipe whose single parameter is variadic, such as `test *args:`. A recipe written `test target *args:` or `test +args:` gets no reminder. Place this comment immediately above that recipe in the root justfile. Just would list the comment as the recipe's description, so put the description in a `[doc]` attribute between the comment and the recipe:
 
 ```just
 # agent-practice-builds: pytest
 [doc("Run pytest. Pass options or paths.")]
-test *args:
+test *args: _wait-cpu
 ```
 
 Keep its existing recipe body. Verify a focused selector containing spaces reaches pytest intact. The installed plugin reads the mapping for direct pytest calls issued from the justfile directory. Contributors run the same recipes without installing a plugin.

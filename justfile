@@ -7,12 +7,16 @@ set positional-arguments
 default:
     @just --list --unsorted
 
+# Wait for spare CPU before test, typecheck, check, and ci. No-op if wait-for-cpu is missing.
+_wait-cpu:
+    @if command -v wait-for-cpu >/dev/null 2>&1; then wait-for-cpu; fi
+
 # Install this plugin for the selected hosts.
 install *args:
     @./install.sh "$@"
 
 # Exercise the plugin hook with each host's event format. Pass unittest names to select tests.
-test *args:
+test *args: _wait-cpu
     #!/bin/sh
     set -eu
     if [ "$#" -eq 0 ]; then set -- discover -s tests; fi
@@ -32,7 +36,7 @@ lint-py:
     uv run --locked ruff check --no-fix plugin scripts tests
 
 # Typecheck the hook and tests with basedpyright in strict mode.
-typecheck-py:
+typecheck-py: _wait-cpu
     uv run --locked basedpyright
 
 # Check justfile and TOML formatting.
@@ -133,10 +137,10 @@ agent-practice-sprawl *ARGS:
     @agent-practice-sprawl check --no-update "$@"
 
 # Run the shell, Python and config checks, tests, feature proofs, test audit and both repository checks.
-check: format-check-config lint lint-py lint-config typecheck-py test verify-features test-audit docs agent-practice-sprawl
+check: _wait-cpu format-check-config lint lint-py lint-config typecheck-py test verify-features test-audit docs agent-practice-sprawl
 
 # Full local and CI gate.
-ci: check
+ci: _wait-cpu check
 
 # Preview (--check) or upgrade locked Python dependencies (keep out of check; see upgrade-deps).
 upgrade-deps-py *args:

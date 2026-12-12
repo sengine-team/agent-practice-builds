@@ -36,7 +36,7 @@ Ask the installed agent to use `setup-strict-checks` from the target checkout. N
 
 ## Driving it
 
-- `setup-strict-checks` — Give the agent a mixed-language project. Expect shared recipes to call the language-specific checks.
+- `setup-strict-checks` — Give the agent a mixed-language project. Expect shared recipes to call the language-specific checks, and expect `_wait-cpu` on `test`, `typecheck`, `check`, and `ci`.
 - `strict-python-checks` — Provide a uv project. Expect Ruff and strict basedpyright checks.
 - `strict-typescript-checks` — Provide a TypeScript package. Expect recipes for ESLint and the TypeScript compiler.
 - `strict-js-checks` — Provide standalone `.js` files and an HTML page with an inline script. Expect oxlint, `node --check`, and `tsc --checkJs`.

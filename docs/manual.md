@@ -247,9 +247,23 @@ project. The recipe remains available when the hook is off.
 
 ## Gate parallel builds on CPU load
 
-When parallel workers run builds or test suites on the same Linux machine,
-use [wait-for-cpu](../scripts/wait-for-cpu) to hold new builds while CPU load
-is high. Install it to `~/.local/bin/wait-for-cpu` with `just install-cpu-gate`.
+When you set up or upgrade a repository to these build standards, add this
+justfile recipe:
+
+```just
+_wait-cpu:
+    @if command -v wait-for-cpu >/dev/null 2>&1; then wait-for-cpu; fi
+```
+
+Make `test`, `typecheck`, `check`, and `ci` depend on `_wait-cpu`. A
+language-suffixed public typecheck recipe, such as `typecheck-py`, depends on
+it too. The recipe runs [wait-for-cpu](../scripts/wait-for-cpu) when that
+command is on `PATH`, and it does nothing when the command is missing.
+`wait-for-cpu` reads Linux `/proc/stat`. If that file is unreadable, the
+recipe fails. From this checkout, `just install-cpu-gate` copies
+`scripts/wait-for-cpu` to the installed command at
+`~/.local/bin/wait-for-cpu`. Put `~/.local/bin` on `PATH` so `_wait-cpu` can
+run it. Parallel workers then hold new builds while CPU load is high.
 
 By default, `wait-for-cpu` averages CPU utilization from `/proc/stat` over
 15 seconds (`--window 15`). If utilization is at or above 85% (`--threshold 85`),

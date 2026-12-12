@@ -6,6 +6,16 @@ the project's tools, flags, working directories, and output paths.
 Pick a section for the tools in use. Merge its settings and recipes into the
 project's justfile. Keep the project's default recipe first.
 
+When setting up or upgrading a repository to these standards, merge this
+recipe first. Make `test`, `typecheck`, `check`, and `ci` depend on it.
+A language-suffixed public typecheck recipe, such as `typecheck-py`, depends
+on it too. If `wait-for-cpu` is absent from `PATH`, the recipe does nothing.
+
+```just
+_wait-cpu:
+    @if command -v wait-for-cpu >/dev/null 2>&1; then wait-for-cpu; fi
+```
+
 ## List recipes and forward focused tests
 
 Use a listing as the default when the project needs an entry point that
@@ -19,7 +29,7 @@ set positional-arguments
 default:
     @just --list --unsorted
 
-test *args:
+test *args: _wait-cpu
     python3 -m pytest "$@"
 ```
 
@@ -64,15 +74,15 @@ format-check:
 format:
     uv run --locked ruff format .
 
-typecheck:
+typecheck: _wait-cpu
     uv run --locked basedpyright
 
-test *args:
+test *args: _wait-cpu
     uv run --locked pytest "$@"
 
-check: format-check lint typecheck test
+check: _wait-cpu format-check lint typecheck test
 
-ci: check
+ci: _wait-cpu check
 ```
 
 Use `just lint` for diagnostics and `just lint-fix` to apply Ruff fixes.
@@ -114,16 +124,16 @@ format-check:
 format:
     npm run format
 
-typecheck:
+typecheck: _wait-cpu
     npm run typecheck
 
-test *args:
+test *args: _wait-cpu
     npm test -- "$@"
 
 build:
     npm run build
 
-check: format-check lint typecheck test
+check: _wait-cpu format-check lint typecheck test
 ```
 
 In a new checkout, bare `just` lists recipes and leaves installed modules in
@@ -158,7 +168,7 @@ format:
 lint:
     cargo clippy --workspace --all-targets --locked -- -D warnings
 
-test:
+test: _wait-cpu
     cargo test --workspace --locked
 
 build:
@@ -167,7 +177,7 @@ build:
 install:
     cargo install --path . --locked
 
-check: format-check lint test
+check: _wait-cpu format-check lint test
 ```
 
 Keep the project's crate or workspace scope and warning policy. Preserve
@@ -197,13 +207,13 @@ configure:
 build: configure
     cmake --build build
 
-test *args: build
+test *args: _wait-cpu build
     ctest --test-dir build --output-on-failure --no-tests=error "$@"
 
 install prefix: build
     cmake --install build --prefix "$1"
 
-check: test
+check: _wait-cpu test
 ```
 
 Run `just test -R smoke` to select tests by name. Use the install recipe
@@ -228,10 +238,10 @@ lint:
     shellcheck scripts/*.sh
     shellcheck --shell=bats tests/*.bats
 
-test:
+test: _wait-cpu
     bats tests
 
-check: format-check lint test
+check: _wait-cpu format-check lint test
 ```
 
 If the project already uses Agent Practice Docs or Agent Practice Sprawl, expose those operations
@@ -259,10 +269,10 @@ finds `qmllint`, lists files with `git ls-files`, and passes
 `-import` for local modules and host stubs, such as Quickshell `qs.*` stubs.
 
 ```just
-test-qml *args:
+test-qml *args: _wait-cpu
     QT_QPA_PLATFORM=offscreen "${QMLTESTRUNNER:-/usr/lib/qt6/bin/qmltestrunner}" -input tests/qml -import tests/qml/stubs "$@"
 
-check: lint-qml test-qml
+check: _wait-cpu lint-qml test-qml
 ```
 
 ## Lua projects with luac, luacheck, stylua, and lua-language-server
@@ -284,7 +294,7 @@ justfile directories.
 ```just
 set positional-arguments
 
-test-api *args:
+test-api *args: _wait-cpu
     just --justfile services/api/justfile test "$@"
 
 check-api:
@@ -293,7 +303,7 @@ check-api:
 check-web:
     just --justfile frontend/justfile check
 
-check: check-api check-web
+check: _wait-cpu check-api check-web
 ```
 
 Use `ci: check` when CI and the local gate run the same checks. If CI has a
@@ -548,19 +558,26 @@ Start inside `gui-sandbox` (never the live desktop session), point writable path
 
 ## Gate parallel builds on CPU load (`wait-for-cpu`)
 
-When several parallel workers compile or run tests on the same Linux host, gate heavy build recipes with `wait-for-cpu` so workers do not thrash CPU at the same time.
+When setting up or upgrading a repository, add `_wait-cpu` as a prerequisite of `test`, `typecheck`, `check`, and `ci`. Parallel workers then wait for spare CPU before those recipes run.
 
 Install `scripts/wait-for-cpu` to `~/.local/bin/wait-for-cpu` from this repository with `just install-cpu-gate`, or copy `scripts/wait-for-cpu` directly. The script reads Linux `/proc/stat`, measures average CPU utilization across `--window` seconds (default `15`), and when utilization is at or above `--threshold` percent (default `85`), polls every `--poll` seconds (default `30`) up to `--max-wait` seconds (default `300`) before proceeding.
-
-Use it either standalone before a build command or as a wrapper around a recipe command:
 
 ```just
 set shell := ["sh", "-eu", "-c"]
 set positional-arguments
 
-test *args:
-    wait-for-cpu --threshold 85 --window 15 --poll 30 --max-wait 300 -- cargo test "$@"
+_wait-cpu:
+    @if command -v wait-for-cpu >/dev/null 2>&1; then wait-for-cpu; fi
+
+test *args: _wait-cpu
+    cargo test "$@"
+
+typecheck: _wait-cpu
+check: _wait-cpu
+ci: _wait-cpu check
 ```
+
+`just` runs `_wait-cpu` once per invocation. If `wait-for-cpu` is absent from `PATH`, the recipe does nothing. You can still run `wait-for-cpu` standalone, or wrap one command with `wait-for-cpu -- <command>`.
 
 Supported flags:
 
