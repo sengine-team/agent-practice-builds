@@ -50,7 +50,7 @@ for more ways to wrap existing project commands.
 ## Add strict linters and typecheckers
 
 The plugin ships nineteen skills in this section. The `agent-practice-builds`
-skill finds and runs a project's existing checks. Twelve add strict linters,
+skill finds and runs a project's existing checks. Eleven add strict linters,
 formatters and typecheckers to a new project, or to an existing one without
 reformatting the whole tree.
 
@@ -64,8 +64,11 @@ repo-aware pre-PR review after deterministic checks pass. `upgrade-deps` wires
 safe on-demand dependency and tool upgrade recipes.
 
 Start with `setup-strict-checks`. It picks the language skills the project
-needs and wires their recipes into `just check` and `just ci`. Each language
-skill covers one toolchain:
+needs, loads `mutation-testing`, `fuzz-testing`, and `property-ui-testing` when
+the project needs them, wires the language-skill recipes into `just check` and
+`just ci`, and keeps `mutate-*`, `fuzz`, and `test-ui-properties` outside
+`just check` and `just test`.
+Each language skill covers one toolchain:
 
 - **Python**: `strict-python-checks` sets up strict Ruff and basedpyright with `typeCheckingMode = "strict"`, `reportUnannotatedClassAttribute`, `reportUnnecessaryTypeIgnoreComment`, `reportImplicitOverride` and `failOnWarnings`.
 - **TypeScript and JavaScript**: `strict-typescript-checks` sets up a strict `tsconfig.json` and a flat `eslint.config.mjs` with `typescript-eslint`, or ESLint for plain or Qt JavaScript.
@@ -79,8 +82,8 @@ skill covers one toolchain:
 - **Lua**: `strict-lua-checks` sets up `luac -p`, `luacheck` or `selene`, `stylua` and `lua-language-server --check` with declared host globals.
 - **Config files**: `strict-config-checks` checks the justfile, GitHub Actions workflows, Markdown, YAML, TOML and Dockerfiles.
 - **Mutation testing**: `mutation-testing` runs diff-scoped `mutate-*` recipes (kept outside `just check`) or targeted semantic mutants when writing or changing tests.
-- **Fuzz testing**: `fuzz-testing` wires a bounded `just fuzz` recipe that depends on `_wait-cpu`, writes corpora to scratch, and stays outside `just check` and `just test`. Minimized crash seeds are committed and replayed by the normal test recipe. Rust uses `cargo-fuzz` and `proptest`. C and C++ use libFuzzer with ASan and UBSan through a CMake preset. Python uses Hypothesis as a test-only MPL-2.0 dependency. Atheris 3.1.0 is documented for CPython 3.11 through 3.14, not 3.15. The 3.1.0 wheels on PyPI are CPython 3.12, 3.13, and 3.14, so Atheris is not the default. TypeScript and JavaScript use `fast-check`. `jazzer.js` is only an opt-in parser fuzzer pinned at 4.0.0, because upstream open-source maintenance stopped there.
-- **Property UI testing**: `property-ui-testing` explores random valid UI action sequences against core invariants. It uses a bounded `just test-ui-properties` recipe that depends on `_wait-cpu`, writes traces, screenshots, and seeds under scratch, and enforces a step cap, a run cap, and a time cap. Keep that recipe outside `just check` and `just test`. Shrink each failure to a committed replay test. Named user journeys stay with `verify-user-flow`.
+- **Fuzz testing**: `fuzz-testing` wires a bounded `just fuzz` recipe that depends on `_wait-cpu` and stays outside `just check` and `just test`. Enforce a time cap, an iteration cap, or both. A recipe with no cap is incomplete. When `BUILD_SCRATCH_ROOT` is set, the recipe re-executes through the scratch wrapper so `TMPDIR` is the private run directory, then writes corpora, crash artifacts, and sanitizer output there. An empty `BUILD_SCRATCH_ROOT` fails the recipe. Otherwise it uses the recipe temp path. Do not write the live corpus into the source tree. Campaign tests stay out of the normal test recipe. Minimized crash seeds are committed and replayed by the normal test recipe under a per-input timeout, so a hang seed fails instead of stalling `just test`. After a fix, `just test` must fail on that seed before the fix and pass after it. A missing fuzzer fails with an install message. Hypothesis, `fast-check`, Radamsa, Schemathesis, CLI, and MCP recipes also fail with an install message when `timeout` is missing. Rust uses `cargo-fuzz`, `proptest`, or Bolero. C and C++ use libFuzzer with ASan and UBSan through a CMake preset, or Google FuzzTest. Go uses native `go test -fuzz` and commits seeds under `testdata/fuzz/`. Uninstrumentable compiled binaries can use AFL++ or Radamsa. AFL++ finds crashes. Radamsa checks CLI exit codes. AFL++ as a combined `afl-fuzz` program is AGPL-3.0-or-later. OpenAPI, GraphQL, and gRPC APIs use Schemathesis. JSON Schema describes the payloads inside those documents. A standalone JSON Schema file is not a Schemathesis location. CLI campaigns check exit codes, SIGPIPE, and timeouts with `CLI_FUZZ_MCP` unset. When the CLI implements `--json`, those campaigns also check `--json` schema and round-trips. MCP campaigns send only JSON-RPC on stdin, skip `--json`, and check JSON-RPC stdout purity with `CLI_FUZZ_MCP=1`. Those MCP campaigns also fail on crash exits, non-SIGPIPE signal deaths, and hangs. Python uses Hypothesis as a test-only MPL-2.0 dependency. Atheris 3.1.0 is documented for CPython 3.11 through 3.14, not 3.15. The 3.1.0 wheels on PyPI are CPython 3.12, 3.13, and 3.14, so Atheris is not the default. TypeScript and JavaScript use `fast-check`. `jazzer.js` is only an opt-in parser fuzzer pinned at 4.0.0, because upstream open-source maintenance stopped there.
+- **Property UI testing**: `property-ui-testing` explores random valid UI action sequences against core invariants on web, desktop, and terminal UIs. It uses a bounded `just test-ui-properties` recipe that depends on `_wait-cpu`. When `BUILD_SCRATCH_ROOT` is set, the recipe re-executes through the scratch wrapper first so `TMPDIR` is the private run directory. It then writes traces, screenshots, and seeds under `$UI_PROPERTY_OUT` (default `$TMPDIR/ui-properties`, or `/tmp/ui-properties` when `TMPDIR` is empty) and enforces a step cap, a run cap, and a time cap. Fail when a cap is empty or not a positive integer. The recipe probes `timeout` and wraps the runner in `timeout --kill-after=5s` with a duration longer than the time cap. A missing `timeout` or other required UI tool fails with an install message. An empty `BUILD_SCRATCH_ROOT` fails the recipe. Keep that recipe outside `just check` and `just test`. Web UI campaigns use `fast-check` with Playwright, or Bombadil over CDP. TUI campaigns use in-process backends for fast model checks, then a real PTY and a virtual terminal for the compiled binary, including Bombadil, ratatui, Textual, Bubble Tea, and Ink drivers. Desktop Qt runs use offscreen plus accessibility, or `gui-sandbox` when a compositor is required. `gui-sandbox` also covers GTK and compositor TUI runs. Desktop campaigns check AT-SPI2 names, roles, and modal focus. Shrink each failure to a committed replay test. `just test` reruns that sequence under a timeout, so a hung sequence fails instead of stalling. Confirm `just test` fails on that replay before the fix and passes after it. Named user journeys stay with `verify-user-flow`.
 - **Test cleanup**: `test-cleanup` splits oversized test files along module boundaries, checks test doubles against their contracts, and compares collected cases and repeats sampled faults before and after cleanup.
 - **Local code review**: `local-code-review` runs a tiered (`fast` -> `standard` -> `deep`, plus opt-in `frontier` at elevated reasoning effort), two-stage, repo-aware pre-PR review with base-branch rule pinning, `Important`/`Nit`/`Pre-existing` tags, and a bounded incremental re-review loop.
 - **Dependency upgrades**: `upgrade-deps` wires on-demand `just upgrade-deps` recipes (with `--check` preview and clean-tree guards, kept outside `just check`) for `uv`, `npm`, `cargo`, and `mise`. Two versions of one dependency are allowed only during a migration that names its end date.
@@ -262,7 +265,7 @@ _wait-cpu:
     @if command -v wait-for-cpu >/dev/null 2>&1; then wait-for-cpu; fi
 ```
 
-Make `test`, `typecheck`, `check`, and `ci` depend on `_wait-cpu`. A
+Make `test`, `typecheck`, `check`, and `ci` depend on `_wait-cpu`. When the justfile has `fuzz` or `test-ui-properties`, those recipes depend on `_wait-cpu` too. A
 language-suffixed public typecheck recipe, such as `typecheck-py`, depends on
 it too. The recipe runs [wait-for-cpu](../scripts/wait-for-cpu) when that
 command is on `PATH`, and it does nothing when the command is missing.

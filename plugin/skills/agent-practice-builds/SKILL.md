@@ -24,9 +24,9 @@ To add strict linters, formatters, or typecheckers, or to tighten existing ones,
 
 When writing or changing tests for behavioral logic, use `mutation-testing` to run diff-scoped mutation testing (or targeted semantic mutants when no tool is configured) so the new tests are proven to detect bugs rather than merely execute lines.
 
-When a parser, decoder, or unsafe boundary needs generated inputs, use `fuzz-testing` to add a bounded `just fuzz` recipe kept outside `just check` and `just test`, and to replay minimized crash seeds in the normal test recipe.
+When a parser, decoder, CLI, MCP/stdio server, or unsafe boundary needs generated inputs, use `fuzz-testing` to add a bounded `just fuzz` recipe kept outside `just check` and `just test`, and to replay minimized crash seeds in the normal test recipe.
 
-When a web, desktop, or terminal UI needs random valid action sequences to find invariant violations, use `property-ui-testing`. Keep that work on the bounded `just test-ui-properties` recipe. That recipe depends on `_wait-cpu` and stays outside `just check` and `just test`.
+When a web, desktop, or terminal UI needs random valid action sequences to find invariant violations, use `property-ui-testing`. Keep that work on the bounded `just test-ui-properties` recipe. That recipe depends on `_wait-cpu` and stays outside `just check` and `just test`. Web UI runs use Playwright or Bombadil. TUI runs use a PTY and virtual terminal. Desktop Qt runs use offscreen plus accessibility, or `gui-sandbox` when a compositor is required. `gui-sandbox` also covers GTK and compositor TUI runs.
 
 When cleaning up, splitting, or deleting tests, use `test-cleanup` to compare collected cases and verify that retained tests still detect the sampled faults.
 
@@ -44,7 +44,7 @@ Git does not copy the ignored `.env.just` into a new worktree, so builds there f
 
 Document what `just clean` removes. For a shared scratch disk, mark each owned run and hold a lock for its lifetime. Clean only marked, unlocked runs for the project. Verify repeat cleanup, concurrent sibling builds, and the resulting artifact. When storage fills, check free inodes as well as bytes on the failing path.
 
-When setting up or upgrading any repository to these build standards, add this justfile recipe and make `test`, `typecheck`, `check`, and `ci` depend on it. If the public typecheck recipe is language-suffixed, such as `typecheck-py`, that recipe depends on `_wait-cpu` as well. When the justfile has `test-ui-properties`, that recipe depends on `_wait-cpu` too. Keep each recipe's existing body and other dependencies. `just` runs `_wait-cpu` once per invocation even when several recipes list it.
+When setting up or upgrading any repository to these build standards, add this justfile recipe and make `test`, `typecheck`, `check`, and `ci` depend on it. If the public typecheck recipe is language-suffixed, such as `typecheck-py`, that recipe depends on `_wait-cpu` as well. When the justfile has `fuzz` or `test-ui-properties`, those recipes depend on `_wait-cpu` too. Keep each recipe's existing body and other dependencies. `just` runs `_wait-cpu` once per invocation even when several recipes list it.
 
 ```just
 _wait-cpu:
@@ -54,6 +54,7 @@ test *args: _wait-cpu
 typecheck: _wait-cpu
 check: _wait-cpu
 ci: _wait-cpu
+fuzz *args: _wait-cpu
 test-ui-properties *args: _wait-cpu
 ```
 

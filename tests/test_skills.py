@@ -65,6 +65,9 @@ class SkillPackageTests(unittest.TestCase):
                         self.assertNotIn("just ci", text, f"{path}: only the router and entry skills may mention 'just ci'")
                     if skill.name.startswith("strict-"):
                         self.assertIsNone(SET_SHELL_RE.search(text), f"{path}: language skills must not contain 'set shell :='")
+                    need = {"fuzz-testing": ("Bolero", "FuzzTest", "Schemathesis", "SIGPIPE", "JSON-RPC"), "property-ui-testing": ("Bombadil", "SIGWINCH", "AT-SPI2", "QT_QPA_PLATFORM")}.get(skill.name)
+                    if need:
+                        self.assertTrue(all(term in text for term in need), f"{path}: missing required coverage terms")
 
     def test_skill_references(self) -> None:
         strict = [skill.name for skill in skill_dirs() if skill.name.startswith("strict-")]
@@ -82,7 +85,7 @@ class SkillPackageTests(unittest.TestCase):
             with self.subTest(skill=name):
                 self.assertIn("_wait-cpu:", text, f"{name}: missing _wait-cpu recipe")
                 self.assertIn(body, text, f"{name}: missing wait-for-cpu no-op body")
-                for recipe in ("test", "typecheck", "check", "ci"):
+                for recipe in ("test", "typecheck", "check", "ci", *(("fuzz", "test-ui-properties") if name == ENTRY else ())):
                     deps = [tok for line in text.splitlines() if re.match(rf"^{recipe}(?:\s+[^:#]*)?:", line) for tok in line.split(":", 1)[1].split("#", 1)[0].split()]
                     self.assertIn("_wait-cpu", deps, f"{name}: {recipe} must depend on _wait-cpu")
 
@@ -92,12 +95,9 @@ class SkillPackageTests(unittest.TestCase):
 
     def test_install_doc_component_count(self) -> None:
         path = REPO_ROOT / "docs/install.md"
-        text = path.read_text(encoding="utf-8")
-        matches = COMPONENTS_RE.findall(text)
+        matches = COMPONENTS_RE.findall(path.read_text(encoding="utf-8"))
         self.assertTrue(matches, f"{path}: missing 'Components: N skills'")
-        count = len(skill_dirs())
-        for found in matches:
-            self.assertEqual(int(found), count, f"{path}: 'Components: {found} skills' but {count} skill directories")
+        self.assertEqual({int(found) for found in matches}, {len(skill_dirs())}, f"{path}: Components count mismatch")
 
     def test_markdown_shell_blocks_and_relative_links(self) -> None:
         for md in sorted(SKILLS_DIR.rglob("*.md")):

@@ -11,12 +11,12 @@ Agent Practice Builds helps coding agents find, configure and run a project's ve
 The skills live under `plugin/skills/`:
 
 - `agent-practice-builds` finds a project's checks, puts them behind `just` recipes and hands verification to an implementer.
-- `setup-strict-checks` picks the strict-check skills a project needs and wires their recipes into `just check` and `just ci`.
+- `setup-strict-checks` picks the strict-check skills a project needs, loads `mutation-testing`, `fuzz-testing`, and `property-ui-testing` when the project needs them, wires the language-skill recipes into `just check` and `just ci`, and keeps `mutate-*`, `fuzz`, and `test-ui-properties` outside `just check` and `just test`.
 - `strict-python-checks`, `strict-typescript-checks`, `strict-js-checks`, `strict-html-checks`, `strict-css-checks`, `strict-cpp-checks`, `strict-rust-checks`, `strict-shell-checks`, `strict-qml-checks` and `strict-lua-checks` each set up the strict linters, formatters and typecheckers for one language.
 - `strict-config-checks` sets up checks for the justfile, GitHub Actions workflows, Markdown, YAML, TOML and Dockerfiles.
 - `mutation-testing` guides diff-scoped mutation testing when writing or changing tests, with optional `mutate-*` recipes kept outside `just check`.
-- `fuzz-testing` guides bounded fuzzing of parsers, decoders, and unsafe boundaries, with a `just fuzz` recipe kept outside `just check` and `just test`, and with minimized crash seeds replayed by the normal test recipe.
-- `property-ui-testing` explores random valid UI action sequences against core invariants, with a bounded `just test-ui-properties` recipe kept outside `just check` and `just test`.
+- `fuzz-testing` guides bounded fuzzing of parsers, decoders, CLIs, MCP/stdio servers, OpenAPI, GraphQL, and gRPC APIs, and unsafe boundaries, with a `just fuzz` recipe kept outside `just check` and `just test`. Each minimized crash seed is committed, then replayed by the normal test recipe.
+- `property-ui-testing` explores random valid UI action sequences against core invariants on web, desktop, and terminal UIs, including TUI PTY runs and desktop accessibility checks, with a bounded `just test-ui-properties` recipe kept outside `just check` and `just test`. Desktop Qt runs use offscreen plus accessibility, or `gui-sandbox` when a compositor is required. `gui-sandbox` also covers GTK and TUI runs that need a compositor. Each shrunk failure is committed, then replayed by the normal test recipe.
 - `test-cleanup` groups tests by behavior, compares collected cases and checks that retained tests still detect faults caught before cleanup.
 - `local-code-review` runs a two-stage, repo-aware pre-PR code review with base-branch rule pinning and a bounded incremental fix-and-re-review loop.
 - `upgrade-deps` wires on-demand `just upgrade-deps` recipes (kept outside `just check`) for previewing outdated packages and upgrading lockfiles and pinned tools safely.

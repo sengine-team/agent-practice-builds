@@ -28,9 +28,10 @@ Add strict linters, formatters, and typecheckers to the build gate. Contributors
 - Lua (luacheck or selene, StyLua, lua-language-server, `luac`): `strict-lua-checks`
 - Justfiles, GitHub Actions, Markdown, YAML, TOML, Dockerfiles: `strict-config-checks`
 - Mutation testing (diff-scoped `mutate-*` recipes and the test-authoring mutation loop): `mutation-testing`
-- Fuzz testing (bounded `just fuzz` recipes and crash-seed replay in `just test`): `fuzz-testing`
+- Fuzz testing (bounded `just fuzz` recipes, CLI and MCP/stdio process fuzzing, and crash-seed replay in `just test`): `fuzz-testing`
+- Property UI testing (bounded `just test-ui-properties` recipes, TUI PTY runs, and desktop accessibility checks): `property-ui-testing`
 
-Most repositories need `strict-config-checks` as well as their language skills. Keep `mutate-*` and `fuzz` recipes outside `check` so the fast gate stays fast; agents run them when writing or changing tests, or when a parser or decoder needs generated inputs.
+Most repositories need `strict-config-checks` as well as their language skills. Keep `mutate-*`, `fuzz`, and `test-ui-properties` recipes outside `check` and `test` so the fast gate stays fast; agents run them when writing or changing tests, when a parser or decoder needs generated inputs, or when a UI needs random invariant checks.
 
 ## 3. Justfile conventions
 
@@ -52,7 +53,7 @@ Every language skill follows these rules.
 - **Check recipes never write files.** `lint-*` reports diagnostics, `format-check-*` reports formatting, and `typecheck-*` runs the typechecker. Mutating helpers such as `lint-fix-py` and `format-py` stay out of `check` and `ci`.
 - **File lists come from `git ls-files`** with a pattern, so ignored, generated, and untracked files stay out. A language recipe fails when the list is empty, so a typo cannot pass silently. Config recipes are the exception: no matching files means nothing to check.
 - **A missing tool fails** with a clear message, such as `install shfmt`. Never skip a check because its tool is absent.
-- **`_wait-cpu` is mandatory** whenever this skill sets up or upgrades a repository. Add the recipe below. Make `test`, `typecheck`, `check`, and `ci` depend on it. A language-suffixed public typecheck recipe, such as `typecheck-py`, depends on it too. If `wait-for-cpu` is absent from `PATH`, the recipe does nothing. That is the only missing-tool exception. `_wait-cpu` writes no files.
+- **`_wait-cpu` is mandatory** whenever this skill sets up or upgrades a repository. Add the recipe below. Make `test`, `typecheck`, `check`, and `ci` depend on it. A language-suffixed public typecheck recipe, such as `typecheck-py`, depends on it too. When the justfile has `fuzz` or `test-ui-properties`, those recipes depend on `_wait-cpu` as well. If `wait-for-cpu` is absent from `PATH`, the recipe does nothing. That is the only missing-tool exception. `_wait-cpu` writes no files.
 
   ```just
   _wait-cpu:
