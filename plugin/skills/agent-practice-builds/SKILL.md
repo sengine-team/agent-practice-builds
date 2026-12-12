@@ -64,6 +64,35 @@ test *args: _wait-cpu
 
 Keep its existing recipe body. Verify a focused selector containing spaces reaches pytest intact. The installed plugin reads the mapping for direct pytest calls issued from the justfile directory. Contributors run the same recipes without installing a plugin.
 
+## Sidecar build path
+
+Use a sidecar when you build and test a third-party or unowned app. Keep the Builds files in a companion directory beside the upstream checkout. The sidecar is the working directory for Builds recipes. `APP_ROOT` names the upstream checkout those recipes exercise. Leave the upstream git tree unchanged: `git -C "$APP_ROOT" status --porcelain` stays empty after the gate.
+
+The sidecar holds the files Builds already expects in a project we own:
+
+- A justfile that sets `APP_ROOT`, includes `_wait-cpu`, and routes heavy commands through `BUILD_SCRATCH_ROOT` and the existing scratch wrapper so compiler output and test temp files stay outside `APP_ROOT`. Copy that wrapper into the sidecar when the upstream checkout does not already provide it.
+- Strict-check overlays for the languages and configs the sidecar gate runs. Pass those overlay paths to the tools while reading source from `APP_ROOT`.
+- `docs/features/` and `.agents/skills/verify-app/SKILL.md` that describe the upstream app.
+
+```just
+APP_ROOT := env("APP_ROOT", "../vendor-app")
+
+_wait-cpu:
+    @if command -v wait-for-cpu >/dev/null 2>&1; then wait-for-cpu; fi
+
+test *args: _wait-cpu
+    #!/bin/sh
+    set -eu
+    [ -n "${APP_ROOT-}" ] || { echo "missing APP_ROOT" >&2; exit 1; }
+    [ -d "$APP_ROOT" ] || { echo "APP_ROOT is not a directory: $APP_ROOT" >&2; exit 1; }
+    exec scripts/with-build-scratch sh -c 'cd "$APP_ROOT" && python3 -m pytest "$@"' sh "$@"
+
+check: _wait-cpu test
+ci: _wait-cpu check
+```
+
+Keep the upstream project's native commands in those recipe bodies. Run `just ci` from the sidecar, or `just --justfile <sidecar>/justfile ci`. A missing sidecar justfile, a missing `APP_ROOT`, or an `APP_ROOT` that is not a directory fails with a named error. A repository that already owns its justfile keeps the in-repo layout when no sidecar is configured.
+
 ## Decide what belongs in the build interface
 
 The [worked cases](references/recipes.md#worked-build-decisions) show how to

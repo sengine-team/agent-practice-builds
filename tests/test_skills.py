@@ -86,6 +86,10 @@ class SkillPackageTests(unittest.TestCase):
                     deps = [tok for line in text.splitlines() if re.match(rf"^{recipe}(?:\s+[^:#]*)?:", line) for tok in line.split(":", 1)[1].split("#", 1)[0].split()]
                     self.assertIn("_wait-cpu", deps, f"{name}: {recipe} must depend on _wait-cpu")
 
+    def test_sidecar_build_path_in_entry_skill(self) -> None:
+        text = (SKILLS_DIR / ENTRY / "SKILL.md").read_text(encoding="utf-8")
+        self.assertTrue(all(n in text for n in ("## Sidecar build path", "APP_ROOT", "BUILD_SCRATCH_ROOT", "docs/features", "verify-app", "unowned")), "entry skill missing sidecar build path terms")
+
     def test_install_doc_component_count(self) -> None:
         path = REPO_ROOT / "docs/install.md"
         text = path.read_text(encoding="utf-8")
