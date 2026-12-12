@@ -124,6 +124,16 @@ owns = "Compare CLI help and just recipes with feature docs."
 capabilities = ["subprocess"]
 
 [[module]]
+name = "clean-scratch"
+paths = ["scripts/clean_scratch.py"]
+tests = ["tests/test_clean_scratch.py"]
+budget_lines = 795
+reason = "Budget matches the 795 measured lines for the new helper and its tests."
+owns = "Reclaim stale temp and scratch directories from optional host.toml settings."
+capabilities = []
+consumers = []
+
+[[module]]
 name = "tests"
 paths = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*"]
 budget_lines = 330

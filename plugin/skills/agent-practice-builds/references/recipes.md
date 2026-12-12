@@ -560,7 +560,7 @@ Start inside `gui-sandbox` (never the live desktop session), point writable path
 
 When setting up or upgrading a repository, add `_wait-cpu` as a prerequisite of `test`, `typecheck`, `check`, and `ci`. Parallel workers then wait for spare CPU before those recipes run.
 
-Install `scripts/wait-for-cpu` to `~/.local/bin/wait-for-cpu` from this repository with `just install-cpu-gate`, or copy `scripts/wait-for-cpu` directly. The script reads Linux `/proc/stat`, measures average CPU utilization across `--window` seconds (default `15`), and when utilization is at or above `--threshold` percent (default `85`), polls every `--poll` seconds (default `30`) up to `--max-wait` seconds (default `300`) before proceeding.
+Install `scripts/wait-for-cpu` to `~/.local/bin/wait-for-cpu` from this repository with `just install-cpu-gate`, or copy `scripts/wait-for-cpu` directly. That recipe also installs `clean-scratch` and `clean_scratch.py` beside it. `./install.sh` does the same. The script reads Linux `/proc/stat`, measures average CPU utilization across `--window` seconds (default `15`), and when utilization is at or above `--threshold` percent (default `85`), polls every `--poll` seconds (default `30`) up to `--max-wait` seconds (default `300`) before proceeding.
 
 ```just
 set shell := ["sh", "-eu", "-c"]

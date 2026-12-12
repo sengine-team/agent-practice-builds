@@ -1,7 +1,7 @@
 ---
 kind: feature
 status: active
-last_verified: 2026-12-11
+last_verified: 2026-12-12
 actors: [human, llm]
 surfaces: [cli]
 ---
@@ -21,6 +21,7 @@ surfaces: [cli]
 - `feat.scratch-clean` (`human` / `cli`) Reclaim completed project runs.
 - `feat.worktree-settings` (`human` / `cli`) Copy scratch settings into new Git worktrees.
 - `feat.cpu-wait` (`llm` / `cli`) Wait for CPU capacity before running a command.
+- `feat.clean-scratch` (`human` / `cli`) Reclaim stale temp and scratch directories from optional `host.toml` settings.
 - `feat.verify-features` (`human` / `cli`) Run deterministic fenced shell proof blocks from `docs/features/*.md` in isolated scratch directories while separating manual/judgment checks.
 - `feat.test-audit` (`llm` / `cli`) Scan Python, Bash, TypeScript/JavaScript, and Rust test files statically for monolithic files, assertionless tests, sleep flakiness, and tautological assertions.
 
@@ -70,6 +71,29 @@ git worktree add -q --detach "$SCRATCH_DIR/linked" HEAD
 cmp .env.just "$SCRATCH_DIR/linked/.env.just"
 ```
 
+- Run `scripts/clean-scratch` to preview stale temp and scratch cleanup. The command reads optional `${XDG_CONFIG_HOME:-$HOME/.config}/agent-practice/host.toml`. `[fast_tmp]` may set `path`, `byte_watermark_pct`, `inode_watermark_pct` and `max_age_hours` (default 24). `[disk_scratch]` may set `path`, `max_age_days` (default 7) and `max_size_gb`. A configured `path` must already be a directory. Missing paths fall back to `TMPDIR` and `BUILD_SCRATCH_ROOT` when those variables name directories. Eligible children include files and directories. The default is `--dry-run`. Pass `--apply` to delete, `--json` for a machine report of reclaimed bytes and inodes, and `--config` to name another host file. Cleanup skips a directory whose lock PID is still alive, whose flock is busy, or that still has a live Unix socket, and it removes leftover lock or socket files whose owner process is gone. If a watermark or size limit is still exceeded after age cleanup, it removes the oldest remaining eligible children until usage is back under the limit.
+
+```sh verify feat.clean-scratch
+mkdir "$SCRATCH_DIR/fast" "$SCRATCH_DIR/disk" "$SCRATCH_DIR/fast/stale"
+printf 'old\n' > "$SCRATCH_DIR/fast/stale/data"
+python3 -c 'import os, sys, time; stamp = time.time() - 7200
+for path in sys.argv[1:]:
+    os.utime(path, (stamp, stamp))' "$SCRATCH_DIR/fast/stale" "$SCRATCH_DIR/fast/stale/data"
+cat > "$SCRATCH_DIR/host.toml" <<EOF
+[fast_tmp]
+path = "$SCRATCH_DIR/fast"
+max_age_hours = 1
+[disk_scratch]
+path = "$SCRATCH_DIR/disk"
+max_age_days = 1
+EOF
+python3 -B "$REPO_ROOT/scripts/clean_scratch.py" --config "$SCRATCH_DIR/host.toml" --json > "$EVIDENCE_DIR/clean.json"
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["dry_run"] is True and d["reclaimed_bytes"] >= 0' "$EVIDENCE_DIR/clean.json"
+test -d "$SCRATCH_DIR/fast/stale"
+python3 -B "$REPO_ROOT/scripts/clean_scratch.py" --config "$SCRATCH_DIR/host.toml" --apply --json > "$EVIDENCE_DIR/clean-apply.json"
+test ! -e "$SCRATCH_DIR/fast/stale"
+```
+
 - Run `scripts/wait-for-cpu` against controlled `/proc/stat` samples or `--window 1 -- true` on Linux.
 
 ```sh verify feat.cpu-wait
@@ -96,4 +120,5 @@ python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); assert d["summar
 
 Without a configured scratch root the wrapper runs the command with its existing environment.
 The CPU gate proceeds after its wait limit unless you pass `--fail-on-timeout`.
+`clean-scratch` writes nothing unless `--apply` is set. A missing `host.toml` is valid: the command then uses `TMPDIR` and `BUILD_SCRATCH_ROOT` when those variables name directories.
 The installer tests use substitutes for all four host CLIs in disposable homes. They exercise installation, updates from a changed checkout and uninstallation.

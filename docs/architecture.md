@@ -6,7 +6,7 @@ last_verified: 2026-12-12
 
 # Agent Practice Builds architecture
 
-Agent Practice Builds helps coding agents find, configure and run a project's verification commands through `just` recipes. It ships 26 skills and an optional hook that suggests the annotated pytest recipe. The repository also provides four POSIX shell scripts. Two manage scratch directories, one copies scratch settings into new Git worktrees, and one waits for CPU load to drop before a build.
+Agent Practice Builds helps coding agents find, configure and run a project's verification commands through `just` recipes. It ships 26 skills and an optional hook that suggests the annotated pytest recipe. The repository also provides five POSIX shell scripts. Two manage scratch directories, one copies scratch settings into new Git worktrees, one waits for CPU load to drop before a build, and one reclaims stale temp and scratch directories.
 
 The skills live under `plugin/skills/`:
 
@@ -51,7 +51,7 @@ The `test` recipe runs every test file inside the scratch wrapper:
 - `tests/test_wait_for_cpu.py` tests the CPU gate with controlled load samples.
 - `tests/test_worktree_hook.py` checks that a new worktree receives the scratch setting. `tests/test_worktree_hook_guards.py` checks the cases that copy nothing. Both use `tests/worktree_fixture.py`.
 
-`lint` runs shfmt and ShellCheck over `install.sh` and the four scripts. `lint-py` runs Ruff over `plugin/` and `tests/`, and `typecheck-py` runs basedpyright in strict mode. [pyproject.toml](../pyproject.toml) holds these development tools plus `pytest` and `mutmut` (used by optional `just mutate-py`), locked in `uv.lock`. It checks the hook against Python 3.10, the floor in the install guide, and the tests against 3.12. The code keeps its own line wrapping: `ruff format` would push the hook past its Sprawl budget. `format-check-config` checks the justfile with `just --fmt` and the TOML files with taplo. `lint-config` runs markdownlint-cli2 over the Markdown files, `taplo lint` over the TOML files, and `yamllint --strict` over YAML files. These two recipes are the ones `strict-config-checks` teaches, so this repository runs its own config advice. [mise.toml](../mise.toml) pins each tool's version. `.taplo.toml` keeps the one-line arrays the companion tools write, and `.markdownlint-cli2.yaml` turns off only line length. `clean` runs the cleaner. `install-worktree-hook` stores the post-checkout hook in the checkout's own git config, so git runs `copy-build-scratch-env` after each `git worktree add`.
+`lint` runs shfmt and ShellCheck over `install.sh` and the five scripts. `lint-py` runs Ruff over `plugin/`, `scripts/` and `tests/`, and `typecheck-py` runs basedpyright in strict mode. [pyproject.toml](../pyproject.toml) holds these development tools plus `pytest` and `mutmut` (used by optional `just mutate-py`), locked in `uv.lock`. It checks the hook against Python 3.10, the floor in the install guide, and the tests against 3.12. The code keeps its own line wrapping: `ruff format` would push the hook past its Sprawl budget. `format-check-config` checks the justfile with `just --fmt` and the TOML files with taplo. `lint-config` runs markdownlint-cli2 over the Markdown files, `taplo lint` over the TOML files, and `yamllint --strict` over YAML files. These two recipes are the ones `strict-config-checks` teaches, so this repository runs its own config advice. [mise.toml](../mise.toml) pins each tool's version. `.taplo.toml` keeps the one-line arrays the companion tools write, and `.markdownlint-cli2.yaml` turns off only line length. `clean` runs the cleaner. `install-worktree-hook` stores the post-checkout hook in the checkout's own git config, so git runs `copy-build-scratch-env` after each `git worktree add`.
 
 ## How the hook decides whether to suggest a recipe
 
@@ -108,6 +108,8 @@ The cleaner removes a run directory only when every check passes:
 A busy lock, a stray entry or another project's marker means the cleaner skips that directory. This is how cleaning `acme` leaves runs from `acme.api` in place. Unexpected failures from `flock`, `cmp` or `rm` stop the cleaner with that command's status.
 
 The cleaner first checks its one argument, the project name, and exits 2 if it is missing, empty or contains `/`. After that check, an unset `BUILD_SCRATCH_ROOT` means it exits 0 without touching anything. The picture follows [scripts/clean-build-scratch](../scripts/clean-build-scratch).
+
+`clean-scratch` is a separate host helper. It reads optional `host.toml` settings and the `TMPDIR` and `BUILD_SCRATCH_ROOT` fallbacks, then reclaims stale temp and scratch directories. It defaults to a dry run and deletes only with `--apply`.
 
 ## How install.sh stages one tree and registers each host
 

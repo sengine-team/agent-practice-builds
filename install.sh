@@ -125,6 +125,7 @@ if "$dry"; then
 			;;
 		esac
 	done
+	printf 'Install wait-for-cpu and clean-scratch in %s\n' "${HOME}/.local/bin"
 	exit 0
 fi
 
@@ -262,6 +263,21 @@ local_host() {
 	verify_count "$count_filter"
 }
 
+install_helpers() {
+	root=$(CDPATH='' cd -P "$(dirname "$0")" && pwd -P)
+	dest=${HOME}/.local/bin
+	[ -f "$root/scripts/wait-for-cpu" ] && [ -f "$root/scripts/clean-scratch" ] &&
+		[ -f "$root/scripts/clean_scratch.py" ] || return 0
+	command -v python3 >/dev/null || fail 'Missing python3'
+	mkdir -p "$dest"
+	cp "$root/scripts/wait-for-cpu" "$dest/wait-for-cpu"
+	cp "$root/scripts/clean-scratch" "$dest/clean-scratch"
+	cp "$root/scripts/clean_scratch.py" "$dest/clean_scratch.py"
+	python3 -c 'import os, sys
+for path in sys.argv[1:]:
+    os.chmod(path, 0o755)' "$dest/wait-for-cpu" "$dest/clean-scratch" "$dest/clean_scratch.py"
+}
+
 if "$uninstall" && [ -z "$selected" ]; then exit 0; fi
 for tool in flock jq; do command -v "$tool" >/dev/null || fail "Missing $tool"; done
 work=
@@ -287,3 +303,4 @@ for host in $selected; do
 	grok | agy) local_host 9>&- ;;
 	esac
 done
+if ! "$uninstall"; then install_helpers; fi

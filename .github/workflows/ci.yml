@@ -115,12 +115,14 @@ jobs:
           shellcheck -s sh \
             install.sh \
             scripts/clean-build-scratch \
+            scripts/clean-scratch \
             scripts/copy-build-scratch-env \
             scripts/with-build-scratch \
             scripts/wait-for-cpu
           shfmt -ln posix -d \
             install.sh \
             scripts/clean-build-scratch \
+            scripts/clean-scratch \
             scripts/copy-build-scratch-env \
             scripts/with-build-scratch \
             scripts/wait-for-cpu
@@ -132,6 +134,7 @@ jobs:
             # Skip install.sh, /bin/sh, and the eslint shim.
             for pattern in \
               test_audit_tests.py \
+              test_clean_scratch.py \
               test_hook.py \
               test_remind_unit.py \
               test_skills.py \

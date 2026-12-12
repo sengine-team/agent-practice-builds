@@ -255,6 +255,48 @@ call's working directory. Check that the annotation is flush left and sits
 directly above the variadic recipe. Remove the annotation to opt out for the
 project. The recipe remains available when the hook is off.
 
+## Reclaim stale temp and scratch directories
+
+`clean-scratch` reclaims stale temporary and scratch files and directories.
+From this checkout, run `scripts/clean-scratch`. `./install.sh` and
+`just install-cpu-gate` copy `wait-for-cpu`, `clean-scratch` and
+`clean_scratch.py` into the user command directory `~/.local/bin`. Put that
+directory on `PATH` to run `clean-scratch` by name.
+
+The command reads optional local settings from
+`${XDG_CONFIG_HOME:-$HOME/.config}/agent-practice/host.toml`. A missing file is
+valid. Paths in that file stay on the machine that owns them. The shared
+tooling never hardcodes a host path. A configured `path` must already be an
+accessible directory.
+
+```toml
+[fast_tmp]
+path = "/path/to/tmp"
+byte_watermark_pct = 85
+inode_watermark_pct = 85
+max_age_hours = 24
+
+[disk_scratch]
+path = "/path/to/scratch"
+max_age_days = 7
+max_size_gb = 50
+```
+
+If `[fast_tmp] path` is omitted, `TMPDIR` is used when it names a directory.
+If `[disk_scratch] path` is omitted, `BUILD_SCRATCH_ROOT` is used the same
+way. `--config PATH` reads another host file. When `max_age_hours` is omitted,
+the default is 24. When `max_age_days` is omitted, the default is 7.
+
+The default mode is `--dry-run`. It reports reclaimable bytes and inodes and
+leaves files in place. `--apply` deletes eligible paths. `--json` writes the
+same totals as JSON. Cleanup skips a directory whose lock PID is still alive,
+whose directory or lock file still holds an exclusive flock, or that still
+has a live Unix socket. A leftover lock or socket whose owner process is gone
+can be removed with its stale directory. If a watermark or `max_size_gb` is
+set and the root is still over that limit after age cleanup, the command
+removes the oldest remaining eligible children until usage is back under the
+limit. Omitting those keys leaves age as the only trigger.
+
 ## Gate parallel builds on CPU load
 
 When you set up or upgrade a repository to these build standards, add this
