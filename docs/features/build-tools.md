@@ -38,7 +38,7 @@ The [installation guide](../install.md) covers host prerequisites and registrati
 just install --host codex
 ```
 
-- On Linux with util-linux `flock`, set `BUILD_SCRATCH_ROOT` to an existing writable scratch directory. Run `scripts/with-build-scratch printenv TMPDIR` to see the private run directory, then reclaim idle runs with `scripts/clean-build-scratch agent-practice-builds`.
+- With `flock` on Linux or macOS, set `BUILD_SCRATCH_ROOT` to an existing writable scratch directory. Run `scripts/with-build-scratch printenv TMPDIR` to see the private run directory, then reclaim idle runs with `scripts/clean-build-scratch agent-practice-builds`. macOS also needs `python3` and GNU `rm`.
 
 ```sh verify feat.scratch-run feat.scratch-clean
 mkdir "$SCRATCH_DIR/root"

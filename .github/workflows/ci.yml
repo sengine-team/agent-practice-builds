@@ -80,12 +80,24 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           set -eu
-          # Copy python3.exe beside the real interpreter. A private directory
-          # becomes the venv home, and the Windows launcher then looks for
-          # python.exe there and exits 103.
-          python -c 'import os, shutil, sys
-          dest = os.path.join(os.path.dirname(sys.executable), "python3.exe")
-          shutil.copy2(sys.executable, dest)'
+          # python3.exe has to sit beside python.exe. A copy in another
+          # directory becomes the venv home, and the Windows launcher then
+          # looks for python.exe there and exits 103. CopyFile2 hits a
+          # sharing violation while this python.exe is running.
+          python -c 'import os, sys
+          src = sys.executable
+          dest = os.path.join(os.path.dirname(src), "python3.exe")
+          if os.path.lexists(dest):
+              raise SystemExit(0)
+          try:
+              os.link(src, dest)
+          except OSError:
+              with open(src, "rb") as src_file, open(dest, "wb") as dest_file:
+                  while True:
+                      chunk = src_file.read(1048576)
+                      if not chunk:
+                          break
+                      dest_file.write(chunk)'
           printf '%s\n' 'C:\Program Files\Git\usr\bin' >> "$GITHUB_PATH"
 
       - name: Sync Python tools

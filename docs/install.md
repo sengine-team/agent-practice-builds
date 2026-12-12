@@ -20,9 +20,9 @@ The installer uses Git, a POSIX shell, `jq`, `flock`, and the selected host CLIs
 | A POSIX `sh` | Running `install.sh` on Linux, macOS or WSL | `command -v sh` |
 | Python 3.10 or newer, named `python3` | The optional pytest reminder hook | `python3 --version` |
 | `just` | Running recipes, in this checkout and in your projects | `just --version` |
-| Linux with util-linux `flock` | The optional scratch scripts | `flock --version` |
+| `flock` | The optional scratch scripts on Linux and macOS | `flock --version` |
 
-The hook runs the executable named `python3`. On Windows, the `py` launcher alone does not satisfy this. The scratch scripts need a few more utilities and have been tested on Linux only. See [scratch storage](manual.md#put-temporary-build-files-on-a-scratch-disk) for the full list and for macOS and WSL.
+The hook runs the executable named `python3`. On Windows, the `py` launcher alone does not satisfy this. The scratch scripts run on Linux and macOS and need a few more utilities. See [scratch storage](manual.md#put-temporary-build-files-on-a-scratch-disk) for the full list and for macOS and WSL.
 
 ### Install just
 
@@ -73,7 +73,7 @@ Start a fresh agent session after installing. The plugin contains an executable 
 | Grok | `grok plugin install ./plugin --trust` |
 | Antigravity | Copy `plugin` to a fresh directory. In the copy, delete `hooks/hooks.json` and keep the root `hooks.json`. Run `agy plugin validate --strict <copy>`, then `agy plugin install <copy>`. |
 
-These commands also work on Linux, macOS or WSL from the checkout root. For the reminder on Windows, install Python so that `python3` runs in the agent's environment. The recipes in this repository's justfile run under `sh`, and the scratch scripts are Linux-only.
+These commands also work on Linux, macOS or WSL from the checkout root. For the reminder on Windows, install Python so that `python3` runs in the agent's environment. The recipes in this repository's justfile run under `sh`. The scratch scripts run on Linux and macOS, not on native Windows.
 
 ## Check that the plugin loaded
 

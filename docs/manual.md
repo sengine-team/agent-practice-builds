@@ -110,7 +110,7 @@ temporary storage.
 | Environment | Scratch mode |
 | --- | --- |
 | Linux | Supported on a writable Linux filesystem with util-linux `flock` and the utilities listed below. |
-| macOS | Keep `BUILD_SCRATCH_ROOT` unset. Cleanup's `/dev/fd` identity check has not been tested on macOS. |
+| macOS | Supported with `flock`, `python3`, and GNU `rm`. Cleanup uses `python3` when `test -ef` cannot see the open directory through `/dev/fd`. |
 | WSL 2 | Use the Linux setup, with the checkout and scratch directory on WSL's Linux filesystem, such as under your Linux home directory. |
 
 Windows-backed paths in WSL, such as `/mnt/c`, behave differently for files
@@ -131,9 +131,11 @@ Make the recipe invoke a wrapper that reads the setting. This repository's
 private directory for each run, exports `TMPDIR`, and reports an error if
 the configured root is unusable.
 
-On Linux, the scratch scripts use util-linux `flock` and a compatible
-`mktemp -d`. Cleanup uses `/dev/fd` to check the locked directory. It also
-needs `cmp` and GNU-compatible `test -O`, `test -ef`, and `rm --one-file-system`.
+The scratch scripts use `flock` and `mktemp -d`. Cleanup locks the run
+directory and checks that the open descriptor still names that directory.
+Linux uses `test -ef` on `/dev/fd`. macOS does not, so cleanup uses `python3`
+to compare `fstat` of the descriptor with `stat` of the path. Cleanup also
+needs `cmp`, `test -O`, and `rm --one-file-system`.
 
 1. Copy both [scratch scripts](../scripts/) and keep them executable.
 2. Replace the `project` value `agent-practice-builds` in the wrapper with your project's
