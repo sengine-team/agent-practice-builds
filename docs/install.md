@@ -62,7 +62,7 @@ For Codex, `install.sh` then runs `agent-ops trust-codex-hooks --plugin agent-pr
 
 Start a fresh agent session after installing. The plugin contains an executable Python hook. Choosing `grok` trusts it. For the other hosts, use the host's own hook trust and enablement controls if you want the reminder.
 
-Unless you pass `--uninstall`, the installer also copies `wait-for-cpu`, `clean-scratch` and `clean_scratch.py` into `~/.local/bin`. A dry run prints that plan and writes nothing.
+Unless you pass `--uninstall`, the installer also copies `wait-for-cpu`, `clean-scratch`, `clean_scratch.py`, `init-sidecar`, and `init_sidecar.py` into `~/.local/bin`. A dry run prints that plan and writes nothing.
 
 ### Install on native Windows
 

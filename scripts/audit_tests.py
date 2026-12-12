@@ -11,10 +11,7 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-SKIP_DIRS = frozenset({
-    ".git", ".hg", ".venv", "venv", "node_modules", "target", "dist", "build",
-    "mutants", "__pycache__", ".worktrees", ".tox", ".mypy_cache", ".ruff_cache", ".pytest_cache",
-})
+SKIP_DIRS = frozenset({".git", ".hg", ".venv", "venv", "node_modules", "target", "dist", "build", "mutants", "__pycache__", ".worktrees", ".tox", ".mypy_cache", ".ruff_cache", ".pytest_cache"})
 TS_SUFFIXES = (".test.ts", ".spec.ts", ".test.tsx", ".spec.tsx", ".test.js", ".spec.js", ".test.mjs", ".spec.mjs", ".test.cjs", ".spec.cjs")
 TS_EXTS = frozenset({".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"})
 BASH_EXTS = frozenset({".sh", ".bash", ".bats"})
@@ -430,12 +427,7 @@ def discover_test_files(targets: list[str], langs: set[str] | None) -> list[tupl
     return sorted(found, key=lambda pair: pair[0].as_posix())
 
 
-AUDITOR_BY_LANG = {
-    "python": audit_python,
-    "bash": audit_bash,
-    "ts": audit_ts,
-    "rust": audit_rust,
-}
+AUDITOR_BY_LANG = {"python": audit_python, "bash": audit_bash, "ts": audit_ts, "rust": audit_rust}
 
 
 def format_text(files_scanned: int, findings: list[Finding]) -> str:
@@ -453,22 +445,28 @@ def build_json(files_scanned: int, findings: list[Finding]) -> dict[str, object]
     by_kind: dict[str, int] = {}
     for item in findings:
         by_kind[item.kind] = by_kind.get(item.kind, 0) + 1
-    return {
-        "files_scanned": files_scanned,
-        "findings": [{"path": f.path, "line": f.line, "lang": f.lang, "kind": f.kind, "detail": f.detail} for f in findings],
-        "summary": {"total": len(findings), "by_kind": by_kind},
-    }
+    return {"files_scanned": files_scanned, "findings": [{"path": f.path, "line": f.line, "lang": f.lang, "kind": f.kind, "detail": f.detail} for f in findings], "summary": {"total": len(findings), "by_kind": by_kind}}
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Static pre-check for monolithic, assertionless, sleep-flaky, and tautological tests.")
     parser.add_argument("paths", nargs="*", help="Files or directories to scan (default: .)")
+    parser.add_argument("--sidecar", type=Path, default=None, help="Sidecar build directory")
     parser.add_argument("--max-lines", type=int, default=300, help="Max lines per test file before flagging monolithic-file (default: 300)")
     parser.add_argument("--max-tests", type=int, default=20, help="Max test cases per file before flagging monolithic-file (default: 20)")
     parser.add_argument("--lang", action="append", choices=sorted(AUDITOR_BY_LANG), default=[], help="Restrict scan to language(s)")
     parser.add_argument("--json", action="store_true", help="Emit JSON output")
     parser.add_argument("--exit-zero", action="store_true", help="Exit 0 even when findings are reported")
     return parser
+
+
+def _resolve_sidecar_targets(raw_paths: list[str], sidecar: Path | None, cwd: Path) -> tuple[list[str], Path]:
+    hooks_dir = str(Path(__file__).resolve().parents[1] / "plugin" / "hooks")
+    if hooks_dir not in sys.path:
+        sys.path.insert(0, hooks_dir)
+    from builds_sidecar import resolve_audit_targets
+
+    return resolve_audit_targets(raw_paths, sidecar, cwd)
 
 
 def _relative_path(path: Path, cwd: Path) -> str:
@@ -493,13 +491,15 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     config = AuditConfig(max_lines=args.max_lines, max_tests=args.max_tests)
     try:
-        targets = discover_test_files(args.paths, set(args.lang) if args.lang else None)
-    except FileNotFoundError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 2
-    findings = _collect_findings(targets, Path.cwd().resolve(), config)
-    output = json.dumps(build_json(len(targets), findings), indent=2) if args.json else format_text(len(targets), findings)
-    print(output)
+        resolved_paths, display_root = _resolve_sidecar_targets(args.paths, args.sidecar, Path.cwd().resolve())
+        targets = discover_test_files(resolved_paths, set(args.lang) if args.lang else None)
+    except Exception as exc:
+        if isinstance(exc, FileNotFoundError) or type(exc).__name__ == "SidecarError":
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        raise
+    findings = _collect_findings(targets, display_root, config)
+    print(json.dumps(build_json(len(targets), findings), indent=2) if args.json else format_text(len(targets), findings))
     return 0 if (args.exit_zero or not findings) else 1
 
 

@@ -33,7 +33,7 @@ reportUnnecessaryTypeIgnoreComment = true
 reportImplicitOverride = true
 failOnWarnings = true
 include = ["plugin", "scripts", "tests"]
-executionEnvironments = [{ root = "plugin", pythonVersion = "3.10" }, { root = "scripts", pythonVersion = "3.10" }, { root = "tests", pythonVersion = "3.12", extraPaths = ["."] }]
+executionEnvironments = [{ root = "plugin", pythonVersion = "3.10" }, { root = "scripts", pythonVersion = "3.10", extraPaths = ["plugin/hooks"] }, { root = "tests", pythonVersion = "3.12", extraPaths = ["."] }]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

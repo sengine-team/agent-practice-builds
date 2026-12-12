@@ -134,6 +134,16 @@ capabilities = []
 consumers = []
 
 [[module]]
+name = "sidecar-build"
+paths = ["plugin/hooks/builds_sidecar.py", "scripts/init_sidecar.py"]
+tests = ["tests/test_sidecar_build.py", "tests/test_sidecar_hook.py"]
+budget_lines = 1285
+reason = "Budget matches the 1285 measured lines for the sidecar resolver, init-sidecar CLI, and their end-to-end tests."
+owns = "Resolve and initialize sidecar build directories for unowned upstream repositories without modifying upstream trees."
+capabilities = ["subprocess"]
+consumers = ["plugin", "verify-features", "feature-drift", "test-audit"]
+
+[[module]]
 name = "tests"
 paths = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*"]
 budget_lines = 330

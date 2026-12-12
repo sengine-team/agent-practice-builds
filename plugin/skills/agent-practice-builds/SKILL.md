@@ -58,7 +58,7 @@ fuzz *args: _wait-cpu
 test-ui-properties *args: _wait-cpu
 ```
 
-If `wait-for-cpu` is absent from `PATH`, the recipe does nothing. That is the one missing-tool exception: other missing check tools still fail. `_wait-cpu` writes no files, so it can sit on `check`. Install `wait-for-cpu` from `scripts/wait-for-cpu` to `~/.local/bin/wait-for-cpu` with `just install-cpu-gate`. The same recipe also installs `clean-scratch`. `./install.sh` installs both helpers beside each other. On Linux, `wait-for-cpu` averages CPU utilization from `/proc/stat` for 15s (`--window`). At or above 85% (`--threshold`) it polls every 30s (`--poll`) up to `--max-wait` (default 300s), then proceeds, or exits 124 with `--fail-on-timeout`. See [CPU-load gating for parallel builds](references/recipes.md#gate-parallel-builds-on-cpu-load-wait-for-cpu).
+If `wait-for-cpu` is absent from `PATH`, the recipe does nothing. That is the one missing-tool exception: other missing check tools still fail. `_wait-cpu` writes no files, so it can sit on `check`. Install `wait-for-cpu` from `scripts/wait-for-cpu` to `~/.local/bin/wait-for-cpu` with `just install-cpu-gate`. The same recipe also installs `clean-scratch` and `init-sidecar`. `./install.sh` installs all three helpers beside each other. On Linux, `wait-for-cpu` averages CPU utilization from `/proc/stat` for 15s (`--window`). At or above 85% (`--threshold`) it polls every 30s (`--poll`) up to `--max-wait` (default 300s), then proceeds, or exits 124 with `--fail-on-timeout`. See [CPU-load gating for parallel builds](references/recipes.md#gate-parallel-builds-on-cpu-load-wait-for-cpu).
 
 `clean-scratch` reclaims stale temp and scratch files and directories. It reads optional `${XDG_CONFIG_HOME:-$HOME/.config}/agent-practice/host.toml`. `[fast_tmp]` accepts `path`, `byte_watermark_pct`, `inode_watermark_pct` and `max_age_hours` (default 24). `[disk_scratch]` accepts `path`, `max_age_days` (default 7) and `max_size_gb`. Omitted paths fall back to `TMPDIR` and `BUILD_SCRATCH_ROOT` when those variables name directories. A configured path must already be a directory. Keep machine paths in that local file. Do not put them in shared defaults. The command defaults to `--dry-run`. Pass `--apply` to delete, and `--json` for a machine report of reclaimed bytes and inodes. It skips a directory whose lock PID is still alive, whose flock is busy, or that still has a live Unix socket, and it removes leftover lock or socket files whose owner process is gone. If a watermark or size limit is still exceeded after age cleanup, it removes the oldest remaining eligible children until usage is back under the limit.
 
@@ -76,9 +76,20 @@ Keep its existing recipe body. Verify a focused selector containing spaces reach
 
 Use a sidecar when you build and test a third-party or unowned app. Keep the Builds files in a companion directory beside the upstream checkout. The sidecar is the working directory for Builds recipes. `APP_ROOT` names the upstream checkout those recipes exercise. Leave the upstream git tree unchanged: `git -C "$APP_ROOT" status --porcelain` stays empty after the gate.
 
+Run `init-sidecar <upstream_repo> <sidecar_dir>` (or `scripts/init-sidecar` from this checkout) to scaffold the sidecar in one step. It creates `sidecar.toml` recording `app_root`, a working sidecar `justfile` with `APP_ROOT`, `_wait-cpu`, `BUILD_SCRATCH_ROOT` routing, `test`, `check`, `ci`, and `clean` recipes, executable scratch wrappers under `scripts/`, initial `docs/features/README.md` and `.agents/skills/verify-app/SKILL.md`, and writes the local-only pointer `<git-common-dir>/info/agent-practice-sidecar` pointing to `<sidecar_dir>`. That pointer lives inside Git's shared common directory so it works across all linked worktrees and stays invisible to `git status`. Pass `--require-clean` to fail when the upstream checkout is dirty, `--test-cmd` to override the detected test command, `--project-name` to pick the scratch prefix, `--pytest-marker` to annotate the pytest recipe, `--force` to overwrite existing files, or `--json` for machine-readable output.
+
+All Builds tools and hooks resolve sidecars using the unified cross-suite contract in this exact order:
+
+1. Explicit `--sidecar <dir>` flag or `AGENT_PRACTICE_SIDECAR` environment variable.
+2. Local-only pointer `<git-common-dir>/info/agent-practice-sidecar` resolved via `git rev-parse --git-common-dir` (inherited by every linked Git worktree).
+3. Sidecar-side `sidecar.toml` (with `app_root = "<path>"`) when invoked from inside the sidecar directory.
+4. Optional fallback to `[sidecars.*]` in `~/.config/agent-ops/config.toml` when present.
+
+When an upstream checkout has no local justfile and resolves a sidecar with a justfile, the PreToolUse hook (`plugin/hooks/remind.py`) redirects raw test and build runners to `just --justfile <sidecar>/justfile ...` and suggests annotated pytest recipes with `--justfile`. `scripts/verify_features.py`, `scripts/feature_drift.py`, and `scripts/audit_tests.py` read `docs/features/` and the justfile from the sidecar while exercising the upstream tree through `APP_ROOT`, and fail non-zero naming the path when a configured sidecar is missing or unreadable.
+
 The sidecar holds the files Builds already expects in a project we own:
 
-- A justfile that sets `APP_ROOT`, includes `_wait-cpu`, and routes heavy commands through `BUILD_SCRATCH_ROOT` and the existing scratch wrapper so compiler output and test temp files stay outside `APP_ROOT`. Copy that wrapper into the sidecar when the upstream checkout does not already provide it.
+- A justfile that sets `APP_ROOT`, includes `_wait-cpu`, and routes heavy commands through `BUILD_SCRATCH_ROOT` and the existing scratch wrapper so compiler output and test temp files stay outside `APP_ROOT`.
 - Strict-check overlays for the languages and configs the sidecar gate runs. Pass those overlay paths to the tools while reading source from `APP_ROOT`.
 - `docs/features/` and `.agents/skills/verify-app/SKILL.md` that describe the upstream app.
 

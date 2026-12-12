@@ -38,6 +38,7 @@ class ParsedArgs(argparse.Namespace):
     repo: Path
     strict: bool
     commands: list[str]
+    sidecar: Path | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -45,6 +46,7 @@ class Options:
     repo: Path
     commands: tuple[str, ...]
     strict: bool
+    sidecar: Path | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,27 +58,14 @@ class Finding:
 
 
 def parse_options(argv: list[str]) -> Options:
-    parser = argparse.ArgumentParser(
-        prog="feature_drift",
-        description="Compare CLI help and just recipes with docs/features.",
-    )
+    parser = argparse.ArgumentParser(prog="feature_drift", description="Compare CLI help and just recipes with docs/features.")
     parser.add_argument("repo", type=Path, help="repository to inspect")
-    parser.add_argument(
-        "--strict",
-        action="store_true",
-        help="exit 1 when a surface is undocumented or removed",
-    )
-    parser.add_argument(
-        "--command",
-        dest="commands",
-        action="append",
-        default=[],
-        metavar="COMMAND",
-        help="command prefix to run with --help. Repeat for more than one command.",
-    )
+    parser.add_argument("--strict", action="store_true", help="exit 1 when a surface is undocumented or removed")
+    parser.add_argument("--command", dest="commands", action="append", default=[], metavar="COMMAND", help="command prefix to run with --help. Repeat for more than one command.")
+    parser.add_argument("--sidecar", type=Path, default=None, help="sidecar build directory")
     namespace = ParsedArgs()
     parser.parse_args(argv, namespace)
-    return Options(namespace.repo, tuple(namespace.commands), namespace.strict)
+    return Options(namespace.repo, tuple(namespace.commands), namespace.strict, namespace.sidecar)
 
 
 def resolve_commands(repo: Path, commands: tuple[str, ...]) -> tuple[str, ...]:
@@ -126,42 +115,42 @@ def compare(
     return [Finding(status, kind, name, command) for name in sorted(names)]
 
 
+def _resolve_roots(repo: Path, sidecar: Path | None) -> tuple[Path, Path]:
+    hooks_dir = str(Path(__file__).resolve().parents[1] / "plugin" / "hooks")
+    if hooks_dir not in sys.path:
+        sys.path.insert(0, hooks_dir)
+    from builds_sidecar import SidecarError, resolve_drift_roots
+
+    try:
+        return resolve_drift_roots(repo, sidecar)
+    except SidecarError as exc:
+        raise InspectionError(str(exc)) from exc
+
+
 def inspect(options: Options) -> list[Finding]:
     if not options.repo.is_dir():
         raise InspectionError(f"{options.repo} is not a directory")
-    docs = read_docs(options.repo)
+    app_root, sidecar_root = _resolve_roots(options.repo, options.sidecar)
+    docs = read_docs(sidecar_root)
     documented_flags = parse_flags(docs)
     findings: list[Finding] = []
-    for command in resolve_commands(options.repo, options.commands):
+    for command in resolve_commands(app_root, options.commands):
         try:
             argv = shlex.split(command)
         except ValueError as exc:
             raise InspectionError(f"invalid command: {exc}") from exc
         if not argv:
             raise InspectionError("command is empty")
-        help_text = run(options.repo, [*argv, "--help"], f"{command} --help")
+        help_text = run(app_root, [*argv, "--help"], f"{command} --help")
         marker, python_module = command_marker(argv)
-        live_flags, live_subcommands = (
-            parse_flags(help_text),
-            parse_subcommands(help_text),
-        )
+        live_flags, live_subcommands = parse_flags(help_text), parse_subcommands(help_text)
         claimed_flags, claimed_subcommands = claimed_in_docs(docs, marker, python_module=python_module)
         findings.extend(compare(live_flags, documented_flags, "undocumented", "flag", command))
-        findings.extend(
-            compare(
-                live_subcommands,
-                claimed_subcommands,
-                "undocumented",
-                "subcommand",
-                command,
-            )
-        )
+        findings.extend(compare(live_subcommands, claimed_subcommands, "undocumented", "subcommand", command))
         findings.extend(compare(live_flags, claimed_flags, "removed", "flag", command))
         findings.extend(compare(live_subcommands, claimed_subcommands, "removed", "subcommand", command))
-    justfile = any((options.repo / name).is_file() for name in _JUSTFILES)
-    recipes: set[str] = set()
-    if justfile:
-        recipes = parse_just_list(run(options.repo, ["just", "--list", "--unsorted"], "just --list", False))
+    justfile = any((sidecar_root / name).is_file() for name in _JUSTFILES)
+    recipes: set[str] = parse_just_list(run(sidecar_root, ["just", "--list", "--unsorted"], "just --list", False)) if justfile else set()
     documented = recipe_names(docs)
     findings.extend(compare(recipes, documented, "undocumented", "recipe"))
     findings.extend(compare(recipes, documented, "removed", "recipe"))

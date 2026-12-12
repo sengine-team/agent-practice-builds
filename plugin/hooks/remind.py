@@ -8,8 +8,11 @@ import shutil
 import sys
 from pathlib import Path
 from tempfile import NamedTemporaryFile
-from typing import cast
+from typing import TYPE_CHECKING, cast
 from uuid import UUID
+
+if TYPE_CHECKING:
+    from hooks.builds_sidecar import JustTarget
 
 MAPPING = re.compile(r"^# agent-practice-builds: pytest[ \t]*\n(?:[ \t]*\[[^\n]*\][ \t]*\n)*([A-Za-z_][\w-]*)[ \t]+\*\w+[ \t]*:", re.M)
 GATE = re.compile(r"(?m)^(test|ci|check)(?:[ \t][^:\n]*)?:")
@@ -20,9 +23,11 @@ def exe(token: str) -> str:
     return Path(token).name.removesuffix(".exe")
 
 
-def just_text(cwd: Path, walk: bool = False) -> str | None:
-    path = next((folder / name for folder in ((cwd, *cwd.parents) if walk else (cwd,)) for name in ("justfile", "Justfile", ".justfile") if (folder / name).is_file()), None)
-    return None if path is None else path.read_text(encoding="utf-8")
+def _just_target(cwd: Path, walk: bool = False) -> JustTarget | None:
+    sys.path[:0] = [root] if (root := str(Path(__file__).resolve().parents[1])) not in sys.path else []
+    from hooks.builds_sidecar import just_target
+
+    return just_target(cwd, walk)
 
 
 def strip_runner(args: list[str]) -> list[str]:
@@ -44,13 +49,12 @@ def strip_runner(args: list[str]) -> list[str]:
 
 def reminder(command: str, cwd: Path) -> str | None:
     args = [] if any(char in command for char in SHELL) else strip_runner(shlex.split(command))
-    recipes = MAPPING.findall(just_text(cwd) or "")
-    return None if args[:1] != ["pytest"] or HELP.intersection(args) or len(recipes) != 1 else "Use the project's scratch settings with " + shlex.join(["just", recipes[0], *args[1:]])
+    target = _just_target(cwd) if args[:1] == ["pytest"] and not HELP.intersection(args) else None
+    return target.reminder_message(recipes[0], args[1:]) if target is not None and len(recipes := MAPPING.findall(target.text)) == 1 else None
 
 
 def tokens(command: str) -> list[str]:
-    args = shlex.split(command)
-    return args[next((i for i, item in enumerate(args) if not ("=" in item and item.split("=", 1)[0].isidentifier())), len(args)) :]
+    return (args := shlex.split(command))[next((i for i, item in enumerate(args) if not ("=" in item and item.split("=", 1)[0].isidentifier())), len(args)) :]
 
 
 def is_raw(tool: str, tail: list[str]) -> bool:
@@ -58,9 +62,7 @@ def is_raw(tool: str, tail: list[str]) -> bool:
 
 
 def raw_tool(args: list[str]) -> tuple[str, list[str]] | None:
-    rest = strip_runner(args)
-    tool, tail = (exe(rest[0]), rest[1:]) if rest else ("", [])
-    return (tool, tail) if is_raw(tool, tail) else None
+    return (tool, rest[1:]) if (rest := strip_runner(args)) and is_raw(tool := exe(rest[0]), rest[1:]) else None
 
 
 def targeted(tool: str, tail: list[str]) -> bool:
@@ -70,8 +72,9 @@ def targeted(tool: str, tail: list[str]) -> bool:
 
 def guard(command: str, cwd: Path) -> str | None:
     args = [] if os.environ.get("AGENT_PRACTICE_BUILDS_ALLOW_RAW_TEST") == "1" or any(char in command for char in COMPOUND) else tokens(command)
-    found, text = None if not args or exe(args[0]) in {"wait-for-cpu", "just"} or HELP.intersection(args) else raw_tool(args), just_text(cwd, True)
-    return None if found is None else "Run just test or just ci; prefix a targeted run with wait-for-cpu." if text is not None and GATE.search(text) else "Prefix this suite with wait-for-cpu." if text is None and shutil.which("wait-for-cpu") and not targeted(*found) else None
+    found = None if not args or exe(args[0]) in {"wait-for-cpu", "just"} or HELP.intersection(args) else raw_tool(args)
+    target = None if found is None else _just_target(cwd, True)
+    return None if found is None else target.gate_redirect() if target is not None and GATE.search(target.text) else "Prefix this suite with wait-for-cpu." if target is None and shutil.which("wait-for-cpu") and not targeted(*found) else None
 
 
 def json_object(value: object) -> dict[str, object]:
@@ -113,8 +116,7 @@ def agy_queue(path: Path, message: str) -> None:
 
 def dispatch(event: dict[str, object], deliver: bool) -> dict[str, object]:
     if deliver:
-        path = agy_pending(event)
-        if not path.is_file():
+        if not (path := agy_pending(event)).is_file():
             return {}
         message = path.read_text()
         path.unlink(missing_ok=True)

@@ -10,7 +10,7 @@ Agent Practice Builds helps coding agents, contributors and CI run the same comm
 
 The recipe keeps the project's real command, with its tools, arguments and environment. This matters because a bare `pytest` can pass while skipping setup that CI relies on. Anyone with `just` and the project's tools can run the recipes, with or without the plugin.
 
-An optional hook adds a reminder. When an agent runs a plain pytest command such as `pytest -k 'one or two' -v`, the hook suggests the project's annotated recipe instead, here `just test -k 'one or two' -v`. The agent decides whether to follow it.
+An optional hook adds a reminder and guards raw test or build runners. When an agent runs a plain pytest command such as `pytest -k 'one or two' -v`, the hook suggests the project's annotated recipe instead, here `just test -k 'one or two' -v`. For unowned upstream repositories with no local justfile, the hook and CLI tools auto-resolve a companion [sidecar build directory](docs/features/sidecar-build.md) and redirect cleanly to `just --justfile <sidecar>/justfile ...` while keeping upstream `git status` empty.
 
 ## Get started in three steps
 
@@ -24,6 +24,7 @@ The [quickstart](docs/quickstart.md) walks through these steps in a small projec
 
 - [Installation](docs/install.md): prerequisites, install commands for each host, how to check the skill and hook loaded, update and uninstall.
 - [Feature map](docs/features/README.md) lists the shipped skills, hook and build tools.
+- [Sidecar build path](docs/features/sidecar-build.md): initialize and resolve a sidecar build directory (`init-sidecar`) for unowned upstream checkouts without dirtying Git status.
 - [Quickstart](docs/quickstart.md): a ten-minute walkthrough from an empty project to recipes, the reminder and scratch cleanup.
 - [Manual](docs/manual.md): how to wrap existing commands, hand verification to an implementer, put temporary files on a scratch disk and annotate the pytest recipe.
 - [Recipe examples by toolchain](plugin/skills/agent-practice-builds/references/recipes.md): Python, Node, Rust, CMake, shell, QML, Lua and mixed repositories.

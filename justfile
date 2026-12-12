@@ -24,8 +24,8 @@ test *args: _wait-cpu
 
 # Check POSIX shell formatting and static diagnostics.
 lint:
-    shfmt -ln posix -d install.sh scripts/clean-build-scratch scripts/clean-scratch scripts/copy-build-scratch-env scripts/with-build-scratch scripts/wait-for-cpu
-    shellcheck -s sh install.sh scripts/clean-build-scratch scripts/clean-scratch scripts/copy-build-scratch-env scripts/with-build-scratch scripts/wait-for-cpu
+    shfmt -ln posix -d install.sh scripts/clean-build-scratch scripts/clean-scratch scripts/copy-build-scratch-env scripts/init-sidecar scripts/with-build-scratch scripts/wait-for-cpu
+    shellcheck -s sh install.sh scripts/clean-build-scratch scripts/clean-scratch scripts/copy-build-scratch-env scripts/init-sidecar scripts/with-build-scratch scripts/wait-for-cpu
 
 # Install the locked Python lint and type tools into .venv.
 setup-py:
@@ -192,9 +192,11 @@ install-worktree-hook:
     git config --local hook.build-scratch-env.command "$cmd"
     git config --local --replace-all hook.build-scratch-env.event post-checkout
 
-# Install wait-for-cpu and clean-scratch helpers to ~/.local/bin.
+# Install wait-for-cpu, clean-scratch and init-sidecar helpers to ~/.local/bin.
 install-cpu-gate:
     install -d "$HOME/.local/bin"
     install -m 0755 scripts/wait-for-cpu "$HOME/.local/bin/wait-for-cpu"
     install -m 0755 scripts/clean-scratch "$HOME/.local/bin/clean-scratch"
     install -m 0755 scripts/clean_scratch.py "$HOME/.local/bin/clean_scratch.py"
+    install -m 0755 scripts/init-sidecar "$HOME/.local/bin/init-sidecar"
+    install -m 0755 scripts/init_sidecar.py "$HOME/.local/bin/init_sidecar.py"

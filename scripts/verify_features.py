@@ -229,17 +229,39 @@ def _feature_files_in_dir(directory: Path) -> list[Path]:
     ]
 
 
-def discover_feature_files(targets: list[str], repo_root: Path, features_dir: str) -> list[Path]:
+def _load_sidecar_verify(repo_root_arg: str, sidecar_arg: Path | None) -> tuple[Path, Path, Path | None]:
+    hooks_dir = str(Path(__file__).resolve().parents[1] / "plugin" / "hooks")
+    if hooks_dir not in sys.path:
+        sys.path.insert(0, hooks_dir)
+    from builds_sidecar import resolve_verify_roots
+
+    return resolve_verify_roots(repo_root_arg, sidecar_arg)
+
+
+def _check_sidecar_path(candidate: Path, allowed: tuple[Path, Path]) -> Path:
+    hooks_dir = str(Path(__file__).resolve().parents[1] / "plugin" / "hooks")
+    if hooks_dir not in sys.path:
+        sys.path.insert(0, hooks_dir)
+    from builds_sidecar import ensure_within_roots
+
+    return ensure_within_roots(candidate, allowed, "feature path")
+
+
+def discover_feature_files(targets: list[str], repo_root: Path, features_dir: str, allowed_roots: tuple[Path, Path] | None = None) -> list[Path]:
     if not targets:
         base = (repo_root / features_dir).resolve()
-        return _feature_files_in_dir(base) if base.is_dir() else []
+        if allowed_roots is not None:
+            _check_sidecar_path(base, allowed_roots)
+        files = _feature_files_in_dir(base) if base.is_dir() else []
+        return [_check_sidecar_path(item, allowed_roots) for item in files] if allowed_roots is not None else files
     found: list[Path] = []
     for raw in targets:
-        candidate = Path(raw)
-        if not candidate.is_absolute():
-            candidate = (repo_root / candidate).resolve()
+        candidate = Path(raw) if Path(raw).is_absolute() else (repo_root / raw).resolve()
+        if allowed_roots is not None:
+            _check_sidecar_path(candidate, allowed_roots)
         if candidate.is_dir():
-            found.extend(_feature_files_in_dir(candidate))
+            files = _feature_files_in_dir(candidate)
+            found.extend(_check_sidecar_path(item, allowed_roots) for item in files) if allowed_roots is not None else found.extend(files)
         elif candidate.is_file():
             found.append(candidate)
         else:
@@ -263,16 +285,9 @@ def _physical(path: Path) -> str:
     return subprocess.run(["sh", "-c", 'CDPATH=; cd -- "$1" && pwd -P', "sh", str(path)], capture_output=True, text=True, check=True).stdout.strip()
 
 
-def execute_proof_block(
-    block: ProofBlock,
-    repo_root: Path,
-    timeout: float,
-    scratch_base: Path | None,
-    keep_scratch: bool,
-) -> BlockResult:
+def execute_proof_block(block: ProofBlock, repo_root: Path, timeout: float, scratch_base: Path | None, keep_scratch: bool, sidecar_root: Path | None = None) -> BlockResult:
     scratch = Path(tempfile.mkdtemp(prefix="verify-feature-", dir=scratch_base))
-    started = time.monotonic()
-    kept = str(scratch) if keep_scratch else None
+    started, kept = time.monotonic(), str(scratch) if keep_scratch else None
     try:
         tmp_dir, evidence_dir = scratch / "tmp", scratch / "evidence"
         tmp_dir.mkdir()
@@ -281,21 +296,15 @@ def execute_proof_block(
         script_path.write_text(block.body.removesuffix("\n") + "\n", encoding="utf-8", newline="\n")
         # Windows searches System32 (WSL) before PATH when given a bare bash name.
         cmd = [shutil.which("bash") or "bash", "-euo", "pipefail", str(script_path)] if block.lang.lower() == "bash" else ["sh", "-eu", str(script_path)]
-        env = os.environ | {
-            "REPO_ROOT": _physical(repo_root),
-            "SCRATCH_DIR": _physical(scratch),
-            "EVIDENCE_DIR": _physical(evidence_dir),
-            "TMPDIR": _physical(tmp_dir),
-            "FEATURE_FILE": block.path,
-            "FEATURE_IDS": ",".join(block.feature_ids),
-        }
+        phys_repo = _physical(repo_root)
+        env = os.environ | {"REPO_ROOT": phys_repo, "SCRATCH_DIR": _physical(scratch), "EVIDENCE_DIR": _physical(evidence_dir), "TMPDIR": _physical(tmp_dir), "FEATURE_FILE": block.path, "FEATURE_IDS": ",".join(block.feature_ids)}
+        if sidecar_root is not None:
+            env |= {"APP_ROOT": phys_repo, "SIDECAR_ROOT": _physical(sidecar_root)}
         try:
             proc = subprocess.run(cmd, cwd=scratch, env=env, capture_output=True, text=True, timeout=timeout)
-            status = "pass" if proc.returncode == 0 else "fail"
-            return BlockResult(block, status, proc.returncode, time.monotonic() - started, proc.stdout, proc.stderr, kept)
+            return BlockResult(block, "pass" if proc.returncode == 0 else "fail", proc.returncode, time.monotonic() - started, proc.stdout, proc.stderr, kept)
         except subprocess.TimeoutExpired as exc:
-            err = f"timed out after {timeout}s\n{_decode_stream(exc.stderr)}".strip()
-            return BlockResult(block, "fail", 124, time.monotonic() - started, _decode_stream(exc.stdout), err, kept)
+            return BlockResult(block, "fail", 124, time.monotonic() - started, _decode_stream(exc.stdout), f"timed out after {timeout}s\n{_decode_stream(exc.stderr)}".strip(), kept)
     finally:
         if not keep_scratch:
             shutil.rmtree(scratch, ignore_errors=True)
@@ -343,41 +352,11 @@ def build_json_report(report: RunReport) -> dict[str, object]:
     return {
         "repo_root": str(report.repo_root),
         "features": report.statuses,
-        "automated": [
-            {
-                "path": r.block.path,
-                "line": r.block.line,
-                "lang": r.block.lang,
-                "feature_ids": list(r.block.feature_ids),
-                "status": r.status,
-                "returncode": r.returncode,
-                "duration_s": round(r.duration_s, 3),
-                "stdout": r.stdout,
-                "stderr": r.stderr,
-                "scratch_dir": r.scratch_dir,
-            }
-            for r in report.auto_results
-        ],
-        "manual_judgment": [
-            {
-                "path": b.path,
-                "line": b.line,
-                "mode": b.mode,
-                "feature_ids": list(b.feature_ids),
-                "reason": b.reason,
-            }
-            for b in report.manual_blocks
-        ],
+        "automated": [{"path": r.block.path, "line": r.block.line, "lang": r.block.lang, "feature_ids": list(r.block.feature_ids), "status": r.status, "returncode": r.returncode, "duration_s": round(r.duration_s, 3), "stdout": r.stdout, "stderr": r.stderr, "scratch_dir": r.scratch_dir} for r in report.auto_results],
+        "manual_judgment": [{"path": b.path, "line": b.line, "mode": b.mode, "feature_ids": list(b.feature_ids), "reason": b.reason} for b in report.manual_blocks],
         "uncovered": [{"feature_id": fid, "path": p} for fid, p in report.uncovered],
         "errors": list(report.errors),
-        "summary": {
-            "passed": counts["pass"],
-            "failed": counts["fail"],
-            "listed": counts["listed"],
-            "manual_judgment": counts["manual"] + counts["judgment"],
-            "uncovered": len(report.uncovered),
-            "errors": len(report.errors),
-        },
+        "summary": {"passed": counts["pass"], "failed": counts["fail"], "listed": counts["listed"], "manual_judgment": counts["manual"] + counts["judgment"], "uncovered": len(report.uncovered), "errors": len(report.errors)},
     }
 
 
@@ -422,6 +401,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Run deterministic fenced shell proof blocks from docs/features/*.md.")
     parser.add_argument("paths", nargs="*", help="Feature markdown files or directories (default: docs/features)")
     parser.add_argument("--repo-root", default=".", help="Repository root exported as REPO_ROOT (default: .)")
+    parser.add_argument("--sidecar", type=Path, default=None, help="Sidecar build directory")
     parser.add_argument("--features-dir", default="docs/features", help="Default features directory relative to repo root")
     parser.add_argument("--feature", action="append", default=[], help="Filter to specific feat.<id> (repeatable)")
     parser.add_argument("--list", action="store_true", help="List automated and manual/judgment blocks without executing")
@@ -452,35 +432,45 @@ def _validate_selected(docs: list[FeatureDoc], selected: set[str] | None) -> str
     return ", ".join(missing) if missing else None
 
 
-def _run_or_list(auto_blocks: list[ProofBlock], args: argparse.Namespace, repo_root: Path) -> list[BlockResult]:
+def _run_or_list(auto_blocks: list[ProofBlock], args: argparse.Namespace, repo_root: Path, sidecar_root: Path | None = None) -> list[BlockResult]:
     if args.list:
         return [BlockResult(b, "listed", None, 0.0, "", "", None) for b in auto_blocks]
     scratch_base = resolve_scratch_base(args.scratch_root)
-    return [execute_proof_block(b, repo_root, args.timeout, scratch_base, args.keep_scratch) for b in auto_blocks]
+    return [execute_proof_block(b, repo_root, args.timeout, scratch_base, args.keep_scratch, sidecar_root) for b in auto_blocks]
+
+
+def _discover_with_sidecar(args: argparse.Namespace) -> tuple[Path, Path, Path | None, list[Path]]:
+    repo_root, features_root, sidecar_root = _load_sidecar_verify(args.repo_root, args.sidecar)
+    allowed = (sidecar_root, repo_root) if sidecar_root is not None else None
+    files = discover_feature_files(args.paths, features_root, args.features_dir, allowed)
+    return repo_root, features_root, sidecar_root, files
+
+
+def _is_expected_cli_error(exc: Exception) -> bool:
+    return isinstance(exc, FileNotFoundError) or type(exc).__name__ == "SidecarError"
 
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    repo_root = Path(args.repo_root).resolve()
     try:
-        files = discover_feature_files(args.paths, repo_root, args.features_dir)
-    except FileNotFoundError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 2
-    docs = [parse_feature_doc(path, repo_root) for path in files]
+        repo_root, features_root, sidecar_root, files = _discover_with_sidecar(args)
+    except Exception as exc:
+        if _is_expected_cli_error(exc):
+            print(f"error: {exc}", file=sys.stderr)
+            return 2
+        raise
+    docs = [parse_feature_doc(path, features_root) for path in files]
     selected = set(args.feature) if args.feature else None
-    missing = _validate_selected(docs, selected)
-    if missing:
+    if missing := _validate_selected(docs, selected):
         print(f"error: unknown --feature id(s): {missing}", file=sys.stderr)
         return 2
     auto_blocks, manual_blocks = _select_blocks(docs, selected)
-    auto_results = _run_or_list(auto_blocks, args, repo_root)
+    auto_results = _run_or_list(auto_blocks, args, repo_root, sidecar_root)
     statuses, uncovered = aggregate_feature_statuses(docs, auto_results, manual_blocks, selected)
     errors = tuple(err for doc in docs for err in doc.errors)
     report = RunReport(repo_root, tuple(auto_results), tuple(manual_blocks), tuple(uncovered), errors, statuses)
     print(json.dumps(build_json_report(report), indent=2) if args.json else format_text_report(report))
-    has_failure = bool(errors) or any(r.status == "fail" for r in auto_results) or (args.strict_coverage and bool(uncovered))
-    return 1 if has_failure else 0
+    return 1 if errors or any(r.status == "fail" for r in auto_results) or (args.strict_coverage and uncovered) else 0
 
 
 if __name__ == "__main__":

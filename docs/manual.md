@@ -259,9 +259,9 @@ project. The recipe remains available when the hook is off.
 
 `clean-scratch` reclaims stale temporary and scratch files and directories.
 From this checkout, run `scripts/clean-scratch`. `./install.sh` and
-`just install-cpu-gate` copy `wait-for-cpu`, `clean-scratch` and
-`clean_scratch.py` into the user command directory `~/.local/bin`. Put that
-directory on `PATH` to run `clean-scratch` by name.
+`just install-cpu-gate` copy `wait-for-cpu`, `clean-scratch`,
+`clean_scratch.py`, `init-sidecar`, and `init_sidecar.py` into the user command directory `~/.local/bin`. Put that
+directory on `PATH` to run `clean-scratch` and `init-sidecar` by name.
 
 The command reads optional local settings from
 `${XDG_CONFIG_HOME:-$HOME/.config}/agent-practice/host.toml`. A missing file is
@@ -324,3 +324,33 @@ it polls every 30 seconds (`--poll 30`) up to a bounded wait of 300 seconds
 `--fail-on-timeout` to exit 124 instead of proceeding when `--max-wait`
 expires, or pass `-- <command> [args...]` to run a command once the gate
 clears.
+
+## Build an unowned app from a sidecar
+
+When you cannot commit a justfile or strict-check configs into an upstream
+repository, initialize a companion sidecar directory with `init-sidecar`:
+
+```sh
+init-sidecar /path/to/upstream-repo /path/to/upstream-sidecar --require-clean
+```
+
+`init-sidecar` creates `sidecar.toml` recording `app_root`, a working sidecar
+`justfile` (`APP_ROOT`, `_wait-cpu`, `BUILD_SCRATCH_ROOT` scratch routing,
+`test`, `check`, `ci`, and `clean`), executable scratch wrappers under
+`scripts/`, initial `docs/features/README.md` and
+`.agents/skills/verify-app/SKILL.md`, and writes the local-only pointer
+`<git-common-dir>/info/agent-practice-sidecar`. Because that pointer lives
+inside Git's shared common directory, every linked worktree inherits it and
+`git -C /path/to/upstream-repo status --porcelain` stays empty.
+
+`plugin/hooks/remind.py`, `scripts/verify_features.py`,
+`scripts/feature_drift.py`, and `scripts/audit_tests.py` resolve sidecars in
+four tiers:
+
+1. Explicit `--sidecar <dir>` flag or `AGENT_PRACTICE_SIDECAR` environment variable.
+2. `<git-common-dir>/info/agent-practice-sidecar`.
+3. Sidecar-side `sidecar.toml` when invoked from inside the sidecar directory.
+4. Optional `[sidecars.*]` fallback in `~/.config/agent-ops/config.toml`.
+
+See [the sidecar build feature guide](features/sidecar-build.md) for all flags
+and automated verification examples.

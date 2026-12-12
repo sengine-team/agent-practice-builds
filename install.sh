@@ -125,7 +125,7 @@ if "$dry"; then
 			;;
 		esac
 	done
-	printf 'Install wait-for-cpu and clean-scratch in %s\n' "${HOME}/.local/bin"
+	printf 'Install wait-for-cpu, clean-scratch and init-sidecar in %s\n' "${HOME}/.local/bin"
 	exit 0
 fi
 
@@ -273,9 +273,15 @@ install_helpers() {
 	cp "$root/scripts/wait-for-cpu" "$dest/wait-for-cpu"
 	cp "$root/scripts/clean-scratch" "$dest/clean-scratch"
 	cp "$root/scripts/clean_scratch.py" "$dest/clean_scratch.py"
+	set -- "$dest/wait-for-cpu" "$dest/clean-scratch" "$dest/clean_scratch.py"
+	if [ -f "$root/scripts/init-sidecar" ] && [ -f "$root/scripts/init_sidecar.py" ]; then
+		cp "$root/scripts/init-sidecar" "$dest/init-sidecar"
+		cp "$root/scripts/init_sidecar.py" "$dest/init_sidecar.py"
+		set -- "$@" "$dest/init-sidecar" "$dest/init_sidecar.py"
+	fi
 	python3 -c 'import os, sys
 for path in sys.argv[1:]:
-    os.chmod(path, 0o755)' "$dest/wait-for-cpu" "$dest/clean-scratch" "$dest/clean_scratch.py"
+    os.chmod(path, 0o755)' "$@"
 }
 
 if "$uninstall" && [ -z "$selected" ]; then exit 0; fi

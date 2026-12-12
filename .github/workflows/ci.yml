@@ -117,6 +117,7 @@ jobs:
             scripts/clean-build-scratch \
             scripts/clean-scratch \
             scripts/copy-build-scratch-env \
+            scripts/init-sidecar \
             scripts/with-build-scratch \
             scripts/wait-for-cpu
           shfmt -ln posix -d \
@@ -124,6 +125,7 @@ jobs:
             scripts/clean-build-scratch \
             scripts/clean-scratch \
             scripts/copy-build-scratch-env \
+            scripts/init-sidecar \
             scripts/with-build-scratch \
             scripts/wait-for-cpu
 
@@ -137,6 +139,8 @@ jobs:
               test_clean_scratch.py \
               test_hook.py \
               test_remind_unit.py \
+              test_sidecar_build.py \
+              test_sidecar_hook.py \
               test_skills.py \
               test_verify_features.py \
               test_wait_for_cpu.py \
