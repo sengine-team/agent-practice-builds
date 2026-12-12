@@ -27,10 +27,10 @@ class WorktreeFixture(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.base = Path(temp.name).resolve()
         self.env = {
-            "PATH": os.environ["PATH"],
+            **{key: os.environ[key] for key in ("PATH", "SYSTEMROOT", "PATHEXT", "TEMP", "TMP") if key in os.environ},
             "HOME": str(self.base),
-            "GIT_CONFIG_GLOBAL": "/dev/null",
-            "GIT_CONFIG_SYSTEM": "/dev/null",
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_SYSTEM": os.devnull,
             "GIT_AUTHOR_NAME": "t",
             "GIT_AUTHOR_EMAIL": "t@example.invalid",
             "GIT_COMMITTER_NAME": "t",
@@ -42,6 +42,7 @@ class WorktreeFixture(unittest.TestCase):
         self.main = path
         path.mkdir()
         self.git("init", "-q", "-b", "main", *init)
+        self.git("config", "core.symlinks", "true")
         (path / "justfile").write_bytes((ROOT / "justfile").read_bytes())
         (path / "scripts").mkdir()
         (path / "scripts/copy-build-scratch-env").write_bytes(SCRIPT.read_bytes())
@@ -51,17 +52,8 @@ class WorktreeFixture(unittest.TestCase):
         self.git("commit", "-q", "-m", "init")
         self.install()
 
-    def git(
-        self, *args: str, cwd: Path | None = None, check: bool = True
-    ) -> subprocess.CompletedProcess[str]:
-        return subprocess.run(
-            ["git", *args],
-            cwd=cwd or self.main,
-            env=self.env,
-            check=check,
-            capture_output=True,
-            text=True,
-        )
+    def git(self, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(["git", *args], cwd=self.main, env=self.env, check=True, capture_output=True, text=True)
 
     def install(self) -> None:
         subprocess.run(["just", "install-worktree-hook"], cwd=self.main, env=self.env, check=True, capture_output=True)

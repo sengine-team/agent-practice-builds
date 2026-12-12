@@ -56,7 +56,7 @@ class VerifyFeaturesTests(unittest.TestCase):
                 "test ! -e local-only.txt\n"
                 'test "$FEATURE_IDS" = "feat.beta"\n'
                 "```\n\n"
-                f"```sh manual feat.manual-ui requires display\ntouch {marker}\nexit 99\n```\n\n"
+                '```sh manual feat.manual-ui requires display\ntouch "$REPO_ROOT/must-not-exist"\nexit 99\n```\n\n'
                 "<!-- judgment: feat.llm-judge evaluate phrasing with live model -->\n",
             )
             proc = run_cli("--repo-root", str(root), "--json", "--strict-coverage")
@@ -123,7 +123,7 @@ class VerifyFeaturesTests(unittest.TestCase):
             self.assertIn("verify comment must be followed by a fenced shell block", proc.stdout)
 
     def test_list_filter_strict_coverage_and_cli_errors(self) -> None:
-        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
+        with tempfile.TemporaryDirectory(prefix="proof root ", dir=os.environ.get("TMPDIR")) as tmp:
             root = Path(tmp)
             ran = root / "ran-flag"
             write_doc(
@@ -133,7 +133,7 @@ class VerifyFeaturesTests(unittest.TestCase):
                 "- `feat.one` (`cli`) One.\n"
                 "- `feat.two` (`cli`) Two.\n\n"
                 "## Driving it\n\n"
-                f"```sh verify feat.one\ntouch {ran}\n```\n",
+                '```sh verify feat.one\ntouch "$REPO_ROOT/ran-flag"\n```\n',
             )
             listed = run_cli("--repo-root", str(root), "--list", "--json")
             self.assertEqual(listed.returncode, 0)

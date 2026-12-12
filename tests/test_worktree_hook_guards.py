@@ -27,12 +27,12 @@ class WorktreeGuardTests(WorktreeFixture):
 
     def test_symlink_targets_are_left_alone(self) -> None:
         (self.base / "real").write_text("real\n")
-        for kind, link in (("dangling", self.base / "missing"), ("file", self.base / "real")):
+        for kind, link in (("dangling", "../missing"), ("file", "../real")):
             with self.subTest(kind=kind):
                 self.tracked_branch(kind, lambda p, link=link: p.symlink_to(link))
                 self.git("worktree", "add", "-q", str(self.base / kind), kind)
                 target = self.base / kind / ".env.just"
-                self.assertEqual(str(target.readlink()), str(link))
+                self.assertEqual(target.readlink().as_posix(), link)
                 self.assertEqual((self.base / "real").read_text(), "real\n")
                 self.assertFalse((self.base / "missing").exists())
 

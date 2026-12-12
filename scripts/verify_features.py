@@ -278,9 +278,9 @@ def execute_proof_block(
         tmp_dir.mkdir()
         evidence_dir.mkdir()
         script_path = scratch / ".proof.sh"
-        suffix = "\n" if block.body and not block.body.endswith("\n") else ""
-        script_path.write_text(block.body + suffix, encoding="utf-8")
-        cmd = ["bash", "-euo", "pipefail", str(script_path)] if block.lang.lower() == "bash" else ["sh", "-eu", str(script_path)]
+        script_path.write_text(block.body.removesuffix("\n") + "\n", encoding="utf-8", newline="\n")
+        # Windows searches System32 (WSL) before PATH when given a bare bash name.
+        cmd = [shutil.which("bash") or "bash", "-euo", "pipefail", str(script_path)] if block.lang.lower() == "bash" else ["sh", "-eu", str(script_path)]
         env = os.environ | {
             "REPO_ROOT": _physical(repo_root),
             "SCRATCH_DIR": _physical(scratch),

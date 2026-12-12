@@ -12,7 +12,7 @@ CLEAN_SCRATCH = ROOT / "scripts/clean-build-scratch"
 FAKE_TEST = """#!/bin/sh
 # macOS stat(/dev/fd/N) does not name the open directory, so test -ef mismatches.
 [ "$1" = /dev/fd/9 ] && exit 1
-exec /usr/bin/test "$@"
+test "$@"
 """
 
 

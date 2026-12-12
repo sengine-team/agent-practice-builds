@@ -19,14 +19,14 @@ class WaitForCpuTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
             root, stat_path = Path(tmp), stat_override or (Path(tmp) / "proc_stat")
             for i, text in enumerate(samples):
-                (root / f"{i}.stat").write_text(text)
+                (root / f"{i}.stat").write_text(text, newline="\n")
             if stat_override is None and samples:
-                stat_path.write_text(samples[0])
+                stat_path.write_text(samples[0], newline="\n")
             log, idx, sleeper = root / "sleeps.log", root / "idx", root / "sleep.sh"
             idx.write_text("0")
-            sleeper.write_text(MOCK_SLEEP)
+            sleeper.write_text(MOCK_SLEEP, newline="\n")
             sleeper.chmod(0o755)
-            env = os.environ | {"WAIT_FOR_CPU_PROC_STAT": str(stat_path), "WAIT_FOR_CPU_SLEEP_CMD": str(sleeper), "LOG": str(log), "IDX": str(idx), "DIR": str(root), "STAT": str(stat_path)}
+            env = os.environ | {"WAIT_FOR_CPU_PROC_STAT": stat_path.as_posix(), "WAIT_FOR_CPU_SLEEP_CMD": sleeper.as_posix(), "LOG": log.as_posix(), "IDX": idx.as_posix(), "DIR": root.as_posix(), "STAT": stat_path.as_posix()}
             proc = subprocess.run(["sh", str(SCRIPT), *args], env=env, capture_output=True, text=True)
             return proc, (log.read_text().splitlines() if log.exists() else [])
 

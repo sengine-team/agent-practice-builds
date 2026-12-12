@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import subprocess
 import unittest
 
 if __package__:
@@ -13,7 +14,8 @@ class WorktreeCopyTests(WorktreeFixture):
         result = self.add()
         target = self.base / "wt/.env.just"
         self.assertEqual(target.read_text(), SOURCE)
-        self.assertIn(f"copied {self.main}/.env.just to {target}", result.stderr)
+        base = subprocess.check_output(["sh", "-c", "pwd -P"], cwd=self.base, env=self.env, text=True).strip()
+        self.assertIn(f"copied {base}/main/.env.just to {base}/wt/.env.just", result.stderr)
         self.assertEqual([p.name for p in target.parent.glob(".env.just*")], [".env.just"])
 
     def test_paths_with_spaces(self) -> None:
