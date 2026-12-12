@@ -10,14 +10,18 @@ Add strict linters, formatters, and typecheckers to the build gate. Contributors
 ## 1. Survey the repository
 
 1. List every language with maintained source or test files.
-2. Read the existing config: `pyproject.toml`, `tsconfig.json`, `eslint.config.*`, `biome.json`, `Cargo.toml`, `.qmllint.ini`, `.luacheckrc`, `.luarc.json`, the `justfile`, CI workflows, and lockfiles.
+2. Read the existing config: `pyproject.toml`, `tsconfig.json`, `jsconfig.json`, `eslint.config.*`, `.oxlintrc.json`, `biome.json`, `stylelint.config.*`, `.htmlvalidate.json`, `sgconfig.yml`, `Cargo.toml`, `.clang-tidy`, `.clang-format`, `.qmllint.ini`, `.luacheckrc`, `.luarc.json`, the `justfile`, CI workflows, and lockfiles.
 3. Note the environment wrapper (`uv`, `npm`/`pnpm`/`bun`, `cargo`, `mise`, or system paths). Keep tools the project already enforces, such as Biome.
 4. Note the repository layout: when a project has more than one source file, prefer folder-scoped paths (`src/`, `scripts/`, `tests/`) so the repository root stays limited to README, manifests, build tooling, and config.
 
 ## 2. Load the matching skills
 
 - Python (Ruff, basedpyright): `strict-python-checks`
-- TypeScript and JavaScript (tsc, ESLint): `strict-typescript-checks`
+- TypeScript, and JavaScript in a TypeScript project (tsc, ESLint): `strict-typescript-checks`
+- Standalone vanilla JavaScript (oxlint, `node --check`, `tsc --checkJs`): `strict-js-checks`
+- HTML5, XHTML5, and EPUB content documents (`html-validate`, `xmllint`, lychee): `strict-html-checks`
+- Web, EPUB, and print CSS (Stylelint 18+, Biome): `strict-css-checks`
+- C and C++ (Clang 23, clang-tidy, clang-format, ctest, sanitizers): `strict-cpp-checks`
 - Rust (Clippy, rustfmt): `strict-rust-checks`
 - Shell (ShellCheck, shfmt): `strict-shell-checks`
 - QML (Qt 6 `qmllint`): `strict-qml-checks`
@@ -43,7 +47,7 @@ Every language skill follows these rules.
   ```
 
 - **Recipe bodies are POSIX sh.** Use a `#!/bin/sh` shebang recipe with `set -eu` when a body needs variables or loops.
-- **Names carry a language suffix:** `-py`, `-ts`, `-rs`, `-sh`, `-qml`, `-lua`, `-config`. For example `lint-py`, `format-check-py`, `typecheck-py`.
+- **Names carry a language suffix:** `-py`, `-ts`, `-js`, `-html`, `-css`, `-cpp`, `-rs`, `-sh`, `-qml`, `-lua`, `-config`. For example `lint-py`, `format-check-py`, `typecheck-py`.
 - **Check recipes never write files.** `lint-*` reports diagnostics, `format-check-*` reports formatting, and `typecheck-*` runs the typechecker. Mutating helpers such as `lint-fix-py` and `format-py` stay out of `check` and `ci`.
 - **File lists come from `git ls-files`** with a pattern, so ignored, generated, and untracked files stay out. A language recipe fails when the list is empty, so a typo cannot pass silently. Config recipes are the exception: no matching files means nothing to check.
 - **A missing tool fails** with a clear message, such as `install shfmt`. Never skip a check because its tool is absent.
@@ -75,7 +79,7 @@ Add `docs` (`agent-practice-docs check --strict`) and `agent-practice-sprawl` (`
 Pin exact versions so local runs and CI see the same diagnostics. A floor such as `ruff>=0.9` lets a new release add findings without a commit.
 
 - **Lockfile ecosystems:** the lockfile is the pin. Add tools with `uv add --dev`, `npm install --save-dev --save-exact`, or Cargo, and commit `uv.lock`, `package-lock.json`, or `Cargo.lock`. Run them through `uv run --locked`, `npm ci`, or `cargo --locked`.
-- **Standalone binaries:** pin exact versions in `mise.toml` and commit it. This covers shellcheck, shfmt, stylua, luacheck, actionlint, and taplo.
+- **Standalone binaries:** pin exact versions in `mise.toml` and commit it. This covers shellcheck, shfmt, stylua, luacheck, actionlint, taplo, lychee, and ast-grep.
 
 ```toml
 [tools]

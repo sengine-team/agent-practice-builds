@@ -1,7 +1,7 @@
 ---
 kind: feature
 status: draft
-last_verified: 2026-12-11
+last_verified: 2026-12-12
 actors: [human, llm]
 surfaces: [skill]
 ---
@@ -19,6 +19,10 @@ surfaces: [skill]
 - `feat.setup-strict-checks` (`llm` / `skill`) Select checks for the repository’s languages and configuration.
 - `feat.strict-python-checks` (`llm` / `skill`) Configure Python lint and type checks.
 - `feat.strict-typescript-checks` (`llm` / `skill`) Check TypeScript and JavaScript.
+- `feat.strict-js-checks` (`llm` / `skill`) Check standalone vanilla JavaScript.
+- `feat.strict-html-checks` (`llm` / `skill`) Check HTML5, XHTML5, and EPUB documents.
+- `feat.strict-css-checks` (`llm` / `skill`) Check web, EPUB, and print CSS.
+- `feat.strict-cpp-checks` (`llm` / `skill`) Check C and C++ with Clang 23.
 - `feat.strict-rust-checks` (`llm` / `skill`) Check Rust crates and workspaces.
 - `feat.strict-shell-checks` (`llm` / `skill`) Check shell scripts for the correct dialect.
 - `feat.strict-qml-checks` (`llm` / `skill`) Check Qt 6 QML imports and types.
@@ -35,6 +39,10 @@ Ask the installed agent to use `setup-strict-checks` from the target checkout. N
 - `setup-strict-checks` — Give the agent a mixed-language project. Expect shared recipes to call the language-specific checks.
 - `strict-python-checks` — Provide a uv project. Expect Ruff and strict basedpyright checks.
 - `strict-typescript-checks` — Provide a TypeScript package. Expect recipes for ESLint and the TypeScript compiler.
+- `strict-js-checks` — Provide standalone `.js` files and an HTML page with an inline script. Expect oxlint, `node --check`, and `tsc --checkJs`.
+- `strict-html-checks` — Provide HTML5 and XHTML files. Expect html-validate, xmllint, and lychee fragment checks.
+- `strict-css-checks` — Provide web CSS and an EPUB stylesheet. Expect Stylelint 18 and a separate EPUB profile.
+- `strict-cpp-checks` — Provide a C++ file that returns a dangling view. Expect Clang 23 lifetime warnings as errors.
 - `strict-rust-checks` — Provide a Cargo workspace. Expect formatting and Clippy recipes.
 - `strict-shell-checks` — Provide a POSIX script. Expect shfmt and ShellCheck to use POSIX settings.
 - `strict-qml-checks` — Provide a QML module. Expect qmllint to use its import paths.
@@ -46,7 +54,7 @@ Ask the installed agent to use `setup-strict-checks` from the target checkout. N
 python3 -B -m unittest discover -s "$REPO_ROOT/tests" -p test_custom_lint_replay.py
 ```
 
-<!-- judgment: feat.setup-strict-checks feat.strict-python-checks feat.strict-typescript-checks feat.strict-rust-checks feat.strict-shell-checks feat.strict-qml-checks feat.strict-lua-checks feat.strict-config-checks - interactive LLM skill prompts require a live host session -->
+<!-- judgment: feat.setup-strict-checks feat.strict-python-checks feat.strict-typescript-checks feat.strict-js-checks feat.strict-html-checks feat.strict-css-checks feat.strict-cpp-checks feat.strict-rust-checks feat.strict-shell-checks feat.strict-qml-checks feat.strict-lua-checks feat.strict-config-checks - interactive LLM skill prompts require a live host session -->
 
 ## Gotchas
 

@@ -20,7 +20,7 @@ Trace the commands contributors and CI use today. Keep the tools, inputs, exit s
 
 Give each operation people run on its own a named recipe. Run it through the project's existing environment wrapper so it works in a fresh shell. Keep setup, verification, source edits, and installation as separate operations. Compose the existing checks into the local or CI gate. Pick the matching [project examples](references/recipes.md) and keep the project's native tools and conventions.
 
-To add strict linters, formatters, or typecheckers, or to tighten existing ones, use `setup-strict-checks`. It wires the tools into the justfile and `just ci` and routes to the matching skills: `strict-python-checks`, `strict-typescript-checks`, `strict-rust-checks`, `strict-shell-checks`, `strict-qml-checks`, `strict-lua-checks`, and `strict-config-checks` for justfiles, workflows, Markdown, YAML, TOML, and Dockerfiles.
+To add strict linters, formatters, or typecheckers, or to tighten existing ones, use `setup-strict-checks`. It wires the tools into the justfile and `just ci` and routes to the matching skills: `strict-python-checks`, `strict-typescript-checks`, `strict-js-checks`, `strict-html-checks`, `strict-css-checks`, `strict-cpp-checks`, `strict-rust-checks`, `strict-shell-checks`, `strict-qml-checks`, `strict-lua-checks`, and `strict-config-checks` for justfiles, workflows, Markdown, YAML, TOML, and Dockerfiles.
 
 When writing or changing tests for behavioral logic, use `mutation-testing` to run diff-scoped mutation testing (or targeted semantic mutants when no tool is configured) so the new tests are proven to detect bugs rather than merely execute lines.
 

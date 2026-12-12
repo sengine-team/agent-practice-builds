@@ -4,26 +4,13 @@ from pathlib import Path
 
 SKILLS_DIR = Path(__file__).resolve().parents[1] / "plugin/skills"
 EXPECTED_SKILLS = {
-    "agent-practice-builds",
-    "bug-fix",
-    "create-verification-skill",
-    "investigate",
-    "kill-comments",
-    "local-code-review",
-    "migrate-features",
-    "mutation-testing",
-    "perf-hillclimb",
-    "route-task",
-    "setup-strict-checks",
-    "strict-python-checks",
-    "strict-typescript-checks",
-    "strict-rust-checks",
-    "strict-shell-checks",
-    "strict-qml-checks",
-    "strict-lua-checks",
-    "strict-config-checks",
-    "test-cleanup",
-    "upgrade-deps",
+    "agent-practice-builds", "bug-fix", "create-verification-skill", "investigate",
+    "kill-comments", "local-code-review", "migrate-features", "mutation-testing",
+    "perf-hillclimb", "route-task", "setup-strict-checks", "strict-python-checks",
+    "strict-typescript-checks", "strict-rust-checks", "strict-shell-checks",
+    "strict-qml-checks", "strict-lua-checks", "strict-config-checks",
+    "strict-html-checks", "strict-css-checks", "strict-js-checks", "strict-cpp-checks",
+    "test-cleanup", "upgrade-deps",
 }
 REPO_ROOT = SKILLS_DIR.parents[1]
 ROUTER = "setup-strict-checks"

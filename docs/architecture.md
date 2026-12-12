@@ -1,18 +1,18 @@
 ---
 kind: architecture
 status: active
-last_verified: 2026-12-11
+last_verified: 2026-12-12
 ---
 
 # Agent Practice Builds architecture
 
-Agent Practice Builds helps coding agents find, configure and run a project's verification commands through `just` recipes. It ships 20 skills and an optional hook that suggests the annotated pytest recipe. The repository also provides four POSIX shell scripts. Two manage scratch directories, one copies scratch settings into new Git worktrees, and one waits for CPU load to drop before a build.
+Agent Practice Builds helps coding agents find, configure and run a project's verification commands through `just` recipes. It ships 24 skills and an optional hook that suggests the annotated pytest recipe. The repository also provides four POSIX shell scripts. Two manage scratch directories, one copies scratch settings into new Git worktrees, and one waits for CPU load to drop before a build.
 
 The skills live under `plugin/skills/`:
 
 - `agent-practice-builds` finds a project's checks, puts them behind `just` recipes and hands verification to an implementer.
 - `setup-strict-checks` picks the strict-check skills a project needs and wires their recipes into `just check` and `just ci`.
-- `strict-python-checks`, `strict-typescript-checks`, `strict-rust-checks`, `strict-shell-checks`, `strict-qml-checks` and `strict-lua-checks` each set up the strict linters, formatters and typecheckers for one language.
+- `strict-python-checks`, `strict-typescript-checks`, `strict-js-checks`, `strict-html-checks`, `strict-css-checks`, `strict-cpp-checks`, `strict-rust-checks`, `strict-shell-checks`, `strict-qml-checks` and `strict-lua-checks` each set up the strict linters, formatters and typecheckers for one language.
 - `strict-config-checks` sets up checks for the justfile, GitHub Actions workflows, Markdown, YAML, TOML and Dockerfiles.
 - `mutation-testing` guides diff-scoped mutation testing when writing or changing tests, with optional `mutate-*` recipes kept outside `just check`.
 - `test-cleanup` groups tests by behavior, compares collected cases and checks that retained tests still detect faults caught before cleanup.

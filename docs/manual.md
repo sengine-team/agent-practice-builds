@@ -1,7 +1,7 @@
 ---
 kind: guide
 status: active
-last_verified: 2026-12-11
+last_verified: 2026-12-12
 ---
 
 # Agent Practice Builds manual
@@ -49,8 +49,8 @@ for more ways to wrap existing project commands.
 
 ## Add strict linters and typecheckers
 
-The plugin ships thirteen skills in this section. The `agent-practice-builds`
-skill finds and runs a project's existing checks. Eight add strict linters,
+The plugin ships seventeen skills in this section. The `agent-practice-builds`
+skill finds and runs a project's existing checks. Twelve add strict linters,
 formatters and typecheckers to a new project, or to an existing one without
 reformatting the whole tree, `mutation-testing` verifies that new or changed
 tests catch bugs, `test-cleanup` splits grab-bag tests and checks that retained tests
@@ -64,6 +64,10 @@ skill covers one toolchain:
 
 - **Python**: `strict-python-checks` sets up strict Ruff and basedpyright with `typeCheckingMode = "strict"`, `reportUnannotatedClassAttribute`, `reportUnnecessaryTypeIgnoreComment`, `reportImplicitOverride` and `failOnWarnings`.
 - **TypeScript and JavaScript**: `strict-typescript-checks` sets up a strict `tsconfig.json` and a flat `eslint.config.mjs` with `typescript-eslint`, or ESLint for plain or Qt JavaScript.
+- **Standalone JavaScript**: `strict-js-checks` sets up oxlint, `node --check`, `tsc --allowJs --checkJs --noEmit`, and HTML `<script>` extraction when the project has no TypeScript toolchain.
+- **HTML**: `strict-html-checks` sets up html-validate, `xmllint` for XHTML5 and EPUB, `lychee --offline --include-fragments`, ast-grep, and optional vnu.
+- **CSS**: `strict-css-checks` sets up Stylelint 18 or later, Biome, and a separate EPUB and print profile.
+- **C and C++**: `strict-cpp-checks` sets up Clang 23 `-Wlifetime-safety-all`, clang-tidy, clang-format, clang-query, ast-grep, ctest and sanitizers.
 - **Rust**: `strict-rust-checks` sets up `Cargo.toml` lint tables with `unsafe_code = "deny"` and `clippy::pedantic`, `clippy.toml`, `rustfmt` and `cargo clippy -- -D warnings`.
 - **Shell**: `strict-shell-checks` sets up `shellcheck` and `shfmt` to match POSIX `sh`, Bash or Bats.
 - **QML**: `strict-qml-checks` sets up Qt 6 `qmllint` with `-I` import paths and host stubs.
