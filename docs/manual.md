@@ -1,7 +1,7 @@
 ---
 kind: guide
 status: active
-last_verified: 2026-12-12
+last_verified: 2026-12-13
 ---
 
 # Agent Practice Builds manual
@@ -259,8 +259,8 @@ project. The recipe remains available when the hook is off.
 
 `clean-scratch` reclaims stale temporary and scratch files and directories.
 From this checkout, run `scripts/clean-scratch`. `./install.sh` and
-`just install-cpu-gate` copy `wait-for-cpu`, `clean-scratch`,
-`clean_scratch.py`, `init-sidecar`, and `init_sidecar.py` into the user command directory `~/.local/bin`. Put that
+`just install-cpu-gate` copy `wait-for-cpu`, `build-queue`, `build_queue.py`,
+`clean-scratch`, `clean_scratch.py`, `init-sidecar`, and `init_sidecar.py` into the user command directory `~/.local/bin`. Put that
 directory on `PATH` to run `clean-scratch` and `init-sidecar` by name.
 
 The command reads optional local settings from
@@ -311,19 +311,26 @@ Make `test`, `typecheck`, `check`, and `ci` depend on `_wait-cpu`. When the just
 language-suffixed public typecheck recipe, such as `typecheck-py`, depends on
 it too. The recipe runs [wait-for-cpu](../scripts/wait-for-cpu) when that
 command is on `PATH`, and it does nothing when the command is missing.
-`wait-for-cpu` reads Linux `/proc/stat`. If that file is unreadable, the
-recipe fails. From this checkout, `just install-cpu-gate` copies
-`scripts/wait-for-cpu` to the installed command at
-`~/.local/bin/wait-for-cpu`. Put `~/.local/bin` on `PATH` so `_wait-cpu` can
-run it. Parallel workers then hold new builds while CPU load is high.
+From this checkout, `just install-cpu-gate` copies `wait-for-cpu`,
+`build-queue` and their shared `build_queue.py` into `~/.local/bin`. Put
+`~/.local/bin` on `PATH` so `_wait-cpu` can run it.
 
-By default, `wait-for-cpu` averages CPU utilization from `/proc/stat` over
-15 seconds (`--window 15`). If utilization is at or above 85% (`--threshold 85`),
-it polls every 30 seconds (`--poll 30`) up to a bounded wait of 300 seconds
-(`--max-wait 300`) before warning on stderr and proceeding. Pass
-`--fail-on-timeout` to exit 124 instead of proceeding when `--max-wait`
-expires, or pass `-- <command> [args...]` to run a command once the gate
-clears.
+`wait-for-cpu` is a host-wide build queue. At most three heavy runs share the
+machine at once. Higher priority goes first, and equal priority goes in
+arrival order. A run starts only when `MemAvailable` covers its expected peak,
+which the queue learns per repository and recipe from earlier runs. The
+default estimate is 10 GiB. Under `just`, the slot stays held until the
+outermost `just` exits, so one `just ci` holds one slot for the whole gate.
+
+No timeout runs a queued job early. Pass `--max-wait SEC --fail-on-timeout`
+to exit 124 without running anything, or pass `-- <command> [args...]` to run
+one command in a slot. Run `build-queue status` to see who holds each slot,
+who waits, and for how long. Set `slots`, `default_peak_gib`, `margin_gib` and
+the optional `cpu_gate_pct` in the `[build_queue]` table of `host.toml`.
+Priorities come from the `[priority]` table of the Agent Ops config. The
+section on gating parallel builds in the
+[recipes reference](../plugin/skills/agent-practice-builds/references/recipes.md)
+covers both tables, how a slot is anchored, and how the RAM check works.
 
 ## Build an unowned app from a sidecar
 

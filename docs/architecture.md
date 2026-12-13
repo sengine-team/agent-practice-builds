@@ -1,7 +1,7 @@
 ---
 kind: architecture
 status: active
-last_verified: 2026-12-12
+last_verified: 2026-12-13
 ---
 
 # Agent Practice Builds architecture
@@ -48,11 +48,11 @@ The `test` recipe runs every test file inside the scratch wrapper:
 - `tests/test_skills.py` checks each skill's name and description, that the router and main skill name every strict-check skill, and that `docs/install.md` gives the right skill count.
 - `tests/test_install_stage.py` and `tests/test_install_hosts.py` drive `install.sh` with host substitutes. `tests/install_fixture.py` supplies those substitutes.
 - `tests/test_custom_lint_replay.py` runs the fail-closed custom-lint fixture.
-- `tests/test_wait_for_cpu.py` tests the CPU gate with controlled load samples.
+- `tests/test_wait_for_cpu.py` checks that the old `wait-for-cpu` flags and exit codes still work on top of the build queue. `tests/test_build_queue.py` checks priority order, aging, crash recovery, corrupt state files, slot anchors and the RAM check. Both use `tests/queue_fixture.py`, which gives each test a private queue state folder.
 - `tests/test_worktree_hook.py` checks that a new worktree receives the scratch setting. `tests/test_worktree_hook_guards.py` checks the cases that copy nothing. Both use `tests/worktree_fixture.py`.
 - `tests/test_sidecar_build.py` and `tests/test_sidecar_hook.py` verify `init-sidecar`, linked worktree inheritance through `<git-common-dir>/info/agent-practice-sidecar`, clean upstream `git status`, sidecar resolution in `verify_features.py`, `feature_drift.py`, and `audit_tests.py`, and 4-host PreToolUse redirects via `plugin/hooks/builds_sidecar.py`.
 
-`lint` runs shfmt and ShellCheck over `install.sh` and the six scripts. `lint-py` runs Ruff over `plugin/`, `scripts/` and `tests/`, and `typecheck-py` runs basedpyright in strict mode. [pyproject.toml](../pyproject.toml) holds these development tools plus `pytest` and `mutmut` (used by optional `just mutate-py`), locked in `uv.lock`. It checks the hook against Python 3.10, the floor in the install guide, and the tests against 3.12. The code keeps its own line wrapping: `ruff format` would push the hook past its Sprawl budget. `format-check-config` checks the justfile with `just --fmt` and the TOML files with taplo. `lint-config` runs markdownlint-cli2 over the Markdown files, `taplo lint` over the TOML files, and `yamllint --strict` over YAML files. These two recipes are the ones `strict-config-checks` teaches, so this repository runs its own config advice. [mise.toml](../mise.toml) pins each tool's version. `.taplo.toml` keeps the one-line arrays the companion tools write, and `.markdownlint-cli2.yaml` turns off only line length. `clean` runs the cleaner. `install-worktree-hook` stores the post-checkout hook in the checkout's own git config, so git runs `copy-build-scratch-env` after each `git worktree add`.
+`lint` runs shfmt and ShellCheck over `install.sh` and the seven shell scripts. `lint-py` runs Ruff over `plugin/`, `scripts/` and `tests/`, and `typecheck-py` runs basedpyright in strict mode. [pyproject.toml](../pyproject.toml) holds these development tools plus `pytest` and `mutmut` (used by optional `just mutate-py`), locked in `uv.lock`. It checks the hook against Python 3.10, the floor in the install guide, and the tests against 3.12. The code keeps its own line wrapping: `ruff format` would push the hook past its Sprawl budget. `format-check-config` checks the justfile with `just --fmt` and the TOML files with taplo. `lint-config` runs markdownlint-cli2 over the Markdown files, `taplo lint` over the TOML files, and `yamllint --strict` over YAML files. These two recipes are the ones `strict-config-checks` teaches, so this repository runs its own config advice. [mise.toml](../mise.toml) pins each tool's version. `.taplo.toml` keeps the one-line arrays the companion tools write, and `.markdownlint-cli2.yaml` turns off only line length. `clean` runs the cleaner. `install-worktree-hook` stores the post-checkout hook in the checkout's own git config, so git runs `copy-build-scratch-env` after each `git worktree add`.
 
 ## How the hook decides whether to suggest a recipe
 

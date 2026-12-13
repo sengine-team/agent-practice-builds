@@ -2,62 +2,101 @@ from __future__ import annotations
 
 import os
 import subprocess
-import tempfile
-import unittest
-from pathlib import Path
 
-SCRIPT = Path(__file__).resolve().parents[1] / "scripts/wait-for-cpu"
-MOCK_SLEEP = '#!/bin/sh\nprintf "%s\\n" "$1" >>"$LOG"\ni=$(($(cat "$IDX") + 1))\nprintf "%s" "$i" >"$IDX"\n[ -f "$DIR/$i.stat" ] && cp "$DIR/$i.stat" "$STAT"\n'
-
-
-def stat(busy: int, idle: int, iowait: int = 0, guest: int = 0) -> str:
-    return f"cpu  {busy} 0 0 {idle} {iowait} 0 0 0 {guest} 0\ncpu0 {busy} 0 0 {idle}\n"
+if __package__:
+    from .queue_fixture import ROOT, SCRIPTS, QueueFixture
+else:
+    from queue_fixture import ROOT, SCRIPTS, QueueFixture
 
 
-class WaitForCpuTests(unittest.TestCase):
-    def run_gate(self, samples: list[str], *args: str, stat_override: Path | None = None) -> tuple[subprocess.CompletedProcess[str], list[str]]:
-        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
-            root, stat_path = Path(tmp), stat_override or (Path(tmp) / "proc_stat")
-            for i, text in enumerate(samples):
-                (root / f"{i}.stat").write_text(text, newline="\n")
-            if stat_override is None and samples:
-                stat_path.write_text(samples[0], newline="\n")
-            log, idx, sleeper = root / "sleeps.log", root / "idx", root / "sleep.sh"
-            idx.write_text("0")
-            sleeper.write_text(MOCK_SLEEP, newline="\n")
-            sleeper.chmod(0o755)
-            env = os.environ | {"WAIT_FOR_CPU_PROC_STAT": stat_path.as_posix(), "WAIT_FOR_CPU_SLEEP_CMD": sleeper.as_posix(), "LOG": log.as_posix(), "IDX": idx.as_posix(), "DIR": root.as_posix(), "STAT": stat_path.as_posix()}
-            proc = subprocess.run(["sh", str(SCRIPT), *args], env=env, capture_output=True, text=True)
-            return proc, (log.read_text().splitlines() if log.exists() else [])
+class WaitForCpuCliTests(QueueFixture):
+    """The old wait-for-cpu flags and exit codes still work on top of the queue."""
 
-    def test_below_threshold_and_stat_accounting(self) -> None:
-        for name, samples in (("below", [stat(100, 100), stat(150, 150)]), ("iowait_guest", [stat(100, 100, 10), stat(180, 110, 20, 50)]), ("zero", [stat(100, 100), stat(100, 100)]), ("dip", [stat(100, 100, 50), stat(150, 160, 40)])):
-            with self.subTest(name=name):
-                proc, sleeps = self.run_gate(samples)
-                self.assertEqual((proc.returncode, proc.stderr, sleeps), (0, "", ["15"]))
-
-    def test_polls_until_below_threshold_and_execs_command(self) -> None:
-        samples = [stat(0, 0), stat(90, 10), stat(100, 100), stat(185, 115), stat(200, 200), stat(240, 260)]
-        proc, sleeps = self.run_gate(samples, "--", "sh", "-c", 'printf "%s\\n" "$1"', "_", "ok arg")
-        self.assertEqual((proc.returncode, proc.stdout, sleeps), (0, "ok arg\n", ["15", "30", "15", "30", "15"]))
-        self.assertIn("waiting 30s (60s/300s)", proc.stderr)
-        self.assertIn("40.0% < 85% after 60s wait; proceeding", proc.stderr)
-
-    def test_max_wait_clamps_poll_and_timeout_modes(self) -> None:
-        hot = [stat(0, 0), stat(95, 5), stat(100, 10), stat(195, 15), stat(200, 20), stat(295, 25)]
-        proc, sleeps = self.run_gate(hot, "--threshold=80", "--window=5", "--poll=10", "--max-wait=15")
-        self.assertEqual((proc.returncode, sleeps), (0, ["5", "10", "5", "5", "5"]))
-        self.assertIn("max-wait 15s reached (CPU 95.0% >= 80%); proceeding", proc.stderr)
-        fail, fail_sleeps = self.run_gate(hot, "--threshold", "80", "--window", "5", "--poll", "10", "--max-wait", "15", "--fail-on-timeout")
-        self.assertEqual((fail.returncode, fail_sleeps), (124, ["5", "10", "5", "5", "5"]))
-        self.assertIn("aborting", fail.stderr)
-        self.assertEqual(self.run_gate(hot[:2], "--max-wait", "0", "--fail-on-timeout")[0].returncode, 124)
-
-    def test_help_invalid_args_and_bad_proc_stat(self) -> None:
-        help_proc, _ = self.run_gate([], "--help")
+    def test_help_and_invalid_args(self) -> None:
+        help_proc = self.run_queue("--help")
         self.assertEqual((help_proc.returncode, "Usage: wait-for-cpu" in help_proc.stdout), (0, True))
         for bad in (("--unknown",), ("--threshold",), ("--threshold", "101"), ("--threshold", "-1"), ("--window", "0"), ("--poll", "0"), ("--max-wait", "-1"), ("--threshold", "abc")):
-            self.assertEqual(self.run_gate([], *bad)[0].returncode, 2)
-        for text in ("intr 1 2 3\n", "cpu a b c d\n"):
-            self.assertEqual(self.run_gate([text])[0].returncode, 1)
-        self.assertEqual(self.run_gate([], stat_override=Path("/nonexistent/proc/stat"))[0].returncode, 1)
+            with self.subTest(bad=bad):
+                self.assertEqual(self.run_queue(*bad).returncode, 2)
+
+    def test_old_tuning_flags_parse_and_command_runs_with_its_status(self) -> None:
+        proc = self.run_queue("--threshold=0", "--window", "15", "--poll=30", "--max-wait", "300", "--", "sh", "-c", 'printf "%s\\n" "$1"; exit 3', "_", "ok arg")
+        self.assertEqual((proc.returncode, proc.stdout), (3, "ok arg\n"))
+        bare_command = self.run_queue("sh", "-c", "echo first-word")
+        self.assertEqual((bare_command.returncode, bare_command.stdout), (0, "first-word\n"))
+        self.assertEqual(self.held(), [])
+
+    def test_fail_on_timeout_exits_124_without_running(self) -> None:
+        holder = self.hold()
+        for args in (("--max-wait", "0.3"), ("--max-wait=0",)):
+            with self.subTest(args=args):
+                proc = self.run_queue(*args, "--fail-on-timeout", "--", "touch", str(self.tmp / "ran"))
+                self.assertEqual(proc.returncode, 124)
+                self.assertIn("(all 1 slots held); aborting", proc.stderr)
+                self.assertFalse((self.tmp / "ran").exists())
+        self.assertEqual(self.waiting(), [])
+        self.assertEqual(self.release(holder), 0)
+
+    def test_max_wait_without_fail_flag_never_runs_early(self) -> None:
+        holder = self.hold()
+        waiter = self.start("--max-wait", "0.2", "--", "touch", str(self.tmp / "ran"))
+        with self.assertRaises(subprocess.TimeoutExpired):
+            waiter.wait(timeout=1.0)
+        self.assertFalse((self.tmp / "ran").exists())
+        self.assertEqual(len(self.waiting()), 1)
+        self.assertEqual(self.release(holder), 0)
+        self.assertEqual(waiter.wait(timeout=10), 0)
+        self.assertTrue((self.tmp / "ran").exists())
+
+    def test_cpu_gate_from_flag_or_config(self) -> None:
+        (self.tmp / "loadavg").write_text("9999.0 1.0 1.0 1/100 1\n", encoding="utf-8")
+        hot = self.run_queue("--threshold", "50", "--max-wait", "0.2", "--fail-on-timeout", "--", "true")
+        self.assertEqual(hot.returncode, 124)
+        self.assertIn("CPU gate: load 9999.0", hot.stderr)
+        self.config("[build_queue]\nslots = 1\ncpu_gate_pct = 50\n")
+        self.assertEqual(self.run_queue("--max-wait", "0.2", "--fail-on-timeout", "--", "true").returncode, 124)
+        self.assertEqual(self.run_queue("--threshold", "0", "--", "true").returncode, 0)
+        (self.tmp / "loadavg").write_text("0.00 1.0 1.0 1/100 1\n", encoding="utf-8")
+        self.assertEqual(self.run_queue("--", "true").returncode, 0)
+        (self.tmp / "loadavg").unlink()
+        broken = self.run_queue("--threshold", "50", "--", "true")
+        self.assertEqual(broken.returncode, 1)
+        self.assertIn("cannot read load average", broken.stderr)
+
+    def test_status_text_and_json(self) -> None:
+        holder = self.hold()
+        waiter = self.start("--", "true", extra={"AGENT_OPS_REPO": "otherrepo"})
+        self.wait_for_waiters(1)
+        text = subprocess.run([str(SCRIPTS / "build-queue")], env=self.env, capture_output=True, text=True, check=True).stdout
+        self.assertIn("1 of 1 slots held, 1 waiting", text)
+        self.assertIn("slot 0: testrepo sh (normal)", text)
+        self.assertIn("waiting 1: otherrepo true (normal, now normal)", text)
+        self.assertIn('"waiting"', self.run_queue("--status", "--json").stdout)
+        self.assertIn('"waiting"', subprocess.run([str(SCRIPTS / "build-queue"), "--json"], env=self.env, capture_output=True, text=True, check=True).stdout)
+        held = self.held()[0]
+        self.assertEqual((held["mode"], held["repo"], held["estimate_gib"]), ("anchored", "testrepo", 10.0))
+        self.assertEqual(self.release(holder), 0)
+        self.assertEqual(waiter.wait(timeout=10), 0)
+
+    def test_no_queue_and_unwritable_state_run_unqueued(self) -> None:
+        holder = self.hold()
+        self.assertEqual(self.run_queue("--no-queue", "--", "sh", "-c", "exit 5").returncode, 5)
+        blocked = self.tmp / "file"
+        blocked.write_text("not a folder", encoding="utf-8")
+        proc = self.run_queue("--", "sh", "-c", "exit 4", extra={"BUILD_QUEUE_STATE_DIR": str(blocked / "state")})
+        self.assertEqual(proc.returncode, 4)
+        self.assertIn("build queue unavailable", proc.stderr)
+        self.assertEqual(self.release(holder), 0)
+
+    def test_install_puts_the_queue_files_together(self) -> None:
+        home = self.tmp / "home"
+        env = os.environ | {"HOME": str(home), "XDG_DATA_HOME": str(self.tmp / "data")}
+        installed = subprocess.run(["/bin/sh", str(ROOT / "install.sh"), "--host", "none"], capture_output=True, text=True, env=env, check=False)
+        self.assertEqual(installed.returncode, 0, installed.stderr)
+        dest = home / ".local/bin"
+        for name in ("wait-for-cpu", "build-queue", "build_queue.py"):
+            self.assertTrue(os.access(dest / name, os.X_OK), name)
+        queue_help = subprocess.run([str(dest / "wait-for-cpu"), "--help"], capture_output=True, text=True, check=False)
+        self.assertEqual((queue_help.returncode, "build queue" in queue_help.stdout), (0, True), queue_help.stderr)
+        status = subprocess.run([str(dest / "build-queue")], env=self.env, capture_output=True, text=True, check=False)
+        self.assertIn("0 of 1 slots held", status.stdout)

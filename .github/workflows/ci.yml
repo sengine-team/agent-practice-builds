@@ -119,7 +119,8 @@ jobs:
             scripts/copy-build-scratch-env \
             scripts/init-sidecar \
             scripts/with-build-scratch \
-            scripts/wait-for-cpu
+            scripts/wait-for-cpu \
+            scripts/build-queue
           shfmt -ln posix -d \
             install.sh \
             scripts/clean-build-scratch \
@@ -127,7 +128,8 @@ jobs:
             scripts/copy-build-scratch-env \
             scripts/init-sidecar \
             scripts/with-build-scratch \
-            scripts/wait-for-cpu
+            scripts/wait-for-cpu \
+            scripts/build-queue
 
       - name: Python tests
         run: |

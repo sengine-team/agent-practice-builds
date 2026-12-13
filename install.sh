@@ -125,7 +125,7 @@ if "$dry"; then
 			;;
 		esac
 	done
-	printf 'Install wait-for-cpu, clean-scratch and init-sidecar in %s\n' "${HOME}/.local/bin"
+	printf 'Install wait-for-cpu, build-queue, clean-scratch and init-sidecar in %s\n' "${HOME}/.local/bin"
 	exit 0
 fi
 
@@ -266,14 +266,19 @@ local_host() {
 install_helpers() {
 	root=$(CDPATH='' cd -P "$(dirname "$0")" && pwd -P)
 	dest=${HOME}/.local/bin
-	[ -f "$root/scripts/wait-for-cpu" ] && [ -f "$root/scripts/clean-scratch" ] &&
-		[ -f "$root/scripts/clean_scratch.py" ] || return 0
+	[ -f "$root/scripts/wait-for-cpu" ] && [ -f "$root/scripts/build_queue.py" ] &&
+		[ -f "$root/scripts/clean-scratch" ] && [ -f "$root/scripts/clean_scratch.py" ] || return 0
 	command -v python3 >/dev/null || fail 'Missing python3'
 	mkdir -p "$dest"
+	cp "$root/scripts/build_queue.py" "$dest/build_queue.py"
 	cp "$root/scripts/wait-for-cpu" "$dest/wait-for-cpu"
 	cp "$root/scripts/clean-scratch" "$dest/clean-scratch"
 	cp "$root/scripts/clean_scratch.py" "$dest/clean_scratch.py"
-	set -- "$dest/wait-for-cpu" "$dest/clean-scratch" "$dest/clean_scratch.py"
+	set -- "$dest/build_queue.py" "$dest/wait-for-cpu" "$dest/clean-scratch" "$dest/clean_scratch.py"
+	if [ -f "$root/scripts/build-queue" ]; then
+		cp "$root/scripts/build-queue" "$dest/build-queue"
+		set -- "$@" "$dest/build-queue"
+	fi
 	if [ -f "$root/scripts/init-sidecar" ] && [ -f "$root/scripts/init_sidecar.py" ]; then
 		cp "$root/scripts/init-sidecar" "$dest/init-sidecar"
 		cp "$root/scripts/init_sidecar.py" "$dest/init_sidecar.py"

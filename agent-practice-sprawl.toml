@@ -134,6 +134,16 @@ capabilities = []
 consumers = []
 
 [[module]]
+name = "build-queue"
+paths = ["scripts/build_queue.py"]
+tests = ["tests/test_build_queue.py", "tests/test_wait_for_cpu.py", "tests/queue_fixture.py"]
+budget_lines = 1478
+reason = "Budget matches the 1478 measured lines for the queue module and its tests, added 2026-12-13 to replace the wait-for-cpu poll."
+owns = "Host-wide build queue behind wait-for-cpu and build-queue: flock slots, priority and arrival order, RAM estimates, and status."
+capabilities = ["subprocess"]
+consumers = []
+
+[[module]]
 name = "sidecar-build"
 paths = ["plugin/hooks/builds_sidecar.py", "scripts/init_sidecar.py"]
 tests = ["tests/test_sidecar_build.py", "tests/test_sidecar_hook.py"]

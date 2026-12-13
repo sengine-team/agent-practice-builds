@@ -1,7 +1,7 @@
 ---
 kind: feature
 status: active
-last_verified: 2026-12-12
+last_verified: 2026-12-13
 actors: [human, llm]
 surfaces: [cli]
 ---
@@ -20,7 +20,7 @@ surfaces: [cli]
 - `feat.scratch-run` (`llm` / `cli`) Give a command a private temporary directory.
 - `feat.scratch-clean` (`human` / `cli`) Reclaim completed project runs.
 - `feat.worktree-settings` (`human` / `cli`) Copy scratch settings into new Git worktrees.
-- `feat.cpu-wait` (`llm` / `cli`) Wait for CPU capacity before running a command.
+- `feat.cpu-wait` (`llm` / `cli`) Wait for a slot in the host-wide build queue before running a heavy command, and show who holds and who waits with `build-queue status`.
 - `feat.clean-scratch` (`human` / `cli`) Reclaim stale temp and scratch directories from optional `host.toml` settings.
 - `feat.verify-features` (`human` / `cli`) Run deterministic fenced shell proof blocks from `docs/features/*.md` in isolated scratch directories while separating manual/judgment checks.
 - `feat.test-audit` (`llm` / `cli`) Scan Python, Bash, TypeScript/JavaScript, and Rust test files statically for monolithic files, assertionless tests, sleep flakiness, and tautological assertions.
@@ -94,17 +94,25 @@ python3 -B "$REPO_ROOT/scripts/clean_scratch.py" --config "$SCRATCH_DIR/host.tom
 test ! -e "$SCRATCH_DIR/fast/stale"
 ```
 
-- Run `scripts/wait-for-cpu` against controlled `/proc/stat` samples or `--window 1 -- true` on Linux.
+- On Linux, run `scripts/wait-for-cpu -- COMMAND` with `BUILD_QUEUE_STATE_DIR` pointing at a scratch folder. COMMAND runs in a queue slot, and `build-queue status --json` run inside it shows that slot as held. A nested `wait-for-cpu` inside the slot returns at once. While another process holds the only slot, a call with `--max-wait 0 --fail-on-timeout` exits 124 without running its command.
 
 ```sh verify feat.cpu-wait
-printf 'cpu  100 0 0 100 0 0 0 0\n' > "$SCRATCH_DIR/stat"
-cat > "$SCRATCH_DIR/sleep" <<'EOF'
-#!/bin/sh
-printf 'cpu  110 0 0 190 0 0 0 0\n' > "$WAIT_FOR_CPU_PROC_STAT"
-EOF
-chmod +x "$SCRATCH_DIR/sleep"
-WAIT_FOR_CPU_PROC_STAT="$SCRATCH_DIR/stat" WAIT_FOR_CPU_SLEEP_CMD="$SCRATCH_DIR/sleep" \
-    "$REPO_ROOT/scripts/wait-for-cpu" --window 1 -- true
+# The queue reads /proc, so it runs unqueued elsewhere; this proof applies to Linux only.
+[ "$(uname -s)" = Linux ] || exit 0
+export BUILD_QUEUE_STATE_DIR="$SCRATCH_DIR/queue" BUILD_QUEUE_CONFIG="$SCRATCH_DIR/host.toml" BUILD_QUEUE_POLL=0.05
+export PATH="$REPO_ROOT/scripts:$PATH"
+printf '[build_queue]\nslots = 1\n' > "$BUILD_QUEUE_CONFIG"
+wait-for-cpu -- sh -c 'wait-for-cpu --max-wait 0 --fail-on-timeout -- build-queue status --json' > "$EVIDENCE_DIR/held.json"
+python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); assert len(d["held"]) == 1 and d["held"][0]["mode"] == "anchored"' "$EVIDENCE_DIR/held.json"
+wait-for-cpu -- sh -c 'while [ ! -e "$1" ]; do sleep 0.05; done' _ "$SCRATCH_DIR/release" &
+holder=$!
+until build-queue status | grep -q '1 of 1 slots held'; do sleep 0.05; done
+status=0
+wait-for-cpu --max-wait 0 --fail-on-timeout -- touch "$SCRATCH_DIR/ran" || status=$?
+touch "$SCRATCH_DIR/release"
+wait "$holder"
+test "$status" -eq 124
+test ! -e "$SCRATCH_DIR/ran"
 ```
 
 - Run `scripts/verify_features.py --list --strict-coverage` to confirm every declared sub-feature has either an automated proof or an explicit manual/judgment entry, and run `scripts/audit_tests.py` against a clean test directory.

@@ -558,9 +558,9 @@ Start inside `gui-sandbox` (never the live desktop session), point writable path
 
 ## Gate parallel builds on CPU load (`wait-for-cpu`)
 
-When setting up or upgrading a repository, add `_wait-cpu` as a prerequisite of `test`, `typecheck`, `check`, and `ci`. Parallel workers then wait for spare CPU before those recipes run.
+`wait-for-cpu` puts heavy commands in a host-wide build queue. At most N run at once (default 3), higher priority goes first, equal priority goes in arrival order, and a job starts only when RAM covers its expected peak. No timeout ever runs a queued job early.
 
-Install `scripts/wait-for-cpu` to `~/.local/bin/wait-for-cpu` from this repository with `just install-cpu-gate`, or copy `scripts/wait-for-cpu` directly. That recipe also installs `clean-scratch` and `clean_scratch.py` beside it. `./install.sh` does the same. The script reads Linux `/proc/stat`, measures average CPU utilization across `--window` seconds (default `15`), and when utilization is at or above `--threshold` percent (default `85`), polls every `--poll` seconds (default `30`) up to `--max-wait` seconds (default `300`) before proceeding.
+When setting up or upgrading a repository, add `_wait-cpu` as a prerequisite of `test`, `typecheck`, `check`, and `ci`. Install the helpers from this repository with `just install-cpu-gate` or `./install.sh`. Both copy `wait-for-cpu`, `build-queue` and their shared `build_queue.py` into `~/.local/bin`, beside `clean-scratch` and `clean_scratch.py`. The three queue files must stay together.
 
 ```just
 set shell := ["sh", "-eu", "-c"]
@@ -577,14 +577,41 @@ check: _wait-cpu
 ci: _wait-cpu check
 ```
 
-`just` runs `_wait-cpu` once per invocation. If `wait-for-cpu` is absent from `PATH`, the recipe does nothing. You can still run `wait-for-cpu` standalone, or wrap one command with `wait-for-cpu -- <command>`.
+`just` runs `_wait-cpu` once per invocation. If `wait-for-cpu` is absent from `PATH`, the recipe does nothing.
 
-Supported flags:
+### How long a slot stays held
 
-- `--threshold PCT` — CPU utilization threshold in percent, `0..100` (default `85`).
-- `--window SEC` — `/proc/stat` averaging window in seconds, `> 0` (default `15`).
-- `--poll SEC` — wait interval in seconds between polls, `> 0` (default `30`).
-- `--max-wait SEC` — bounded total poll wait in seconds, `>= 0` (default `300`).
-- `--fail-on-timeout` — exit `124` instead of warning and proceeding when `--max-wait` is reached.
+The slot belongs to the process that will run the heavy work, called the anchor:
 
-`wait-for-cpu` counts `idle + iowait` as idle and ignores `guest` and `guest_nice` (which Linux already folds into `user` and `nice`). Status and timeout messages go to stderr so stdout from wrapped commands stays clean.
+- Under `just`, the anchor is the outermost `just` run that called `_wait-cpu`. The slot stays held until that `just` exits, so `just ci` holds one slot for the whole gate.
+- In a shell such as `sh -c 'wait-for-cpu && just ci'`, the anchor is that shell. A shell running a script, such as `bash build.sh`, is the anchor too.
+- With `wait-for-cpu -- COMMAND`, COMMAND runs in the slot, and `wait-for-cpu` exits with COMMAND's status.
+- A bare `wait-for-cpu`, run as its own agent command or typed in a terminal, waits its turn and then keeps a claim for 60 seconds. The next `wait-for-cpu` from the same agent or terminal, such as the one in `_wait-cpu`, takes over the claim. An unused claim expires.
+
+A `wait-for-cpu` under a process that already anchors a slot returns at once, even while it waits in line, so `wait-for-cpu && just ci` and a recipe that runs a nested `just` do not deadlock. A detached holder process keeps the slot's `flock`. When the holder or the anchor dies, the kernel frees the slot with no cleanup.
+
+### Priority, RAM and the CPU gate
+
+Priority comes from the optional `[priority]` table in `${XDG_CONFIG_HOME:-$HOME/.config}/agent-ops/config.toml`. Values are `high`, `normal` or `low`. A repository name wins over its division, and then over the division's parents from `[divisions.<name>].parent`. The repository is `AGENT_OPS_REPO` when set, otherwise the main checkout's folder name, so worktrees share it. A waiting job rises one level for every 30 minutes it waits.
+
+Each job has a RAM estimate per repository and command class, such as `series-engine|test`. The holder measures the job's peak anonymous RAM, summed over its process tree. The estimate is the largest of the last five peaks plus 10%. With no history it is `default_peak_gib`. The first job in line starts when `MemAvailable`, minus the growth still expected from running jobs, covers its estimate. A job waiting for RAM holds back the jobs behind it, so it cannot starve. When no slot is held, the first job starts anyway.
+
+Set the queue in `${XDG_CONFIG_HOME:-$HOME/.config}/agent-practice/host.toml`. Every key is optional:
+
+```toml
+[build_queue]
+slots = 3
+default_peak_gib = 10
+margin_gib = 4        # caps estimates at MemTotal minus this
+cpu_gate_pct = 0      # above 0, also wait until the 1-minute load average is below this share of the cores
+```
+
+### Flags and status
+
+- `--threshold PCT` turns on the CPU gate for this call.
+- `--max-wait SEC` with `--fail-on-timeout` exits `124` after SEC seconds without running anything. Without `--fail-on-timeout`, the call waits as long as it takes.
+- `--window` and `--poll` are accepted for old recipes and ignored.
+- `--no-queue` runs at once without a slot.
+- `--status`, or `build-queue status`, prints each held slot and each waiter, with repository, command class, priority and time held or waited. Add `--json` for JSON.
+
+While it waits, `wait-for-cpu` prints one stderr line a minute with its position and what it waits for. When the state folder `${XDG_STATE_HOME:-$HOME/.local/state}/build-queue` cannot be set up, or `/proc` does not show the caller, it warns once and runs unqueued. A failure after that, such as a full disk, exits 1 without running anything. A holder that fails writes the reason to `holder-errors.log` in that folder.
