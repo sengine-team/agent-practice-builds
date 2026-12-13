@@ -24,7 +24,7 @@ No change reaches the live desktop without an explicit install, and no explicit 
 - Rule 1: installers copy. `check-live-links` reports links and editable installs that point into a git work tree.
 - Rule 2: the real installer first runs into an isolated target: gui-sandbox with a scratch HOME for shell plugins and host config, and a rootless podman container with systemd for user units and CLIs.
 - Rule 3: the live install is its own command. It refuses a commit without a passing isolated-install receipt and ends with a read-only capture of the live surface.
-- Rule 4: `verification-receipt record` writes `verification-receipt/v1` receipts, and `verification-receipt verify` is the one place that decides whether a change has the receipts it needs. agent-ops check-worker, integration, the agent-verify Stop hook and installers call verify.
+- Rule 4: `verification-receipt record` writes `verification-receipt/v1` receipts, and `verification-receipt verify` is the one place that decides whether a change has the receipts it needs. agent-ops check-worker, integration, the agent-verify Stop hook and installers call verify, and nothing about receipts is stored outside the receipt files.
 - Rule 5: the shared skills teach the flow, and setup-repo and suite-doctor flag repos and hosts that do not follow it.
 
 ## Tech Stack
@@ -39,7 +39,7 @@ No change reaches the live desktop without an explicit install, and no explicit 
 - Test installs never touch the live desktop session, the live user manager or the real HOME.
 - Build the proof of concept in observe mode first. Turn on refusals only after the owner has seen the pilot's results.
 - Keep receipts and screenshots out of git. They are specific to the machine.
-- Add no second hold store. Receipts feed the merge-hold work's store.
+- Store no merge state for receipts. A missing receipt is a refusal derived at merge time from verify on the current tip, so there is nothing to release.
 - Changes to `agents/` go through `knowledge-remember propose`. Only the owner edits that folder.
 
 ## Inputs
@@ -113,12 +113,10 @@ A new Builds command, `check-live-links`, reports what breaks Rule 1. `./install
 | Symlinks under `<dir>/.config/omarchy/plugins`, `<dir>/.config/systemd/user`, `<dir>/.local/bin`, `<dir>/.claude/skills` and `<dir>/.agents/skills` | the link and its resolved target |
 | Units in `<dir>/.config/systemd/user` | an `ExecStart` that resolves into a work tree |
 | `<dir>/.local/share/uv/tools/*/` | an editable uv tool, from its `uv-receipt.toml` or a `direct_url.json` with `"editable": true` |
-| `<dir>/.local/lib/python*/site-packages` | `pip install -e`, from `direct_url.json` or an `__editable__` `.pth` file |
-| The npm global prefix under `<dir>` | a package directory that is a symlink, which is what `npm link` makes |
 | `PATH`, only when `<dir>` is the caller's real `$HOME` | an entry inside a work tree |
 | The caller's own `quickshell` and `qs` processes, only when `<dir>` is the real `$HOME` | a `-p` argument inside a work tree |
 
-Hook directories that differ per tool and units outside `~/.config/systemd/user` stay a manual review item. The `verify-install` recipe section in `recipes.md` names them.
+`pip install -e`, `npm link`, hook directories that differ per tool and units outside `~/.config/systemd/user` stay a manual review item, because the inventory has no such finding today. The `verify-install` recipe section in `recipes.md` names them.
 
 - With `--repo`, it reports only targets inside that repo.
 - It exits 0 when it finds nothing, 1 when it finds a violation, and 2 on a usage error. It prints one line per finding, `<runtime path> -> <target> (<kind>)`. The text is for people. Consumers act on the exit code alone and pass the text through unparsed.
@@ -126,7 +124,7 @@ Hook directories that differ per tool and units outside `~/.config/systemd/user`
 
 The isolated install test runs it against the scratch HOME after the real installer runs, so a repo fails its own `just verify-install` when its installer links. On the live host, `suite-doctor.sh` runs `check-live-links home "$HOME"` and shows the findings, so existing links surface without blocking anyone.
 
-The merge-hold work refuses a merge whose diff touches a path that a live symlink points into. That refusal is a backstop for links that remain while repos migrate. Once `check-live-links` is installed, the merge-hold detector calls it for that walk instead of keeping its own.
+The merge-hold work refuses a merge whose diff touches a path that a live symlink points into. That refusal is a backstop for links that remain while repos migrate. It keeps its own walk, because it must match link targets against the diff and `check-live-links` gives only an exit code and text. Unit O2 widens that walk's roots beyond `~/.config` to the places in the table above.
 
 ## Rule 2: test the real install in an isolated target first
 
@@ -180,7 +178,7 @@ The live install is an explicit command, `just install` or `./install.sh`, and i
 
 - refuses when `git status --porcelain` is not empty, so uncommitted edits never go live under HEAD's receipt;
 - refuses when `verification-receipt` is not on `PATH`;
-- runs `verification-receipt verify --stage sandbox-install --sha HEAD --base <installed sha>` and stops with its output on a non-zero exit. `<installed sha>` is the commit in the install state, or the empty tree on a first install.
+- runs `verification-receipt verify --sha HEAD --base <installed sha>` and stops with its output on a non-zero exit. `<installed sha>` is the commit in the install state, or the empty tree on a first install.
 
 Section "Carry a receipt to a later commit" below explains how a tip receipt covers the integration commit. When it does not, the person or worker doing the live install runs `just verify-install` at the integration commit first. The installer's refusal message names that command. agent-ops cannot run it, because the plugin flow needs the desktop.
 
@@ -221,7 +219,6 @@ Receipts stop skipped steps and stale evidence. They do not stop an agent that s
   "stage": "sandbox-install",
   "install_kind": "omarchy-plugin",
   "surface": "omarchy-bar-plugin",
-  "runtime": "gui-sandbox-home",
   "runtime_source": {"path": "/mnt/work/projects/omarchy-dock-exclusive/shell", "sha": "<40 hex>", "dirty": false, "copy": "<scratch>/shell"},
   "commands": [
     {"step": "install", "argv": ["gui-sandbox", "env-home", "aq1", "<scratch>/home", "--", "./install.sh", "--bar-only"],
@@ -229,18 +226,19 @@ Receipts stop skipped steps and stale evidence. They do not stop an agent that s
      "started": "2026-12-13T17:30:01-05:00", "ended": "2026-12-13T17:30:09-05:00"}
   ],
   "artifacts": [
-    {"kind": "screenshot", "path": "shots/bar.png", "sha256": "<64 hex>", "bytes": 48213}
+    {"kind": "screenshot", "path": "shots/bar.png", "sha256": "<64 hex>"}
   ],
   "created": "2026-12-13T17:30:15-05:00",
   "producer": "verification-receipt 1"
 }
 ```
 
+- `schema` names the format and its major version. A reader rejects any major version it does not know.
 - `repo` is the basename of the main worktree, from the parent of `git rev-parse --path-format=absolute --git-common-dir`. A dispatch worktree's own directory name is never used.
 - `sha` is the full `HEAD`. `record` writes nothing unless `HEAD` equals that sha and `git status --porcelain` is empty both before and after every command, so `tree_clean` is always true in a written receipt. It stays in the file so a consumer can assert it. The same rule applies to `--append`.
 - `stage` is one of `sandbox-install`, `live-install` and `live-capture`.
 - `surface` is the stem of the feature doc that declares the live surface, such as `omarchy-bar-plugin` for `docs/features/omarchy-bar-plugin.md`.
-- `runtime` is one of `gui-sandbox-home`, `podman-systemd`, `gui-sandbox-config` and `host`. `host` is allowed only for the two live stages.
+- There is no runtime field. The runtime follows from `install_kind` for `sandbox-install`, as Rule 2's table and the required steps below fix it, and the two live stages always run on the host.
 - `runtime_source` records the runtime the surface ran in: `path` is where it came from, a checkout today or the installed versioned copy after unit SH1; `sha` and `dirty` describe that tree, or name the installed version; `copy` is the scratch copy that was launched. It is required for `omarchy-plugin` and absent for the other kinds.
 - `commands[].step` names what each command proves. The required steps are listed under "Requirement rule" below.
 - `commands[].stdout` is null, or the relative path of an artifact holding the command's captured standard output. `record --capture-stdout` fills it.
@@ -255,20 +253,20 @@ Two existing stores stay separate. `~/.local/state/agent-ops/screenshots/<run>/`
 
 ### Producer: `verification-receipt record`
 
-`verification-receipt record --stage <s> --surface <stem> --install-kind <k> --runtime <r> --step <step> [--runtime-source <dir>] [--artifact <path>]... -- <command> [args...]` runs the command, records its exit status and times, then copies and hashes each artifact. It writes the receipt even when the command fails, with the real exit status, and exits with the command's status. `--append <receipt> --step <step> -- <command>` adds one more command to an existing receipt, so one receipt can hold the install, the link check, the launch and the capture.
+`verification-receipt record --stage <s> --surface <stem> --install-kind <k> --step <step> [--runtime-source <dir>] [--artifact <path>]... -- <command> [args...]` runs the command, records its exit status and times, then copies and hashes each artifact. It writes the receipt even when the command fails, with the real exit status, and exits with the command's status. `--append <receipt> --step <step> -- <command>` adds one more command to an existing receipt, so one receipt can hold the install, the link check, the launch and the capture.
 
 ### Requirement rule and `verification-receipt verify`
 
-`verification-receipt verify --repo <path> --sha <sha> --base <ref> [--stage <s>] [--json]` decides which receipts a change needs and whether they pass. `--stage` defaults to `sandbox-install`.
+`verification-receipt verify --repo <path> --sha <sha> --base <ref>` decides which `sandbox-install` receipts a change needs and whether they pass. v1 records `live-install` and `live-capture` receipts but does not verify them. They are evidence that people and skills cite by path, as Rule 5 describes for verify-user-flow.
 
 **Live-surface paths.** verify finds them in two ways, so a repo cannot skip the rule by leaving out a feature doc:
 
-- Built-in signals, the same fixed globs unit R1 adds to setup-repo: `plugin/**` when `plugin/manifest.json` exists, `systemd/user/*.service`, `systemd/user/*.timer` and `install.sh`. Other installed files are covered only through a feature doc's `source_paths`.
+- Built-in signals, fixed globs that live only in `verification-receipt`: `plugin/**` when `plugin/manifest.json` exists, `systemd/user/*.service`, `systemd/user/*.timer` and `install.sh`. Other installed files are covered only through a feature doc's `source_paths`. `verification-receipt surfaces --repo <path>` exits 1 when a repo has any built-in live-surface path and 0 when it has none, so setup-repo asks it instead of keeping its own copy of the globs.
 - Feature docs. Each `docs/features/*.md` may set two new frontmatter keys: `install_kind`, one of `omarchy-plugin`, `systemd-user`, `host-config` and `cli`, and `source_paths`, a list of globs relative to the repo root.
 
 **What is required.** If the diff from `<base>` to `<sha>` touches a feature doc's `source_paths`, a receipt for that surface is required. If it touches a built-in live-surface path that no feature doc's `source_paths` covers, verify fails with `uncovered: <path>`. The fix is to add or extend a feature doc.
 
-**What a receipt must hold.** Every command must have exited 0. verify matches a step's argv after stripping one allowed wrapper: `gui-sandbox env-home <id> <dir> --`, `gui-sandbox launch <id> --home <dir> --`, `gui-sandbox exec <id> --` or `systemd-run --machine=tester@.host --user --pipe --wait --`. Each `install_kind` also needs these steps:
+**What a receipt must hold.** verify rejects a receipt whose `schema` major version is unknown, whose `repo` differs from the repo it was looked up for, or whose `sha` is neither the requested sha nor the ancestor used under "Carry a receipt to a later commit". Every command must have exited 0. The `link-check` step's directory must equal the scratch HOME the `install` step used: the `<dir>` of `gui-sandbox env-home`, or `/home/tester` in the container. verify matches a step's argv after stripping one allowed wrapper: `gui-sandbox env-home <id> <dir> --`, `gui-sandbox launch <id> --home <dir> --`, `gui-sandbox exec <id> --` or `systemd-run --machine=tester@.host --user --pipe --wait --`. Each `install_kind` also needs these steps:
 
 | `install_kind` | Required steps |
 | --- | --- |
@@ -277,9 +275,9 @@ Two existing stores stay separate. `~/.local/state/agent-ops/screenshots/<run>/`
 | `host-config` | `install`; `link-check`; at least one screenshot artifact |
 | `cli` | `install`; `link-check`; `smoke`, running the installed command |
 
-The `runtime` must match the kind: `gui-sandbox-home` for `omarchy-plugin`, `podman-systemd` for `systemd-user`, `gui-sandbox-config` for `host-config`, and `podman-systemd` for `cli`.
+The wrappers fix the runtime: an `omarchy-plugin` or `host-config` receipt must use the gui-sandbox wrappers, and a `systemd-user` or `cli` receipt must use the `systemd-run --machine=tester@.host` wrapper.
 
-**Exit status.** verify exits 0 when every required receipt passes, 1 when one is missing, failed or uncovered, and 2 on a usage error. `--json` prints `{"required": [...], "passed": [...], "missing": [...], "failed": [...], "uncovered": [...]}`.
+**Exit status.** verify exits 0 when every required receipt passes, 1 when one is missing, failed, rejected or uncovered, and 2 on a usage error. It prints one line per problem for people. Consumers act on the exit code.
 
 Keeping the rule inside one command means no consumer parses receipts itself. Agent Practice Docs ignores frontmatter keys it does not know, so `agent-practice-docs check --strict` still passes. Unit B4 proves that on a fixture.
 
@@ -294,7 +292,7 @@ The same rule lets the dispatch tip's receipt cover the integration commit that 
 | Consumer | Repo | What it does with receipts |
 | --- | --- | --- |
 | `agent-ops check-worker`, module `agent_ops.prebrief_audit` | agent-practice-ops | Runs verify for the worktree against its merge base. A config key `[receipts] mode` in `~/.config/agent-ops/config.toml` takes `observe`, the default, or `enforce`. In `observe` a failure is a warning line. In `enforce` it is a finding the worker must clear before filing "gate: pass". |
-| `tick-dispatches` and `integrate`, modules `agent_ops.dispatch_worktree` and `agent_ops.landing` | agent-practice-ops | Run the same verify on the dispatch tip, under the same `mode`. In `enforce`, a non-zero exit records a hold with reason `receipt-missing` in the merge-hold store. A passing receipt for the tip clears that hold. |
+| `tick-dispatches` and `integrate`, modules `agent_ops.dispatch_worktree` and `agent_ops.landing` | agent-practice-ops | Run the same verify on the current dispatch tip at merge time, under the same `mode`. In `enforce`, a non-zero exit refuses the merge with reason `receipt-missing` and the verify output. Nothing is stored, so there is no hold to release. The next tick verifies the then-current tip again. |
 | `offload_return`, module `agent_ops.offload_return` | agent-practice-ops | Copies the receipt directory for the returned tip from the offload host, so verify on main can see it. |
 | agent-verify Stop hook | the maintained checker in `pdomain-ocr-cli`, plus the agent-verify skills | A new profile key, `receipts = true`, makes the checker run verify when a change matches its `paths`. It follows the profile's `mode`, so it starts in `observe`. |
 | `create-verification-skill` | agent-practice-builds | The verify-app **Evidence** section writes receipts with `verification-receipt record`, and **Live install** names the capture command. |
@@ -303,7 +301,9 @@ The same rule lets the dispatch tip's receipt cover the integration commit that 
 
 ### Composing with the merge-hold work
 
-The merge-hold work owns the hold store, its CLI, the `hold: <reason>` brief line and the live-symlink backstop. This plan adds no second store. Receipts feed that store through one hold reason, `receipt-missing`, which agent-ops sets and clears from verify's exit status. The owner's review hold stays a separate `hold: owner-review` line, released only by a recorded release. A passing receipt never releases an owner hold.
+The merge-hold work owns the hold store, its CLI, the `hold: <reason>` brief line and the live-symlink backstop. Receipts never enter that store. A stored hold would be wrong here: the store dedupes on key, reason and source, a released hold never reopens for that key, and a release needs owner or lead authority. So after one release, a later tip of the same dispatch without a receipt would merge.
+
+Instead, `tick-dispatches` and `integrate` derive `receipt-missing` at merge time from verify on the current tip, next to the hold-store check. The owner's review hold stays a separate `hold: owner-review` line, released only by a recorded release. A passing receipt never releases an owner hold.
 
 ## Rule 5: skill changes
 
@@ -314,13 +314,13 @@ The merge-hold work owns the hold store, its CLI, the `hold: <reason>` brief lin
 | `create-verification-skill` | agent-practice-builds | Interview question 5, **Isolate**, asks how the installed copy goes live and which Rule 2 runtime tests it. Add a fixed **Live install** section: the install command, the isolated-install recipe, the read-only capture command and the receipt stages. **Evidence** names receipts. Seed `install_kind` and `source_paths` in feature docs for live surfaces. |
 | `route-task` | agent-practice-builds | The feature chain ends with `just verify-install` and the live capture when the change touches a live-surface path. |
 | `verify-user-flow` | agent-practice-architecture | Step 5 records each piece of evidence's source. Receipt sources are the three stages, `sandbox-install`, `live-install` and `live-capture`. Non-receipt sources are `offscreen-test` and `sandbox-harness`, marked as not receipts. An "installed" or "live" claim accepts only `live-install` or `live-capture`. Step 5's phrase "Only after live verification passes" becomes "Only after verification in the running build passes", and a feature doc with `install_kind` is written before the live install, since verify reads it. |
-| `setup-repo` and `migrate-repo` | agent-plugins, `marketplace/plugins/repo-setup` | `setup_repo.py detect` adds `live_surface_kinds`, from the built-in signals in Rule 4, and `verify_install_recipe_present`. Phase 6 and Offer 4 cover these repos as well as "app, CLI, MCP, or service" repos. The final report flags a missing verify-app or `verify-install` even when the offer is declined. migrate-repo inherits this through setup-repo. |
+| `setup-repo` and `migrate-repo` | agent-plugins, `marketplace/plugins/repo-setup` | `setup_repo.py detect` adds `live_surface_present`, from the exit code of `verification-receipt surfaces`, and `verify_install_recipe_present`. Without `verification-receipt` installed it records a named degradation. Phase 6 and Offer 4 cover these repos as well as "app, CLI, MCP, or service" repos. The final report flags a missing verify-app or `verify-install` even when the offer is declined. migrate-repo inherits this through setup-repo. |
 | `suite-doctor.sh` | agent-practice-suite | Add a `live-links` finding when `check-live-links home "$HOME"` exits 1, and show its output unchanged. |
 | `omarchy-make-plugin` | omarchy-local-dev | Not edited here. Open question 5. |
 
 ## New wire formats
 
-1. `verification-receipt/v1`: the receipt JSON above, the receipt directory layout, and the `verify` exit codes and `--json` object. This is the one new shared contract, and the only one the budget counts.
+1. `verification-receipt/v1`: the receipt JSON above, the receipt directory layout, and the `verify` and `surfaces` exit codes. This is the one new shared contract, and the only one the budget counts.
 2. Feature doc frontmatter keys `install_kind` and `source_paths`. They extend an existing schema, and old readers ignore them, so the budget does not count them.
 3. `check-live-links` is not a format. Its consumers read only the exit code and show the text unchanged. Its allow file is local configuration read by that command alone, like `host.toml`.
 
@@ -342,9 +342,9 @@ Units in this repository. New modules appear as `unassigned` until their unit ad
 | id | repo | title | module | depends on | check |
 | --- | --- | --- | --- | --- | --- |
 | O1 | agent-practice-ops | check-worker runs verify, with `[receipts] mode` defaulting to `observe` | `agent_ops.prebrief_audit` | B1, B3 | `just test plugin/tests/test_prebrief_audit.py` |
-| O2 | agent-practice-ops | `tick-dispatches` and `integrate` set and clear the `receipt-missing` hold; the merge-hold detector calls `check-live-links`; `offload_return` copies receipts | `agent_ops.dispatch_worktree`, `agent_ops.landing`, `agent_ops.offload_return` | B1, B2, B3, merge-hold work | `just test plugin/tests/test_dispatch_worktree.py plugin/tests/test_integrate.py plugin/tests/test_offload_return.py` |
+| O2 | agent-practice-ops | `tick-dispatches` and `integrate` refuse with `receipt-missing` from verify on the current tip, storing nothing; the merge-hold detector's own walk widens its roots; `offload_return` copies receipts | `agent_ops.dispatch_worktree`, `agent_ops.landing`, `agent_ops.offload_return` | B1, B2, B3, merge-hold work | `just test plugin/tests/test_dispatch_worktree.py plugin/tests/test_integrate.py plugin/tests/test_offload_return.py` |
 | A1 | agent-practice-architecture | verify-user-flow step 5 evidence sources and wording | skill text only | B1 | `just ci` |
-| R1 | agent-plugins | `setup_repo.py detect` live-surface fields; setup-repo Phase 6, Offer 4 and final report | `marketplace/plugins/repo-setup`, unassigned there | - | the repo-setup tests through `just test` |
+| R1 | agent-plugins | `setup_repo.py detect` live-surface fields from `verification-receipt surfaces`; setup-repo Phase 6, Offer 4 and final report | `marketplace/plugins/repo-setup`, unassigned there | B1, B3 | the repo-setup tests through `just test` |
 | S1 | agent-practice-suite | `suite-doctor.sh` live-links finding | `doctor` | B2, B3 | `bash tests/test_suite_doctor.bash` |
 | M1 | machine-configuration-omarchy-main | `gui-sandbox launch --home DIR`, `env-home <id> DIR` with the sandbox's display and bus variables, the `systemctl` shim and shell seeding | gui-sandbox | - | the gui-sandbox self-test |
 | SH1 | omarchy-dock-exclusive, owned by the omarchy division | Install the shell and its `bin/` as a versioned copy and point the bar's launcher and `PATH` at it | shell launcher | B2, B3 | `check-live-links home "$HOME"` reports no shell finding |
@@ -358,12 +358,12 @@ Agent Practice Sprawl counts only `**/*.py` in this repository, so skill text, t
 
 | Repo and module | New Python lines, source + tests | Notes |
 | --- | --- | --- |
-| builds `verification-receipt`, new | 340 + 280 | `scripts/verification_receipt.py` and its shim; the required-step table and carry-over rule add about 40 source lines |
-| builds `live-links`, new | 200 + 160 | `scripts/check_live_links.py` and its shim |
+| builds `verification-receipt`, new | 330 + 270 | `scripts/verification_receipt.py` and its shim. The schema, repo, sha and scratch-directory checks add about 15 source lines, and the `surfaces` subcommand about 10. Cutting `--json`, the runtime field and `bytes` removes about 35. |
+| builds `live-links`, new | 170 + 130 | `scripts/check_live_links.py` and its shim, without `pip install -e` and `npm link` detection |
 | builds `installer-stage-tests` | 0 + 20 | Two more installed names; budget raise in B3 |
 | ops `agent_ops.prebrief_audit` | 40 + 60 | Budget 884; O1 checks headroom |
-| ops `agent_ops.dispatch_worktree`, `agent_ops.landing`, `agent_ops.offload_return` | 70 + 90 | Depends on the merge-hold work's final size |
-| agent-plugins repo-setup | 50 + 60 | Detection only |
+| ops `agent_ops.dispatch_worktree`, `agent_ops.landing`, `agent_ops.offload_return` | 50 + 70 | A derived refusal stores nothing, so it is smaller than a stored hold |
+| agent-plugins repo-setup | 30 + 40 | Detection only, through `verification-receipt surfaces` |
 | suite `doctor`, Bash | 20 + 30 | Budget 1256 |
 
 ## Rollout: observe first, enforce after the owner sees results
@@ -372,7 +372,7 @@ The owner's standing preference is a working proof of concept before gates and h
 
 1. **Observe.** Land B1 to B6, O1 with `[receipts] mode = "observe"`, R1, S1 and M1. Pilot on agent-quota, unit P1, with the full flow: isolated install, receipt, explicit live install and live capture. O1 and V1 report a missing receipt but do not block. The installer precondition in P1 does block, because the owner already forbade untested live installs.
 2. **Owner review.** File the pilot's receipts and screenshots in a brief. The owner decides whether to enforce.
-3. **Enforce.** Only after SH1 lands, switch `[receipts] mode` to `enforce`, which turns on O2's hold. V1 moves to `mode = "enforce"` only through `proving-agent-verify`.
+3. **Enforce.** Only after SH1 lands, switch `[receipts] mode` to `enforce`, which turns on O2's merge-time refusal. V1 moves to `mode = "enforce"` only through `proving-agent-verify`.
 4. **Migrate links.** Repos in the live-links table move to copying installers one at a time, each through its own isolated-install test. The table in "What the checks found" is the inventory.
 
 ## Complexity budget
@@ -383,7 +383,11 @@ The owner's standing preference is a working proof of concept before gates and h
 | new external services or daemons | 0 | 0 | 0 | The podman container and gui-sandbox run per check and stop afterwards |
 | new protocols or wire formats | 0 | 1 | 1 | `verification-receipt/v1` is a new shared contract read by agent-ops, agent-verify, installers and the skills; the owner asked for commit-pinned receipts in h-20261213-2210-732c |
 | new abstraction layers or wrappers around a framework | 0 | 0 | 0 | None |
-| new lines | 1100 | 1000 | 0 | Python in this repo: 540 source and 460 test lines across the two new modules and the installer test |
+| new lines | 1100 | 920 | 0 | Python in this repo: 500 source and 420 test lines across the two new modules and the installer test; 1000 lines before the cuts that expert opinion b-20261213-2238-e826 suggested |
+
+Overseer approved over-budget items: agent-practice: 2026-12-13: "One new wire format, verification-receipt/v1, granted on expert b-20261213-2238-e826 with its four required changes."
+
+The grant is lead decision b-20261213-2239-27ba, under the agent-practice Sprawl delegation b-20261213-1704-8cf7. Its scope line is `plan-budget:docs/plans/2026-12-13-live-install-verification.md=agent-practice`. The four changes it required are in this plan: `receipt-missing` is a refusal derived at merge time, the merge-hold detector keeps its own walk, verify's rejections and its limit to `sandbox-install` are stated, and the totals are corrected with the suggested cuts.
 
 ## Library search
 
@@ -397,9 +401,10 @@ not needed: the receipt is a flat JSON file written with the standard library's 
 4. **in-toto instead of a custom receipt?** in-toto Statement v1 with a custom predicate would carry the same fields. Recommendation: keep v1 local and flat. Revisit if receipts must cross machines beyond the offload copy in O2.
 5. **Who changes `omarchy-make-plugin`?** It lives in `omarchy-local-dev` and tells agents that saving a file reloads the live bar. Recommendation: the omarchy division adds a note that plugins are installed as copies and checked with the live capture, or raises it upstream through `omarchy-contribute`.
 6. **Owner hold versus receipt.** Should a passing `sandbox-install` receipt be enough to merge a plugin change when no owner hold is set? Recommendation: yes, but only after SH1 and the repo's own copying installer land, since only then does a merge leave the live desktop unchanged. The live install stays a separate approval.
-7. **Who owns SH1?** It changes how the live bar starts. Recommendation: the omarchy division, with the owner's approval before the first switch, since a failed launcher change leaves the desktop without a bar.
+7. **Should the live install compare shells?** The expert opinion suggests a later check: at live install, compare the receipt's `runtime_source.sha` with the shell the live bar runs. Recommendation: add it after SH1, when the live shell has a recorded version to compare.
+8. **Who owns SH1?** It changes how the live bar starts. Recommendation: the omarchy division, with the owner's approval before the first switch, since a failed launcher change leaves the desktop without a bar.
 
 ## Verify this plan
 
-- `agent-practice-sprawl plan-lint` passes for this file, given the over-budget grant for the wire-format row.
+- `agent-practice-sprawl plan-lint` passes for this file once the grant row is in `~/.local/state/agent-ops/sprawl-approvals.json` and agent-ops exports `AGENT_PRACTICE_SPRAWL_APPROVAL_CONTEXT` with the scope line above.
 - `agent-practice-docs check --strict` and `just ci` pass in this worktree.
