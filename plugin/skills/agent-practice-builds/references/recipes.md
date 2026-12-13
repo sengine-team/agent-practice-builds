@@ -601,7 +601,7 @@ Set the queue in `${XDG_CONFIG_HOME:-$HOME/.config}/agent-practice/host.toml`. E
 ```toml
 [build_queue]
 slots = 3
-default_peak_gib = 10
+default_peak_gib = 11
 margin_gib = 4        # caps estimates at MemTotal minus this
 cpu_gate_pct = 0      # above 0, also wait until the 1-minute load average is below this share of the cores
 ```

@@ -74,7 +74,7 @@ class WaitForCpuCliTests(QueueFixture):
         self.assertIn('"waiting"', self.run_queue("--status", "--json").stdout)
         self.assertIn('"waiting"', subprocess.run([str(SCRIPTS / "build-queue"), "--json"], env=self.env, capture_output=True, text=True, check=True).stdout)
         held = self.held()[0]
-        self.assertEqual((held["mode"], held["repo"], held["estimate_gib"]), ("anchored", "testrepo", 10.0))
+        self.assertEqual((held["mode"], held["repo"], held["estimate_gib"]), ("anchored", "testrepo", 11.0))
         self.assertEqual(self.release(holder), 0)
         self.assertEqual(waiter.wait(timeout=10), 0)
 

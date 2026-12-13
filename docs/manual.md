@@ -319,7 +319,7 @@ From this checkout, `just install-cpu-gate` copies `wait-for-cpu`,
 machine at once. Higher priority goes first, and equal priority goes in
 arrival order. A run starts only when `MemAvailable` covers its expected peak,
 which the queue learns per repository and recipe from earlier runs. The
-default estimate is 10 GiB. Under `just`, the slot stays held until the
+default estimate is 11 GiB. Under `just`, the slot stays held until the
 outermost `just` exits, so one `just ci` holds one slot for the whole gate.
 
 No timeout runs a queued job early. Pass `--max-wait SEC --fail-on-timeout`

@@ -245,7 +245,7 @@ def load_settings() -> Settings:
     return Settings(
         state=env_path("BUILD_QUEUE_STATE_DIR", xdg("XDG_STATE_HOME", ".local/state") / "build-queue"),
         slots=max(1, get_int(table, "slots", 3)),
-        default_peak_gib=max(MIN_ESTIMATE_GIB, get_num(table, "default_peak_gib", 10.0)),
+        default_peak_gib=max(MIN_ESTIMATE_GIB, get_num(table, "default_peak_gib", 11.0)),
         margin_gib=max(0.0, get_num(table, "margin_gib", 4.0)),
         cpu_gate_pct=min(100.0, max(0.0, get_num(table, "cpu_gate_pct", 0.0))),
         poll=max(0.01, float(os.environ.get("BUILD_QUEUE_POLL", "2"))),
