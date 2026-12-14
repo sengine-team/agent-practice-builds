@@ -24,8 +24,8 @@ test *args: _wait-cpu
 
 # Check POSIX shell formatting and static diagnostics.
 lint:
-    shfmt -ln posix -d install.sh scripts/clean-build-scratch scripts/clean-scratch scripts/copy-build-scratch-env scripts/init-sidecar scripts/with-build-scratch scripts/wait-for-cpu scripts/build-queue scripts/check-live-links
-    shellcheck -s sh install.sh scripts/clean-build-scratch scripts/clean-scratch scripts/copy-build-scratch-env scripts/init-sidecar scripts/with-build-scratch scripts/wait-for-cpu scripts/build-queue scripts/check-live-links
+    shfmt -ln posix -d install.sh scripts/clean-build-scratch scripts/clean-scratch scripts/copy-build-scratch-env scripts/init-sidecar scripts/with-build-scratch scripts/wait-for-cpu scripts/build-queue scripts/check-live-links scripts/verification-receipt
+    shellcheck -s sh install.sh scripts/clean-build-scratch scripts/clean-scratch scripts/copy-build-scratch-env scripts/init-sidecar scripts/with-build-scratch scripts/wait-for-cpu scripts/build-queue scripts/check-live-links scripts/verification-receipt
 
 # Install the locked Python lint and type tools into .venv.
 setup-py:
