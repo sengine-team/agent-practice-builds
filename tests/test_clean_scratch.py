@@ -123,6 +123,28 @@ class CleanScratchTests(CleanScratchCase):
         self.assertEqual(wrap.returncode, 0, wrap.stderr)
         self.assertIn("Usage: clean-scratch", wrap.stdout)
 
+    def test_ignores_top_level_host_toml_keys_and_rejects_malformed_lines(self) -> None:
+        stale = self.stale_dir(self.fast, "top-level-ok")
+        write_toml(
+            self.config,
+            f'max_cpu_pct = 95\nmax_ram_pct = 90\nmax_gpu_pct = 90\n\n[fast_tmp]\npath = "{self.fast.as_posix()}"\nmax_age_hours = 1\n',
+        )
+        proc = self.run_cli("--apply")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertFalse(stale.exists())
+        for bad_line in (
+            "not-a-setting",
+            "= 95",
+            "max_cpu_pct =",
+            'fast_tmp.path = "/tmp"',
+            'fast_tmp = { path = "/tmp" }',
+            '[fast_tmp] path = "/tmp"',
+        ):
+            write_toml(self.config, f'{bad_line}\n[fast_tmp]\npath = "{self.fast.as_posix()}"\n')
+            bad = self.run_cli()
+            self.assertEqual(bad.returncode, 1, bad_line)
+            self.assertIn("invalid host.toml line", bad.stderr)
+
     def test_active_pid_lock_is_refused(self) -> None:
         live = self.stale_dir(self.fast, "live-run")
         (live / "lock").write_text(f"{os.getpid()}\n", encoding="utf-8")
