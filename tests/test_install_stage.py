@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -12,6 +14,25 @@ else:
 
 
 class InstallStageTests(InstallFixture):
+    def test_both_installers_replace_helper_links_with_copies(self) -> None:
+        dest = self.root / ".local/bin"
+        dest.mkdir(parents=True)
+        names = ("verification-receipt", "verification_receipt.py", "check-live-links", "check_live_links.py")
+        sources = [INSTALL.parent / "scripts" / name for name in names]
+        env = {**os.environ, "HOME": str(self.root), "XDG_DATA_HOME": str(self.root / "data")}
+        for command in (["./install.sh", "--host", "none"], ["just", "install-cpu-gate"]):
+            for source in sources:
+                (dest / source.name).unlink(missing_ok=True)
+                (dest / source.name).symlink_to(source)
+            result = subprocess.run(
+                command, cwd=INSTALL.parent, env=env, capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            for source in sources:
+                artifact = dest / source.name
+                self.assertFalse(artifact.is_symlink(), source.name)
+                self.assertEqual(artifact.read_bytes(), source.read_bytes())
+
     def test_none_stages_without_host_registration(self) -> None:
         result = self.install("--host", "none")
         self.assertEqual(result.returncode, 0, result.stderr)

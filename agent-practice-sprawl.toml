@@ -102,8 +102,8 @@ owns = "Provide the disposable host substitutes the installer tests drive."
 name = "installer-stage-tests"
 paths = []
 tests = ["tests/test_install_stage.py"]
-budget_lines = 115
-reason = "Budget matches the 115 measured lines."
+budget_lines = 156
+reason = "Covers 135 measured lines with 15% headroom, rounded up."
 owns = "Verify content-hash staging, idempotent install, dry-run and uninstall."
 
 [[module]]
