@@ -13,6 +13,7 @@ import socket
 import stat
 import sys
 import time
+from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -43,6 +44,7 @@ class Tree:
     newest: float
     size: int
     inodes: int
+    writable: bool = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,6 +72,7 @@ class Settings:
 @dataclass(slots=True)
 class Report:
     dry_run: bool
+    in_use: set[Path] = field(default_factory=set)
     reclaimed_bytes: int = 0
     reclaimed_inodes: int = 0
     removed: list[str] = field(default_factory=list)
@@ -306,6 +309,28 @@ def owned_by_user(path: Path) -> bool:
     return info.st_uid == getuid()
 
 
+def process_paths_in_use() -> set[Path]:
+    """Take one procfs snapshot before cleanup acquires any candidate locks."""
+    paths: set[Path] = set()
+    if sys.platform != "linux":
+        return paths
+    for process in Path("/proc").iterdir():
+        if not process.name.isdecimal() or not owned_by_user(process):
+            continue
+        links = [process / "cwd"]
+        with suppress(OSError):
+            links.extend((process / "fd").iterdir())
+        for link in links:
+            try:
+                target = link.readlink()
+            except OSError:
+                continue
+            if target.is_absolute():
+                paths.add(target)
+                paths.update(target.parents)
+    return paths
+
+
 def lock_name(name: str) -> bool:
     return name in LOCK_NAMES or name.endswith((".lock", ".pid"))
 
@@ -363,6 +388,7 @@ def scan(path: Path) -> Tree:
     if not stat.S_ISDIR(info.st_mode):
         return Tree(info.st_mtime, info.st_size, 1)
     newest, size, inodes = info.st_mtime, 0, 1
+    writable = True
     pending = [str(path)]
     while pending:
         current = pending.pop()
@@ -370,6 +396,7 @@ def scan(path: Path) -> Tree:
             entries = list(os.scandir(current))
         except FileNotFoundError:
             continue
+        writable = writable and os.access(current, os.W_OK | os.X_OK)
         for entry in entries:
             try:
                 entry_info = entry.stat(follow_symlinks=False)
@@ -381,7 +408,7 @@ def scan(path: Path) -> Tree:
                 pending.append(entry.path)
             elif not stat.S_ISLNK(entry_info.st_mode):
                 size += entry_info.st_size
-    return Tree(newest, size, inodes)
+    return Tree(newest, size, inodes, writable)
 
 
 def fs_usage(path: Path) -> tuple[float, float, int, int]:
@@ -433,21 +460,26 @@ def is_reparse_dir(path: Path) -> bool:
     return bool(getattr(info, "st_file_attributes", 0) & flag)
 
 
-def remove_path(path: Path, tree: Tree, report: Report) -> None:
+def remove_path(path: Path, tree: Tree, report: Report) -> int:
+    try:
+        if not tree.writable or not os.access(path.parent, os.W_OK | os.X_OK):
+            raise PermissionError
+        if not report.dry_run:
+            if is_reparse_dir(path):
+                path.rmdir()
+            elif path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path)
+            else:
+                path.unlink(missing_ok=True)
+    except PermissionError:
+        report.skipped.append({"path": str(path), "reason": "permission-denied"})
+        return 0
+    except OSError as exc:
+        raise CleanError(f"cannot remove {path}: {exc}") from exc
     report.reclaimed_bytes += tree.size
     report.reclaimed_inodes += tree.inodes
     report.removed.append(str(path))
-    if report.dry_run:
-        return
-    try:
-        if path.is_dir() and not path.is_symlink() and not is_reparse_dir(path):
-            shutil.rmtree(path)
-        elif is_reparse_dir(path):
-            path.rmdir()
-        else:
-            path.unlink(missing_ok=True)
-    except OSError as exc:
-        raise CleanError(f"cannot remove {path}: {exc}") from exc
+    return tree.size
 
 
 def eligible_child(path: Path, report: Report) -> int | None:
@@ -460,6 +492,9 @@ def eligible_child(path: Path, report: Report) -> int | None:
         return None
     if not owned_by_user(path):
         report.skipped.append({"path": str(path), "reason": "not-owned"})
+        return None
+    if path in report.in_use:
+        report.skipped.append({"path": str(path), "reason": "skipped-in-use"})
         return None
     held: int | None = -1
     if path.is_dir():
@@ -526,10 +561,9 @@ Held = list[tuple[Path, Tree, int]]
 
 def remove_held(path: Path, tree: Tree, held: int, report: Report) -> int:
     try:
-        remove_path(path, tree, report)
+        return remove_path(path, tree, report)
     finally:
         release_lock(held)
-    return tree.size
 
 
 def age_pass(found: list[tuple[Path, Tree]], max_age: float, pressure: bool, report: Report, remaining: Held) -> int:
@@ -660,9 +694,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.help:
         print(HELP, end="")
         return 0
-    report = Report(dry_run=not args.apply)
     try:
         settings = load_settings(config_file(args.config))
+        report = Report(dry_run=not args.apply, in_use=process_paths_in_use())
         clean_fast(settings.fast_tmp, report)
         clean_disk(settings.disk_scratch, report)
     except (CleanError, OSError) as exc:

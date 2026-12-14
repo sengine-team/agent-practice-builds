@@ -17,6 +17,54 @@ else:
 class CleanScratchLayoutTests(CleanScratchCase):
     """Shared roots, excluded children, watermark key names, root isolation and single tree walks."""
 
+    @unittest.skipUnless(os.name == "posix", "needs POSIX directory permissions")
+    def test_apply_skips_tree_with_non_writable_child_and_continues(self) -> None:
+        blocked = self.stale_dir(self.fast, "blocked-run")
+        child = self.stale_dir(blocked, "child")
+        age(blocked, 4 * 3600)
+        later = self.stale_dir(self.fast, "later-run", b"abcd")
+        child.chmod(0o500)
+        self.addCleanup(child.chmod, 0o700)
+        if os.access(child, os.W_OK):
+            self.skipTest("test user can write to a read-only directory")
+
+        proc = self.run_cli("--apply", "--json")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        report = json.loads(proc.stdout)
+        self.assertIn({"path": str(blocked), "reason": "permission-denied"}, report["skipped"])
+        self.assertEqual(report["removed"], [str(later)])
+        self.assertEqual(report["reclaimed_bytes"], 4)
+        self.assertEqual(report["reclaimed_inodes"], 2)
+        self.assertTrue((blocked / "data.bin").is_file())
+        self.assertTrue((child / "data.bin").is_file())
+        self.assertEqual(child.stat().st_mode & 0o777, 0o500)
+        self.assertFalse(later.exists())
+
+    @unittest.skipUnless(sys.platform == "linux" and Path("/proc/self/fd").is_dir(), "needs Linux procfs")
+    def test_apply_skips_open_file_and_cwd_without_markers(self) -> None:
+        live = self.stale_dir(self.fast, "live")
+        deep = self.stale_dir(live, "nested")
+        age(live, 3 * 3600)
+        neighbor = self.stale_dir(self.fast, "live-neighbor")
+        cwd_run = self.stale_dir(self.disk, "working-dir")
+        cwd = self.stale_dir(cwd_run, "nested")
+        age(cwd_run, 2 * 86400)
+        with (deep / "data.bin").open("rb"), subprocess.Popen(
+            [sys.executable, "-c", "import sys; sys.stdin.read()"],
+            cwd=cwd,
+            stdin=subprocess.PIPE,
+        ) as worker:
+            try:
+                proc = self.run_cli("--apply", "--json")
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                skipped = json.loads(proc.stdout)["skipped"]
+                for path in (live, cwd_run):
+                    self.assertIn({"path": str(path), "reason": "skipped-in-use"}, skipped)
+                    self.assertTrue(path.is_dir())
+                self.assertFalse(neighbor.exists())
+            finally:
+                worker.communicate(timeout=5)
+
     @unittest.skipUnless(hasattr(socket, "AF_UNIX"), "needs Unix sockets")
     def test_live_socket_or_lock_in_root_skips_only_itself(self) -> None:
         sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
