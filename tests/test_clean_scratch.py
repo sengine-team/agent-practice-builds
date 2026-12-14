@@ -5,89 +5,29 @@ import os
 import socket
 import subprocess
 import sys
-import tempfile
-import time
 import unittest
-from pathlib import Path
-from typing import override
 
-ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts/clean_scratch.py"
-WRAPPER = ROOT / "scripts/clean-scratch"
-INSTALL = ROOT / "install.sh"
+if __package__:
+    from .clean_scratch_fixture import (
+        INSTALL,
+        SCRIPT,
+        WRAPPER,
+        CleanScratchCase,
+        age,
+        write_toml,
+    )
+else:
+    from clean_scratch_fixture import (
+        INSTALL,
+        SCRIPT,
+        WRAPPER,
+        CleanScratchCase,
+        age,
+        write_toml,
+    )
 
 
-def age(path: Path, seconds: float) -> None:
-    stamp = time.time() - seconds
-    if path.is_dir() and not path.is_symlink():
-        for child in path.rglob("*"):
-            os.utime(child, (stamp, stamp), follow_symlinks=False)
-    os.utime(path, (stamp, stamp), follow_symlinks=False)
-
-
-def write_toml(path: Path, body: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(body, encoding="utf-8")
-
-
-class CleanScratchTests(unittest.TestCase):
-    tmp: tempfile.TemporaryDirectory[str]
-    root: Path
-    fast: Path
-    disk: Path
-    config: Path
-
-    @override
-    def setUp(self) -> None:
-        self.tmp = tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR"))
-        self.addCleanup(self.tmp.cleanup)
-        self.root = Path(self.tmp.name)
-        self.fast = self.root / "fast"
-        self.disk = self.root / "disk"
-        self.fast.mkdir()
-        self.disk.mkdir()
-        self.config = self.root / "host.toml"
-        write_toml(
-            self.config,
-            "\n".join(
-                [
-                    "[fast_tmp]",
-                    f'path = "{self.fast.as_posix()}"',
-                    "byte_watermark_pct = 100",
-                    "inode_watermark_pct = 100",
-                    "max_age_hours = 1",
-                    "[disk_scratch]",
-                    f'path = "{self.disk.as_posix()}"',
-                    "max_age_days = 1",
-                    "max_size_gb = 100",
-                    "",
-                ]
-            ),
-        )
-
-    def run_cli(self, *args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-        merged = os.environ.copy()
-        merged.pop("BUILD_SCRATCH_ROOT", None)
-        merged["TMPDIR"] = str(self.root / "unused-tmp")
-        Path(merged["TMPDIR"]).mkdir(exist_ok=True)
-        if env:
-            merged.update(env)
-        return subprocess.run(
-            [sys.executable, "-B", str(SCRIPT), "--config", str(self.config), *args],
-            capture_output=True,
-            text=True,
-            env=merged,
-            check=False,
-        )
-
-    def stale_dir(self, parent: Path, name: str, payload: bytes = b"payload") -> Path:
-        path = parent / name
-        path.mkdir()
-        (path / "data.bin").write_bytes(payload)
-        age(path / "data.bin", 3 * 3600)
-        age(path, 3 * 3600)
-        return path
-
+class CleanScratchTests(CleanScratchCase):
     def test_help_and_unknown_flag(self) -> None:
         help_proc = subprocess.run([sys.executable, "-B", str(SCRIPT), "--help"], capture_output=True, text=True, check=False)
         self.assertEqual(help_proc.returncode, 0)

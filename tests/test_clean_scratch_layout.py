@@ -1,0 +1,117 @@
+from __future__ import annotations
+
+import json
+import os
+import socket
+import subprocess
+import sys
+import unittest
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+if __package__:
+    from .clean_scratch_fixture import SCRIPT, CleanScratchCase, age
+else:
+    from clean_scratch_fixture import SCRIPT, CleanScratchCase, age
+
+
+class CleanScratchLayoutTests(CleanScratchCase):
+    """Shared roots, excluded children, watermark key names and single tree walks."""
+
+    @unittest.skipUnless(hasattr(socket, "AF_UNIX"), "needs Unix sockets")
+    def test_live_socket_or_lock_in_root_skips_only_itself(self) -> None:
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.addCleanup(sock.close)
+        sock.bind(str(self.fast / "live.sock"))
+        sock.listen(1)
+        (self.fast / "run.pid").write_text(f"{os.getpid()}\n", encoding="utf-8")
+        age(self.fast / "run.pid", 3 * 3600)
+        stale = self.stale_dir(self.fast, "old-run")
+        self.fast_only("max_age_hours = 1")
+        proc = self.run_cli("--apply", "--json")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertFalse(stale.exists())
+        self.assertTrue((self.fast / "live.sock").exists())
+        self.assertTrue((self.fast / "run.pid").exists())
+        reasons = {item["path"]: item["reason"] for item in json.loads(proc.stdout)["skipped"]}
+        self.assertNotIn(str(self.fast), reasons)
+        self.assertEqual(reasons[str(self.fast / "run.pid")], "active-pid")
+
+    def test_shared_roots_age_each_child_and_agent_ops_is_excluded(self) -> None:
+        user = os.environ.get("USER", "me")
+        roots = [self.fast / f"pytest-of-{user}", self.fast / "aoci", self.fast / "extra-ci"]
+        kept: list[Path] = []
+        gone: list[Path] = []
+        for shared in roots:
+            shared.mkdir()
+            gone.append(self.stale_dir(shared, "old"))
+            fresh = shared / "fresh"
+            fresh.mkdir()
+            (fresh / "now.txt").write_text("now", encoding="utf-8")
+            kept.append(fresh)
+        (roots[0] / "pytest-current").symlink_to(kept[0])
+        owned = self.fast / "agent-ops"
+        owned.mkdir()
+        kept.append(self.stale_dir(owned, "pane-state"))
+        age(owned, 3 * 3600)
+        self.fast_only("max_age_hours = 1", 'descend = ["extra-ci"]')
+        proc = self.run_cli("--apply", "--json")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        for path in gone:
+            self.assertFalse(path.exists(), path)
+        for path in [*kept, *roots, roots[0] / "pytest-current"]:
+            self.assertTrue(path.exists() or path.is_symlink(), path)
+        skipped = json.loads(proc.stdout)["skipped"]
+        self.assertIn({"path": str(owned), "reason": "excluded"}, skipped)
+
+    def test_warn_keys_drive_watermark_eviction_of_idle_children_only(self) -> None:
+        idle = self.stale_dir(self.fast, "idle-two-hours")
+        age(idle, 2 * 3600)
+        busy = self.fast / "busy-now"
+        busy.mkdir()
+        (busy / "out.log").write_text("x", encoding="utf-8")
+        self.fast_only("max_age_hours = 24", "warn_bytes_pct = 0")
+        proc = self.run_cli("--apply")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertFalse(idle.exists())
+        self.assertTrue(busy.exists())
+        self.fast_only("warn_inodes_pct = 101")
+        self.assertEqual(self.run_cli().returncode, 1)
+        self.fast_only('descend = "aoci"')
+        self.assertEqual(self.run_cli().returncode, 1)
+
+    def test_each_tree_is_walked_once(self) -> None:
+        stale = self.stale_dir(self.fast, "old-run")
+        deep = stale / "a" / "b"
+        deep.mkdir(parents=True)
+        (deep / "leaf.bin").write_bytes(b"leaf")
+        age(stale, 3 * 3600)
+        self.fast_only("max_age_hours = 1")
+        counter = (
+            "import collections, json, os, runpy, sys\n"
+            "calls = collections.Counter()\n"
+            "real = os.scandir\n"
+            "def counted(path='.'):\n"
+            "    calls[os.fspath(path)] += 1\n"
+            "    return real(path)\n"
+            "os.scandir = counted\n"
+            "sys.argv = [sys.argv[1], '--config', sys.argv[2], '--dry-run']\n"
+            "try:\n"
+            "    runpy.run_path(sys.argv[0], run_name='__main__')\n"
+            "except SystemExit:\n"
+            "    pass\n"
+            "print(json.dumps(calls), file=sys.stderr)\n"
+        )
+        proc = subprocess.run(
+            [sys.executable, "-B", "-c", counter, str(SCRIPT), str(self.config)],
+            capture_output=True,
+            text=True,
+            env=self.cli_env(),
+            check=False,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        calls: dict[str, int] = json.loads(proc.stderr.strip().splitlines()[-1])
+        self.assertEqual(calls.get(str(stale / "a")), 1, calls)
+        self.assertEqual(calls.get(str(deep)), 1, calls)

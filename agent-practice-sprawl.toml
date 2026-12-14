@@ -126,7 +126,7 @@ capabilities = ["subprocess"]
 [[module]]
 name = "clean-scratch"
 paths = ["scripts/clean_scratch.py"]
-tests = ["tests/test_clean_scratch.py"]
+tests = ["tests/test_clean_scratch.py", "tests/test_clean_scratch_layout.py", "tests/clean_scratch_fixture.py"]
 budget_lines = 795
 reason = "Budget matches the 795 measured lines for the new helper and its tests."
 owns = "Reclaim stale temp and scratch directories from optional host.toml settings."
