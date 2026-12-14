@@ -192,7 +192,7 @@ install-worktree-hook:
     git config --local hook.build-scratch-env.command "$cmd"
     git config --local --replace-all hook.build-scratch-env.event post-checkout
 
-# Install wait-for-cpu, build-queue, clean-scratch and init-sidecar helpers to ~/.local/bin.
+# Install build, scratch and verification helpers to ~/.local/bin.
 install-cpu-gate:
     install -d "$HOME/.local/bin"
     install -m 0755 scripts/build_queue.py "$HOME/.local/bin/build_queue.py"
@@ -202,3 +202,4 @@ install-cpu-gate:
     install -m 0755 scripts/clean_scratch.py "$HOME/.local/bin/clean_scratch.py"
     install -m 0755 scripts/init-sidecar "$HOME/.local/bin/init-sidecar"
     install -m 0755 scripts/init_sidecar.py "$HOME/.local/bin/init_sidecar.py"
+    install -m 0755 scripts/verification-receipt scripts/verification_receipt.py scripts/check-live-links scripts/check_live_links.py "$HOME/.local/bin/"
