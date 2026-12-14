@@ -21,7 +21,8 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
-LOCK_NAMES = frozenset({"lock", ".lock", "pid", ".pid"})
+PID_NAMES = frozenset({"lock", ".lock", "pid", ".pid"})
+MAX_PID_FILE_BYTES = 64
 DEFAULT_FAST_AGE_HOURS = 24.0
 DEFAULT_DISK_AGE_DAYS = 7.0
 PRESSURE_MIN_IDLE_SECONDS = 3600.0
@@ -215,31 +216,22 @@ def pid_alive(pid: int) -> bool:
 
 def read_pid(path: Path) -> int | None:
     try:
-        text = path.read_text(encoding="utf-8", errors="replace")
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_PID_FILE_BYTES:
+            return None
+        text = path.read_text(encoding="utf-8", errors="replace").strip()
     except OSError:
         return None
-    digits = ""
-    for char in text:
-        if char.isdigit():
-            digits += char
-        elif digits:
-            break
-    if not digits:
-        return None
-    return int(digits)
+    pid = int(text) if text.isascii() and text.isdecimal() else 0
+    return pid if pid > 0 else None
 
 
 def lock_files(root: Path) -> list[Path]:
-    found: list[Path] = []
     try:
         entries = list(root.iterdir())
     except OSError:
-        return found
-    for entry in entries:
-        name = entry.name
-        if name in LOCK_NAMES or name.endswith((".lock", ".pid")):
-            found.append(entry)
-    return found
+        return []
+    return [entry for entry in entries if lock_name(entry.name)]
 
 
 def socket_live(path: Path) -> bool:
@@ -331,16 +323,21 @@ def process_paths_in_use() -> set[Path]:
     return paths
 
 
+def pid_name(name: str) -> bool:
+    return name in PID_NAMES or name.endswith(".pid")
+
+
 def lock_name(name: str) -> bool:
-    return name in LOCK_NAMES or name.endswith((".lock", ".pid"))
+    return pid_name(name) or name.endswith(".lock")
 
 
 def lock_reason(path: Path, *, check_lock: bool) -> str | None:
     if check_lock and flock_busy(path):
         return "active-lock"
-    pid = read_pid(path)
-    if pid is not None and pid_alive(pid):
-        return "active-pid"
+    if pid_name(path.name):
+        pid = read_pid(path)
+        if pid is not None and pid_alive(pid):
+            return "active-pid"
     return None
 
 
