@@ -16,12 +16,14 @@ Pick the first playbook that fits:
 | Bug, regression, crash, or diagnosis of a specific flaky test | **`bug-fix`** | Read `docs/features/` (if present) → `bug-fix` → `just check` / `just smoke` → `local-code-review` (if PR-bound) |
 | Read-only "how does X work?" or "why was Y built this way?" | **`investigate`** | `investigate` (read-only; zero edits) |
 | Slow query, high latency, memory, build/CI speed | **`perf`** | `perf-hillclimb` → `just check` |
-| New feature or behavioral change (single session) | **`feature`** | Read `docs/features/` (if present) → `design-module-boundaries` (if crossing boundaries) → `work-within-a-module` → `mutation-testing` → `property-ui-testing` (when the project has a UI; keep `test-ui-properties` outside `just check` and `just test`) → `just check` / `just smoke` → `verify-user-flow` (human UI/CLI or LLM MCP/API flow) → update `docs/features/` → `local-code-review` |
+| New feature or behavioral change (single session) | **`feature`** | Read `docs/features/` (if present) → `design-module-boundaries` (if crossing boundaries) → `work-within-a-module` → `mutation-testing` → `property-ui-testing` (when the project has a UI; keep `test-ui-properties` outside `just check` and `just test`) → `just check` / `just smoke` → `verify-user-flow` (human UI/CLI or LLM MCP/API flow) → update `docs/features/` → `local-code-review` → for live-surface changes, `just verify-install` → approved explicit live install → read-only live capture |
 | Split or prune a test suite, or triage flakes during suite cleanup | **`test-cleanup`** | `test-cleanup` (includes targeted mutation checks) → repository gate |
 | Remove redundant comments only, including in tests | **`kill-comments`** | `kill-comments` → `just check` |
 | Structural cleanup without behavior change | **`refactor`** | `refactor-into-modules` (or `work-within-a-module`) → `agent-practice-sprawl` → `just check` → `local-code-review` |
 | Missing runtime verify skill or unmapped existing features | **`verify-setup`** | `create-verification-skill` (creates `.agents/skills/verify-app/SKILL.md` + seeds `docs/features/`) → `migrate-features` (backfill existing human & LLM behavior) |
 | Multi-unit, multi-hour, or unattended project work | **`project-run`** | Hand off directly to `start-project-run` (or `oversee` for cross-project work) |
+
+For the feature chain, use the changed paths, the feature docs' `source_paths` and the built-in surfaces reported by `verification-receipt surfaces --repo .` to identify live-surface changes. Cover the affected paths in the feature docs before running `just verify-install`. Follow the live install step in the repo's `verify-app` skill and cite the receipts. [Install verification recipes](../agent-practice-builds/references/recipes.md#verify-an-installed-copy-just-verify-install)
 
 ## 2. Guardrail priority (never jump straight to prose)
 

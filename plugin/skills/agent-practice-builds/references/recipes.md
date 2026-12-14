@@ -556,6 +556,57 @@ smoke:
 
 Start inside `gui-sandbox` (never the live desktop session), point writable paths at scratch, verify the window appears and responds, and run `gui-sandbox down` in `trap`.
 
+Exception: after an explicit live install that passed its isolated-install receipt, take a read-only capture of the live surface: screenshots, logs and state queries only. Send no input, reload, restart, config write or property-UI run to the live session.
+
+## Verify an installed copy (`just verify-install`)
+
+Run the repo's real installer in isolation and start the real runtime there. Ship a `just verify-install` recipe outside `just ci`, since the recipe needs a desktop sandbox or a container and its image. An installer that ships both a plugin and user units runs both flows.
+
+Run from a clean commit. Use `verification-receipt record --stage sandbox-install --surface <feature-slug> --install-kind <kind> --step install -- <wrapped installer>` for the install. Use `verification-receipt record --append <receipt> --step <name> -- <command>` for later steps. Place `--artifact <path>` or `--capture-stdout` before `--` to preserve evidence. Keep receipts, screenshots and logs out of Git.
+
+After the install, require exit 0 from `check-live-links` for the scratch HOME. The scratch target does not inherit the live allow file. Review `pip install -e`, `npm link`, tool-specific hook directories and units outside `~/.config/systemd/user` manually. Call tools by name in installers. An absolute path such as `/usr/bin/systemctl` bypasses the GUI sandbox's shim.
+
+### Omarchy plugin in gui-sandbox
+
+1. Copy the shell tree the live bar uses into scratch. Pass `--runtime-source <shell-tree> --runtime-copy <shell-copy>` when starting the receipt. This records the source path, commit, dirty state and copy path.
+2. Start `gui-sandbox up` and use its ID throughout. Arrange `gui-sandbox down <id>` in a `trap`.
+3. Install with `gui-sandbox env-home <id> <scratch-home> -- ./install.sh --bar-only`. This sets HOME, the XDG paths and the sandbox session addresses. The shim logs calls to `systemctl` by name to `<scratch-home>/systemctl.log`. Use the scratch HOME even when the XDG directories are already private, because the shell finds plugins under HOME.
+4. Record `link-check` with `check-live-links home <scratch-home> --repo <repo>`.
+5. Record `launch` with `gui-sandbox launch <id> --home <scratch-home> -- quickshell -n -p <shell-copy>`. Use the shell's own plugin loader. Feed fixtures through a documented test hook and leave the installed copy intact.
+6. Record `validate` by running `omarchy plugin validate` against the installed copy in the sandbox. Capture a screenshot with `gui-sandbox exec <id> -- grim <path>`, attach it to the receipt and keep the shell log.
+
+### User units and CLI in rootless Podman
+
+1. Start the pinned Arch image with `podman run --systemd=always`, with systemd as PID 1 and lingering enabled for the unprivileged `tester` user. Copy in a clean checkout at the receipt commit with its Git metadata and the same repository directory name as on the host. Give `tester` ownership.
+2. Run the receipt recorder from that checkout inside the container. Wrap the installer and each recorded command with `systemd-run --machine=tester@.host --user --pipe --wait -- <command>` so it reaches the container's user bus.
+3. Run `systemd-analyze --user verify` on each installed unit, where the installed binaries are available. For each unit the installer enabled, record `systemctl --user start <unit>` as a separate `start` step. Then record `systemctl --user show -p Result,ExecMainStatus <unit>` as `unit-start` with `--capture-stdout`. Check for `Result=success` and a successful exit status. For a CLI, record a `smoke` step that runs the installed command.
+4. Record `link-check` with `check-live-links home /home/tester` inside the container. Mark checks that require host-only resources such as the GPU or `/mnt/work` as `Unrun (<reason>)`. Keep live paths out of the container.
+5. Copy the receipt and its artifact directory to the corresponding paths in the host receipt store before removing the container. The store is under `${XDG_STATE_HOME:-$HOME/.local/state}/agent-practice/receipts/`.
+
+### Host config in gui-sandbox
+
+1. Use `gui-sandbox up --seed <path> --hypr-include <file>` to copy needed config into the sandbox and load the Hyprland config it depends on. Arrange `gui-sandbox down <id>` in a `trap`.
+2. Record the install through `gui-sandbox env-home` so the installer writes to the private `XDG_CONFIG_HOME`. Record `link-check` for the same scratch HOME.
+3. Exercise the config in the real runtime inside the sandbox. Launch the affected app there when the config targets an app. For compositor config, exercise the affected bind or rule in the nested compositor. Record the screenshot with `gui-sandbox exec <id> -- grim <path>` and attach it to the receipt.
+
+Root and system installers need a VM and fall outside these recipes.
+
+### Install live explicitly and capture the result
+
+Run `just install` or `./install.sh` as a separate, approved step. The installer applies the live precondition only when the target HOME matches the real home from `getent passwd "$USER"`. Before writing to that target, it must:
+
+1. Refuse a nonempty `git status --porcelain`.
+2. Refuse if `verification-receipt` is missing from PATH.
+3. Run `verification-receipt verify --repo . --sha HEAD --base <installed-sha>`. Read the installed SHA from install state. On first install, use the empty tree from `git hash-object -t tree /dev/null`. Stop on a nonzero exit, show the verifier's output and tell the operator to run `just verify-install` at the commit they intend to install.
+
+A passing receipt can carry to a later commit when the receipt's commit is an ancestor and the verifier finds no change to the surface paths. Record the explicit install as `live-install` and its read-only capture as `live-capture`. The verifier checks `sandbox-install` receipts. Cite the two live receipts by path as evidence.
+
+- For a plugin, use `grim` to capture the bar and any popup the owner opened. Keep the shell log since the install. Send no reload, `--set` or synthetic input.
+- For user units, query `systemctl --user show` and `systemctl --user list-timers`. After the next scheduled run, collect `journalctl --user -u <unit> --since <install-time>`.
+- For host config, capture the affected surface and read its state with `hyprctl` queries. Send no reload or keyword writes.
+
+Compare the live capture with the approved sandbox screenshot when the surface has one. Use judgment because live data can differ. Include the capture and observed differences in the install brief.
+
 ## Gate parallel builds on CPU load (`wait-for-cpu`)
 
 `wait-for-cpu` puts heavy commands in a host-wide build queue. At most N run at once (default 3), higher priority goes first, equal priority goes in arrival order, and a job starts only when RAM covers its expected peak. No timeout ever runs a queued job early.
