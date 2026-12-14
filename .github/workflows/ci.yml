@@ -120,7 +120,8 @@ jobs:
             scripts/init-sidecar \
             scripts/with-build-scratch \
             scripts/wait-for-cpu \
-            scripts/build-queue
+            scripts/build-queue \
+            scripts/verification-receipt
           shfmt -ln posix -d \
             install.sh \
             scripts/clean-build-scratch \
@@ -129,7 +130,8 @@ jobs:
             scripts/init-sidecar \
             scripts/with-build-scratch \
             scripts/wait-for-cpu \
-            scripts/build-queue
+            scripts/build-queue \
+            scripts/verification-receipt
 
       - name: Python tests
         run: |

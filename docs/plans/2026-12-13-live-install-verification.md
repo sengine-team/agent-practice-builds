@@ -330,27 +330,27 @@ Units in this repository. New modules appear as `unassigned` until their unit ad
 
 | id | title | modules | depends_on | skeleton | check |
 | --- | --- | --- | --- | --- | --- |
-| B1 | Add `verification-receipt record` and `verify`, with fixture tests and the `verification-receipt` module | unassigned, tests | - | yes | `just test tests/test_verification_receipt.py` |
-| B2 | Add `check-live-links home`, with fixture homes and the `live-links` module | unassigned, tests | - | no | `just test tests/test_check_live_links.py` |
-| B3 | Install both commands from `./install.sh` and `just install-cpu-gate`; raise `installer-stage-tests` from 115 to measured +15% | installer-tests, installer-stage-tests | B1, B2 | no | `just test tests/test_install_stage.py` |
-| B4 | Skill text for Rule 1, `verify-install` recipes, live step, precondition and exceptions, Live install section and route-task chain; prove `install_kind` passes `check --strict` | plugin, tests | B1, B2 | no | `just test tests/test_skills.py && just docs` |
-| B5 | Feature docs for both commands and the live-install flow in `docs/features/` | unassigned | B1, B2, B4 | no | `just verify-features` |
-| B6 | Pinned systemd user image, `containers/systemd-user/Containerfile`, and the container flow in `recipes.md` | unassigned | B2, B3 | no | a container run of the flow on a fixture unit |
+| b1 | Add `verification-receipt record` and `verify`, with fixture tests and the `verification-receipt` module | unassigned, tests | - | yes | `just test tests/test_verification_receipt.py` |
+| b2 | Add `check-live-links home`, with fixture homes and the `live-links` module | unassigned, tests | - | no | `just test tests/test_check_live_links.py` |
+| b3 | Install both commands from `./install.sh` and `just install-cpu-gate`; raise `installer-stage-tests` from 115 to measured +15% | installer-tests, installer-stage-tests | b1, b2 | no | `just test tests/test_install_stage.py` |
+| b4 | Skill text for Rule 1, `verify-install` recipes, live step, precondition and exceptions, Live install section and route-task chain; prove `install_kind` passes `check --strict` | plugin, tests | b1, b2 | no | `just test tests/test_skills.py && just docs` |
+| b5 | Feature docs for both commands and the live-install flow in `docs/features/` | unassigned | b1, b2, b4 | no | `just verify-features` |
+| b6 | Pinned systemd user image, `containers/systemd-user/Containerfile`, and the container flow in `recipes.md` | unassigned | b2, b3 | no | a container run of the flow on a fixture unit |
 
 ### Units in other repositories
 
 | id | repo | title | module | depends on | check |
 | --- | --- | --- | --- | --- | --- |
-| O1 | agent-practice-ops | check-worker runs verify, with `[receipts] mode` defaulting to `observe` | `agent_ops.prebrief_audit` | B1, B3 | `just test plugin/tests/test_prebrief_audit.py` |
-| O2 | agent-practice-ops | `tick-dispatches` and `integrate` refuse with `receipt-missing` from verify on the current tip, storing nothing; the merge-hold detector's own walk widens its roots; `offload_return` copies receipts | `agent_ops.dispatch_worktree`, `agent_ops.landing`, `agent_ops.offload_return` | B1, B2, B3, merge-hold work | `just test plugin/tests/test_dispatch_worktree.py plugin/tests/test_integrate.py plugin/tests/test_offload_return.py` |
-| A1 | agent-practice-architecture | verify-user-flow step 5 evidence sources and wording | skill text only | B1 | `just ci` |
-| R1 | agent-plugins | `setup_repo.py detect` live-surface fields from `verification-receipt surfaces`; setup-repo Phase 6, Offer 4 and final report | `marketplace/plugins/repo-setup`, unassigned there | B1, B3 | the repo-setup tests through `just test` |
-| S1 | agent-practice-suite | `suite-doctor.sh` live-links finding | `doctor` | B2, B3 | `bash tests/test_suite_doctor.bash` |
-| M1 | machine-configuration-omarchy-main | `gui-sandbox launch --home DIR`, `env-home <id> DIR` with the sandbox's display and bus variables, the `systemctl` shim and shell seeding | gui-sandbox | - | the gui-sandbox self-test |
-| SH1 | omarchy-dock-exclusive, owned by the omarchy division | Install the shell and its `bin/` as a versioned copy and point the bar's launcher and `PATH` at it | shell launcher | B2, B3 | `check-live-links home "$HOME"` reports no shell finding |
-| V1 | pdomain-ocr-cli and the agent-verify skills | `receipts = true` profile key in the maintained checker | `agent_verify` | B1, B3 | `tests/test_agent_verify_hook.py` |
-| P1 | agent-quota, handoffs h-20261213-2209-d1ad item a and h-20261213-2211-7f8c | Copying installer with the verify precondition, `just verify-install`, verify-app with Live install, feature doc with `install_kind`; first real consumer | product repo | B1, B2, B3, B6, M1 | `just verify-install`, then a live-capture receipt |
-| K1 | shared knowledge | Proposal for the omarchy-main machine-file exception sentence | `agents/machines/omarchy-main.md` | B4 | `knowledge-review` approval |
+| o1 | agent-practice-ops | check-worker runs verify, with `[receipts] mode` defaulting to `observe` | `agent_ops.prebrief_audit` | b1, b3 | `just test plugin/tests/test_prebrief_audit.py` |
+| o2 | agent-practice-ops | `tick-dispatches` and `integrate` refuse with `receipt-missing` from verify on the current tip, storing nothing; the merge-hold detector's own walk widens its roots; `offload_return` copies receipts | `agent_ops.dispatch_worktree`, `agent_ops.landing`, `agent_ops.offload_return` | b1, b2, b3, merge-hold work | `just test plugin/tests/test_dispatch_worktree.py plugin/tests/test_integrate.py plugin/tests/test_offload_return.py` |
+| a1 | agent-practice-architecture | verify-user-flow step 5 evidence sources and wording | skill text only | b1 | `just ci` |
+| r1 | agent-plugins | `setup_repo.py detect` live-surface fields from `verification-receipt surfaces`; setup-repo Phase 6, Offer 4 and final report | `marketplace/plugins/repo-setup`, unassigned there | b1, b3 | the repo-setup tests through `just test` |
+| s1 | agent-practice-suite | `suite-doctor.sh` live-links finding | `doctor` | b2, b3 | `bash tests/test_suite_doctor.bash` |
+| m1 | machine-configuration-omarchy-main | `gui-sandbox launch --home DIR`, `env-home <id> DIR` with the sandbox's display and bus variables, the `systemctl` shim and shell seeding | gui-sandbox | - | the gui-sandbox self-test |
+| sh1 | omarchy-dock-exclusive, owned by the omarchy division | Install the shell and its `bin/` as a versioned copy and point the bar's launcher and `PATH` at it | shell launcher | b2, b3 | `check-live-links home "$HOME"` reports no shell finding |
+| v1 | pdomain-ocr-cli and the agent-verify skills | `receipts = true` profile key in the maintained checker | `agent_verify` | b1, b3 | `tests/test_agent_verify_hook.py` |
+| p1 | agent-quota, handoffs h-20261213-2209-d1ad item a and h-20261213-2211-7f8c | Copying installer with the verify precondition, `just verify-install`, verify-app with Live install, feature doc with `install_kind`; first real consumer | product repo | b1, b2, b3, b6, m1 | `just verify-install`, then a live-capture receipt |
+| k1 | shared knowledge | Proposal for the omarchy-main machine-file exception sentence | `agents/machines/omarchy-main.md` | b4 | `knowledge-review` approval |
 
 ### Size estimates
 

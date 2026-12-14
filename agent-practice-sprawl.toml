@@ -154,6 +154,16 @@ capabilities = ["subprocess"]
 consumers = ["plugin", "verify-features", "feature-drift", "test-audit"]
 
 [[module]]
+name = "verification-receipt"
+paths = ["scripts/verification_receipt.py"]
+tests = ["tests/test_verification_receipt.py"]
+budget_lines = 600
+reason = "Budget is the 545 measured lines plus 10%, capped at the plan estimate of 330 source and 270 test lines (docs/plans/2026-12-13-live-install-verification.md, unit b1)."
+owns = "Write verification-receipt/v1 receipts and decide whether a change has the sandbox-install receipts its live surfaces need."
+capabilities = ["subprocess"]
+consumers = []
+
+[[module]]
 name = "tests"
 paths = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*"]
 budget_lines = 330
