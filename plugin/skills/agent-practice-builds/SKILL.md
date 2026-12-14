@@ -72,6 +72,14 @@ test *args: _wait-cpu
 
 Keep its existing recipe body. Verify a focused selector containing spaces reaches pytest intact. The installed plugin reads the mapping for direct pytest calls issued from the justfile directory. Contributors run the same recipes without installing a plugin.
 
+## Install explicit copies
+
+Deploy built artifacts or copies. A merge or checkout must leave every path the running program watches or loads intact. Never deploy a symlink into a Git worktree, even through another link. Keep unit `ExecStart` commands, live launch paths such as `quickshell -p`, and live `PATH` entries out of worktrees.
+
+Avoid editable installs such as `uv tool install --editable`, `pip install -e`, and `npm link`. Plain `cargo install --path` and `uv tool install <path>` deploy copies. You can point a runtime link to a versioned copy outside Git, such as `~/.local/share/<tool>/<sha>/`. Print the source commit and save it in the install state.
+
+Run `check-live-links home <scratch-home>` after the real installer runs in isolation. For a plugin, add `--repo <repo>` to scope the check to that repo. Stop on any nonzero exit. Use the recipe for the isolated runtime, the explicit live install and its read-only capture. [Install verification recipes](references/recipes.md#verify-an-installed-copy-just-verify-install)
+
 ## Sidecar build path
 
 Use a sidecar when you build and test a third-party or unowned app. Keep the Builds files in a companion directory beside the upstream checkout. The sidecar is the working directory for Builds recipes. `APP_ROOT` names the upstream checkout those recipes exercise. Leave the upstream git tree unchanged: `git -C "$APP_ROOT" status --porcelain` stays empty after the gate.

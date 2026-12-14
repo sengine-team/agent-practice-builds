@@ -31,6 +31,8 @@ Add a project invariant only when it is observable from the same UI state the ru
 
 Pick the stack that matches the surface. Do not mix a live desktop session into the run.
 
+Exception: after an explicit live install that passed its isolated-install receipt, take a read-only capture of the live surface: screenshots, logs and state queries only. Send no input, reload, restart, config write or property-UI run to the live session. Property runs never use this exception.
+
 | Surface | Tools | License constraint |
 | --- | --- | --- |
 | Web UI | `fast-check` model-based commands (`fc.commands` / `fc.asyncModelRun`) driving Playwright. Bombadil can drive the same page over CDP and check LTL properties. | `fast-check` is MIT. Bombadil is MIT. |
@@ -67,6 +69,8 @@ Shrink a failing key, mouse, resize, or escape sequence to a committed replay te
 ## Desktop GUI invariants
 
 Run Qt checks with `QT_QPA_PLATFORM=offscreen` and `QT_ACCESSIBILITY=1`. Use `gui-sandbox` when the check needs a compositor. Keep every run off the live desktop session.
+
+Exception: after an explicit live install that passed its isolated-install receipt, take a read-only capture of the live surface: screenshots, logs and state queries only. Send no input, reload, restart, config write or property-UI run to the live session. Property runs never use this exception.
 
 Treat AT-SPI2 accessibility as an invariant on every random transition:
 
