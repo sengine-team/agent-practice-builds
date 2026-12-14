@@ -5,91 +5,33 @@ import os
 import socket
 import subprocess
 import sys
-import tempfile
-import time
 import unittest
-from pathlib import Path
-from typing import override
 
-ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / "scripts/clean_scratch.py"
-WRAPPER = ROOT / "scripts/clean-scratch"
-INSTALL = ROOT / "install.sh"
+if __package__:
+    from .clean_scratch_fixture import (
+        INSTALL,
+        SCRIPT,
+        WRAPPER,
+        CleanScratchCase,
+        age,
+        write_toml,
+    )
+else:
+    from clean_scratch_fixture import (
+        INSTALL,
+        SCRIPT,
+        WRAPPER,
+        CleanScratchCase,
+        age,
+        write_toml,
+    )
 
 
-def age(path: Path, seconds: float) -> None:
-    stamp = time.time() - seconds
-    if path.is_dir() and not path.is_symlink():
-        for child in path.rglob("*"):
-            os.utime(child, (stamp, stamp), follow_symlinks=False)
-    os.utime(path, (stamp, stamp), follow_symlinks=False)
-
-
-def write_toml(path: Path, body: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(body, encoding="utf-8")
-
-
-class CleanScratchTests(unittest.TestCase):
-    tmp: tempfile.TemporaryDirectory[str]
-    root: Path
-    fast: Path
-    disk: Path
-    config: Path
-
-    @override
-    def setUp(self) -> None:
-        self.tmp = tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR"))
-        self.addCleanup(self.tmp.cleanup)
-        self.root = Path(self.tmp.name)
-        self.fast = self.root / "fast"
-        self.disk = self.root / "disk"
-        self.fast.mkdir()
-        self.disk.mkdir()
-        self.config = self.root / "host.toml"
-        write_toml(
-            self.config,
-            "\n".join(
-                [
-                    "[fast_tmp]",
-                    f'path = "{self.fast.as_posix()}"',
-                    "byte_watermark_pct = 100",
-                    "inode_watermark_pct = 100",
-                    "max_age_hours = 1",
-                    "[disk_scratch]",
-                    f'path = "{self.disk.as_posix()}"',
-                    "max_age_days = 1",
-                    "max_size_gb = 100",
-                    "",
-                ]
-            ),
-        )
-
-    def run_cli(self, *args: str, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
-        merged = os.environ.copy()
-        merged.pop("BUILD_SCRATCH_ROOT", None)
-        merged["TMPDIR"] = str(self.root / "unused-tmp")
-        Path(merged["TMPDIR"]).mkdir(exist_ok=True)
-        if env:
-            merged.update(env)
-        return subprocess.run(
-            [sys.executable, "-B", str(SCRIPT), "--config", str(self.config), *args],
-            capture_output=True,
-            text=True,
-            env=merged,
-            check=False,
-        )
-
-    def stale_dir(self, parent: Path, name: str, payload: bytes = b"payload") -> Path:
-        path = parent / name
-        path.mkdir()
-        (path / "data.bin").write_bytes(payload)
-        age(path / "data.bin", 3 * 3600)
-        age(path, 3 * 3600)
-        return path
-
+class CleanScratchTests(CleanScratchCase):
     def test_help_and_unknown_flag(self) -> None:
-        help_proc = subprocess.run([sys.executable, "-B", str(SCRIPT), "--help"], capture_output=True, text=True, check=False)
+        help_proc = subprocess.run(
+            [sys.executable, "-B", str(SCRIPT), "--help"], capture_output=True, text=True, env=self.cli_env(), check=False
+        )
         self.assertEqual(help_proc.returncode, 0)
         self.assertIn("Usage: clean-scratch", help_proc.stdout + help_proc.stderr)
         for flag in ("--dry-run", "--apply", "--json", "--config"):
@@ -135,7 +77,7 @@ class CleanScratchTests(unittest.TestCase):
             [sys.executable, "-B", str(SCRIPT), "--config", str(missing), "--apply"],
             capture_output=True,
             text=True,
-            env=os.environ | {"TMPDIR": str(env_fast), "BUILD_SCRATCH_ROOT": str(env_disk)},
+            env=self.isolated_env(TMPDIR=str(env_fast), BUILD_SCRATCH_ROOT=str(env_disk)),
             check=False,
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
@@ -151,8 +93,7 @@ class CleanScratchTests(unittest.TestCase):
             [sys.executable, "-B", str(SCRIPT), "--apply"],
             capture_output=True,
             text=True,
-            env={k: v for k, v in os.environ.items() if k not in {"TMPDIR", "BUILD_SCRATCH_ROOT", "XDG_CONFIG_HOME"}}
-            | {"XDG_CONFIG_HOME": str(xdg), "HOME": str(self.root / "home")},
+            env=self.isolated_env(XDG_CONFIG_HOME=str(xdg), HOME=str(self.root / "home")),
             check=False,
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
@@ -167,13 +108,12 @@ class CleanScratchTests(unittest.TestCase):
             [sys.executable, "-B", str(SCRIPT), "--apply"],
             capture_output=True,
             text=True,
-            env={k: v for k, v in os.environ.items() if k not in {"TMPDIR", "BUILD_SCRATCH_ROOT", "XDG_CONFIG_HOME"}}
-            | {"HOME": str(home)},
+            env=self.isolated_env(HOME=str(home)),
             check=False,
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertFalse(stale_home.exists())
-        wrap = subprocess.run([str(WRAPPER), "--help"], capture_output=True, text=True, check=False)
+        wrap = subprocess.run([str(WRAPPER), "--help"], capture_output=True, text=True, env=self.cli_env(), check=False)
         self.assertEqual(wrap.returncode, 0, wrap.stderr)
         self.assertIn("Usage: clean-scratch", wrap.stdout)
 
@@ -264,7 +204,7 @@ class CleanScratchTests(unittest.TestCase):
     @unittest.skipIf(os.name == "nt", "install.sh needs a POSIX shell")
     def test_install_places_clean_scratch_beside_wait_for_cpu(self) -> None:
         home = self.root / "home"
-        env = os.environ | {"HOME": str(home), "XDG_DATA_HOME": str(self.root / "data")}
+        env = self.isolated_env(HOME=str(home), XDG_DATA_HOME=str(self.root / "data"))
         dry = subprocess.run(["/bin/sh", str(INSTALL), "--dry-run", "--host", "none"], capture_output=True, text=True, env=env, check=False)
         self.assertEqual(dry.returncode, 0, dry.stderr)
         self.assertIn("clean-scratch", dry.stdout)
@@ -277,6 +217,8 @@ class CleanScratchTests(unittest.TestCase):
         self.assertTrue((dest / "clean_scratch.py").is_file())
         self.assertTrue((dest / "wait-for-cpu").is_file())
         self.assertTrue(os.access(dest / "clean-scratch", os.X_OK))
-        help_installed = subprocess.run([str(dest / "clean-scratch"), "--help"], capture_output=True, text=True, check=False)
+        help_installed = subprocess.run(
+            [str(dest / "clean-scratch"), "--help"], capture_output=True, text=True, env=env, check=False
+        )
         self.assertEqual(help_installed.returncode, 0, help_installed.stderr)
         self.assertIn("Usage: clean-scratch", help_installed.stdout)

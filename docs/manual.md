@@ -275,6 +275,8 @@ path = "/path/to/tmp"
 byte_watermark_pct = 85
 inode_watermark_pct = 85
 max_age_hours = 24
+skip = ["other-tool-state"]
+descend = ["my-ci-tmp"]
 
 [disk_scratch]
 path = "/path/to/scratch"
@@ -287,15 +289,32 @@ If `[disk_scratch] path` is omitted, `BUILD_SCRATCH_ROOT` is used the same
 way. `--config PATH` reads another host file. When `max_age_hours` is omitted,
 the default is 24. When `max_age_days` is omitted, the default is 7.
 
+`byte_watermark_pct` and `inode_watermark_pct` are eviction limits: the
+percent of the filesystem's bytes or inodes in use at which pressure eviction
+starts. Leave them unset and the command never evicts under pressure. The
+`warn_bytes_pct` and `warn_inodes_pct` keys in `[fast_tmp]` are spill-to-disk
+warning levels for other tools. `clean-scratch` ignores them and never treats
+them as eviction limits.
+
+Under `[fast_tmp]`, each child of the root is aged on its own by the newest
+mtime anywhere inside it. A child named `agent-ops` is never touched, because
+`agent-ops clean` owns it. Children named `pytest-of-*`, `aoci` and `apd-ci`
+are shared roots: the command keeps them and ages each of their children
+separately. `skip` and `descend` add more glob patterns to those two lists.
+Symlinks are left alone. The command lists each tree once per run.
+
 The default mode is `--dry-run`. It reports reclaimable bytes and inodes and
 leaves files in place. `--apply` deletes eligible paths. `--json` writes the
-same totals as JSON. Cleanup skips a directory whose lock PID is still alive,
+same totals as JSON. Lock files, PIDs and sockets directly in a root protect
+only themselves; only an exclusive flock on the root directory itself skips
+the whole root. Cleanup skips a directory whose lock PID is still alive,
 whose directory or lock file still holds an exclusive flock, or that still
 has a live Unix socket. A leftover lock or socket whose owner process is gone
 can be removed with its stale directory. If a watermark or `max_size_gb` is
 set and the root is still over that limit after age cleanup, the command
 removes the oldest remaining eligible children until usage is back under the
-limit. Omitting those keys leaves age as the only trigger.
+limit. It never evicts a child that changed within the last hour. Omitting
+those keys leaves age as the only trigger.
 
 ## Gate parallel builds on CPU load
 

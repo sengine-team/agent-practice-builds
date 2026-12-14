@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import errno
+import fnmatch
 import json
 import os
 import shutil
@@ -22,6 +23,26 @@ if TYPE_CHECKING:
 LOCK_NAMES = frozenset({"lock", ".lock", "pid", ".pid"})
 DEFAULT_FAST_AGE_HOURS = 24.0
 DEFAULT_DISK_AGE_DAYS = 7.0
+PRESSURE_MIN_IDLE_SECONDS = 3600.0
+DEFAULT_FAST_SKIP = ("agent-ops",)
+DEFAULT_FAST_DESCEND = ("pytest-of-*", "aoci", "apd-ci")
+
+
+@dataclass(frozen=True, slots=True)
+class Layout:
+    """Child names a root leaves alone, and shared child roots it cleans one level down."""
+
+    skip: tuple[str, ...] = ()
+    descend: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class Tree:
+    """One walk's results: newest mtime anywhere in the tree, file bytes and inodes."""
+
+    newest: float
+    size: int
+    inodes: int
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,6 +51,7 @@ class FastTmp:
     byte_watermark_pct: float | None
     inode_watermark_pct: float | None
     max_age_hours: float
+    layout: Layout = field(default_factory=Layout)
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,6 +118,23 @@ def as_float(raw: str | None, name: str) -> float | None:
     return value
 
 
+def as_names(raw: str | None, name: str) -> tuple[str, ...]:
+    if raw is None or raw == "":
+        return ()
+    if not (raw.startswith("[") and raw.endswith("]")):
+        raise CleanError(f"{name} must be a list of names: {raw}")
+    names = [part.strip().strip('"').strip("'") for part in raw[1:-1].split(",")]
+    return tuple(part for part in names if part)
+
+
+def watermark(table: dict[str, str], key: str) -> float | None:
+    """Read an explicit eviction watermark; warn_*_pct keys are spill warnings and never count."""
+    value = as_float(table.get(key), f"fast_tmp.{key}")
+    if value is not None and value > 100:
+        raise CleanError(f"fast_tmp.{key} must be <= 100")
+    return value
+
+
 def resolve_dir(raw: str | None, label: str) -> Path | None:
     if raw is None or raw == "":
         return None
@@ -135,19 +174,19 @@ def load_settings(path: Path) -> Settings:
         if "path" in disk
         else env_dir("BUILD_SCRATCH_ROOT")
     )
-    byte_pct = as_float(fast.get("byte_watermark_pct"), "fast_tmp.byte_watermark_pct")
-    inode_pct = as_float(fast.get("inode_watermark_pct"), "fast_tmp.inode_watermark_pct")
-    for pct, name in ((byte_pct, "byte_watermark_pct"), (inode_pct, "inode_watermark_pct")):
-        if pct is not None and pct > 100:
-            raise CleanError(f"fast_tmp.{name} must be <= 100")
+    layout = Layout(
+        DEFAULT_FAST_SKIP + as_names(fast.get("skip"), "fast_tmp.skip"),
+        DEFAULT_FAST_DESCEND + as_names(fast.get("descend"), "fast_tmp.descend"),
+    )
     age_hours = as_float(fast.get("max_age_hours"), "fast_tmp.max_age_hours")
     age_days = as_float(disk.get("max_age_days"), "disk_scratch.max_age_days")
     return Settings(
         FastTmp(
             fast_path,
-            byte_pct,
-            inode_pct,
+            watermark(fast, "byte_watermark_pct"),
+            watermark(fast, "inode_watermark_pct"),
             DEFAULT_FAST_AGE_HOURS if age_hours is None else age_hours,
+            layout,
         ),
         DiskScratch(
             disk_path,
@@ -295,9 +334,7 @@ def dir_socket_reason(path: Path) -> str | None:
     return None
 
 
-def dir_active_reason(path: Path, *, check_self_lock: bool) -> str | None:
-    if check_self_lock and flock_busy(path):
-        return "active-lock"
+def dir_active_reason(path: Path) -> str | None:
     for lock in lock_files(path):
         reason = lock_reason(lock, check_lock=True)
         if reason is not None:
@@ -305,7 +342,7 @@ def dir_active_reason(path: Path, *, check_self_lock: bool) -> str | None:
     return dir_socket_reason(path)
 
 
-def active_reason(path: Path, *, check_self_lock: bool = True) -> str | None:
+def active_reason(path: Path) -> str | None:
     try:
         mode = path.lstat().st_mode
     except OSError:
@@ -313,77 +350,38 @@ def active_reason(path: Path, *, check_self_lock: bool = True) -> str | None:
     if stat.S_ISSOCK(mode):
         return "active-socket" if socket_live(path) else None
     if stat.S_ISDIR(mode):
-        return dir_active_reason(path, check_self_lock=check_self_lock)
+        return dir_active_reason(path)
     if lock_name(path.name):
-        return lock_reason(path, check_lock=check_self_lock)
+        return lock_reason(path, check_lock=True)
     return None
 
 
-def raise_walk_error(error: OSError) -> None:
-    raise error
-
-
-def measure(path: Path) -> tuple[int, int]:
-    bytes_total = 0
-    inodes = 0
+def scan(path: Path) -> Tree:
     info = path.lstat()
     if stat.S_ISLNK(info.st_mode):
-        return 0, 0
+        return Tree(info.st_mtime, 0, 0)
     if not stat.S_ISDIR(info.st_mode):
-        return info.st_size, 1
-    for dirpath, dirnames, filenames in os.walk(path, followlinks=False, onerror=raise_walk_error):
-        current = Path(dirpath)
-        inodes += 1
-        kept: list[str] = []
-        for name in dirnames:
-            child = current / name
-            if child.is_symlink():
-                inodes += 1
-            else:
-                kept.append(name)
-        dirnames[:] = kept
-        for name in filenames:
-            child = current / name
+        return Tree(info.st_mtime, info.st_size, 1)
+    newest, size, inodes = info.st_mtime, 0, 1
+    pending = [str(path)]
+    while pending:
+        current = pending.pop()
+        try:
+            entries = list(os.scandir(current))
+        except FileNotFoundError:
+            continue
+        for entry in entries:
             try:
-                info = child.lstat()
+                entry_info = entry.stat(follow_symlinks=False)
             except FileNotFoundError:
                 continue
             inodes += 1
-            if not stat.S_ISLNK(info.st_mode):
-                bytes_total += info.st_size
-    return bytes_total, inodes
-
-
-def mtime_or_zero(path: Path) -> float:
-    try:
-        return path.lstat().st_mtime
-    except FileNotFoundError:
-        return 0.0
-
-
-def newest_mtime(path: Path) -> float:
-    newest = path.lstat().st_mtime
-    if not path.is_dir() or path.is_symlink():
-        return newest
-    for dirpath, dirnames, filenames in os.walk(path, followlinks=False, onerror=raise_walk_error):
-        current = Path(dirpath)
-        for name in [*dirnames, *filenames]:
-            newest = max(newest, mtime_or_zero(current / name))
-    return newest
-
-
-def sort_mtime(path: Path) -> float:
-    try:
-        return newest_mtime(path)
-    except OSError:
-        return time.time()
-
-
-def age_seconds(path: Path) -> float:
-    try:
-        return max(0.0, time.time() - newest_mtime(path))
-    except OSError:
-        return 0.0
+            newest = max(newest, entry_info.st_mtime)
+            if stat.S_ISDIR(entry_info.st_mode) and not entry.is_junction():
+                pending.append(entry.path)
+            elif not stat.S_ISLNK(entry_info.st_mode):
+                size += entry_info.st_size
+    return Tree(newest, size, inodes)
 
 
 def fs_usage(path: Path) -> tuple[float, float, int, int]:
@@ -422,10 +420,6 @@ def fs_pressure(
     return inode_pct is not None and inode_used >= inode_pct
 
 
-def tree_bytes(path: Path) -> int:
-    return measure(path)[0]
-
-
 def is_reparse_dir(path: Path) -> bool:
     if os.name != "nt":
         return False
@@ -439,10 +433,9 @@ def is_reparse_dir(path: Path) -> bool:
     return bool(getattr(info, "st_file_attributes", 0) & flag)
 
 
-def remove_path(path: Path, report: Report) -> None:
-    size, inodes = measure(path)
-    report.reclaimed_bytes += size
-    report.reclaimed_inodes += inodes
+def remove_path(path: Path, tree: Tree, report: Report) -> None:
+    report.reclaimed_bytes += tree.size
+    report.reclaimed_inodes += tree.inodes
     report.removed.append(str(path))
     if report.dry_run:
         return
@@ -465,12 +458,6 @@ def eligible_child(path: Path, report: Report) -> int | None:
         return None
     if missing:
         return None
-    try:
-        newest_mtime(path)
-        measure(path)
-    except OSError:
-        report.skipped.append({"path": str(path), "reason": "unreadable"})
-        return None
     if not owned_by_user(path):
         report.skipped.append({"path": str(path), "reason": "not-owned"})
         return None
@@ -480,7 +467,7 @@ def eligible_child(path: Path, report: Report) -> int | None:
         if held is None:
             report.skipped.append({"path": str(path), "reason": "active-lock"})
             return None
-    reason = active_reason(path, check_self_lock=False)
+    reason = active_reason(path)
     if reason is not None:
         release_lock(held)
         report.skipped.append({"path": str(path), "reason": reason})
@@ -488,38 +475,106 @@ def eligible_child(path: Path, report: Report) -> int | None:
     return held
 
 
-def clean_root(root: Path, max_age: float, still_over: Callable[[], bool] | None, report: Report) -> None:
-    reason = active_reason(root)
-    if reason == "unreadable":
-        raise CleanError(f"cannot list {root}")
-    if reason is not None:
-        report.skipped.append({"path": str(root), "reason": reason})
-        return
+def list_children(root: Path) -> list[Path]:
     try:
-        children = sorted(root.iterdir(), key=sort_mtime)
+        return list(root.iterdir())
     except OSError as exc:
         raise CleanError(f"cannot list {root}: {exc}") from exc
-    remaining: list[tuple[Path, int]] = []
+
+
+def matches(name: str, patterns: tuple[str, ...]) -> bool:
+    return any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns)
+
+
+def shared_root(path: Path, layout: Layout) -> bool:
+    if not matches(path.name, layout.descend):
+        return False
     try:
-        for child in children:
-            held = eligible_child(child, report)
-            if held is None:
-                continue
-            if age_seconds(child) >= max_age:
-                try:
-                    remove_path(child, report)
-                finally:
-                    release_lock(held)
-                continue
-            remaining.append((child, held))
-        while remaining and still_over is not None and still_over():
-            child, held = remaining.pop(0)
+        return path.is_dir() and not path.is_symlink() and owned_by_user(path)
+    except OSError:
+        return False
+
+
+def candidates(root: Path, layout: Layout, report: Report) -> list[tuple[Path, Tree]]:
+    paths: list[Path] = []
+    for child in list_children(root):
+        if matches(child.name, layout.skip):
+            report.skipped.append({"path": str(child), "reason": "excluded"})
+        elif shared_root(child, layout):
             try:
-                remove_path(child, report)
-            finally:
-                release_lock(held)
+                paths.extend(child.iterdir())
+            except OSError:
+                report.skipped.append({"path": str(child), "reason": "unreadable"})
+        else:
+            paths.append(child)
+    found: list[tuple[Path, Tree]] = []
+    for path in paths:
+        try:
+            if path.is_symlink():
+                continue
+            found.append((path, scan(path)))
+        except FileNotFoundError:
+            continue
+        except OSError:
+            report.skipped.append({"path": str(path), "reason": "unreadable"})
+    found.sort(key=lambda item: item[1].newest)
+    return found
+
+
+Held = list[tuple[Path, Tree, int]]
+
+
+def remove_held(path: Path, tree: Tree, held: int, report: Report) -> int:
+    try:
+        remove_path(path, tree, report)
     finally:
-        for _child, held in remaining:
+        release_lock(held)
+    return tree.size
+
+
+def age_pass(found: list[tuple[Path, Tree]], max_age: float, pressure: bool, report: Report, remaining: Held) -> int:
+    """Remove children idle past max_age; keep the locks of idle ones that pressure may evict."""
+    freed = 0
+    now = time.time()
+    for child, tree in found:
+        idle = now - tree.newest
+        if idle < max_age and (not pressure or idle < PRESSURE_MIN_IDLE_SECONDS):
+            continue
+        held = eligible_child(child, report)
+        if held is None:
+            continue
+        if idle >= max_age:
+            freed += remove_held(child, tree, held, report)
+        else:
+            remaining.append((child, tree, held))
+    return freed
+
+
+def clean_root(
+    root: Path,
+    max_age: float,
+    still_over: Callable[[int], bool] | None,
+    report: Report,
+    layout: Layout | None = None,
+) -> None:
+    """Age each child of root on its own; with still_over, then evict the oldest children idle an hour.
+
+    still_over receives the bytes still held by the scanned children. The root itself is shared,
+    so only its own flock protects it: locks, PIDs and sockets count only inside a child.
+    """
+    if flock_busy(root):
+        report.skipped.append({"path": str(root), "reason": "active-lock"})
+        return
+    found = candidates(root, layout or Layout(), report)
+    held_bytes = sum(tree.size for _path, tree in found)
+    remaining: Held = []
+    try:
+        held_bytes -= age_pass(found, max_age, still_over is not None, report, remaining)
+        while remaining and still_over is not None and still_over(held_bytes):
+            child, tree, held = remaining.pop(0)
+            held_bytes -= remove_held(child, tree, held, report)
+    finally:
+        for _child, _tree, held in remaining:
             release_lock(held)
 
 
@@ -527,25 +582,12 @@ def clean_disk(settings: DiskScratch, report: Report) -> None:
     root = settings.path
     if root is None:
         return
+    limit = settings.max_size_gb
 
-    def still_over() -> bool:
-        if settings.max_size_gb is None:
-            return False
-        used = 0
-        try:
-            children = list(root.iterdir())
-        except OSError as exc:
-            raise CleanError(f"cannot list {root}: {exc}") from exc
-        for child in children:
-            try:
-                if child.is_symlink() or str(child) in report.removed:
-                    continue
-                used += tree_bytes(child)
-            except OSError as exc:
-                raise CleanError(f"cannot measure {child}: {exc}") from exc
-        return used > settings.max_size_gb * (1024**3)
+    def still_over(held_bytes: int) -> bool:
+        return limit is not None and held_bytes > limit * (1024**3)
 
-    clean_root(root, settings.max_age_days * 86400, still_over if settings.max_size_gb is not None else None, report)
+    clean_root(root, settings.max_age_days * 86400, still_over if limit is not None else None, report)
 
 
 def clean_fast(settings: FastTmp, report: Report) -> None:
@@ -553,7 +595,7 @@ def clean_fast(settings: FastTmp, report: Report) -> None:
     if root is None:
         return
 
-    def still_over() -> bool:
+    def still_over(_held_bytes: int) -> bool:
         return fs_pressure(
             root,
             settings.byte_watermark_pct,
@@ -563,7 +605,7 @@ def clean_fast(settings: FastTmp, report: Report) -> None:
         )
 
     pressure = settings.byte_watermark_pct is not None or settings.inode_watermark_pct is not None
-    clean_root(root, settings.max_age_hours * 3600, still_over if pressure else None, report)
+    clean_root(root, settings.max_age_hours * 3600, still_over if pressure else None, report, settings.layout)
 
 
 HELP = """Usage: clean-scratch [OPTIONS]
