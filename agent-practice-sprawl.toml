@@ -154,6 +154,16 @@ capabilities = ["subprocess"]
 consumers = ["plugin", "verify-features", "feature-drift", "test-audit"]
 
 [[module]]
+name = "live-links"
+paths = ["scripts/check_live_links.py"]
+tests = ["tests/test_check_live_links.py"]
+budget_lines = 300
+reason = "Budget is the plan's 170 + 130 line estimate for check-live-links, under the 272 measured lines plus 15%."
+owns = "Report symlinks, unit ExecStart paths, editable uv tools, PATH entries and quickshell -p paths that point into a git work tree."
+capabilities = []
+consumers = []
+
+[[module]]
 name = "tests"
 paths = ["tests/**", "**/tests/**", "**/test_*.py", "**/*_test.py", "**/*.test.*", "**/*.spec.*"]
 budget_lines = 330
