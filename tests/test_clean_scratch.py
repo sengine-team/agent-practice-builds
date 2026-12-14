@@ -29,7 +29,9 @@ else:
 
 class CleanScratchTests(CleanScratchCase):
     def test_help_and_unknown_flag(self) -> None:
-        help_proc = subprocess.run([sys.executable, "-B", str(SCRIPT), "--help"], capture_output=True, text=True, check=False)
+        help_proc = subprocess.run(
+            [sys.executable, "-B", str(SCRIPT), "--help"], capture_output=True, text=True, env=self.cli_env(), check=False
+        )
         self.assertEqual(help_proc.returncode, 0)
         self.assertIn("Usage: clean-scratch", help_proc.stdout + help_proc.stderr)
         for flag in ("--dry-run", "--apply", "--json", "--config"):
@@ -75,7 +77,7 @@ class CleanScratchTests(CleanScratchCase):
             [sys.executable, "-B", str(SCRIPT), "--config", str(missing), "--apply"],
             capture_output=True,
             text=True,
-            env=os.environ | {"TMPDIR": str(env_fast), "BUILD_SCRATCH_ROOT": str(env_disk)},
+            env=self.isolated_env(TMPDIR=str(env_fast), BUILD_SCRATCH_ROOT=str(env_disk)),
             check=False,
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
@@ -91,8 +93,7 @@ class CleanScratchTests(CleanScratchCase):
             [sys.executable, "-B", str(SCRIPT), "--apply"],
             capture_output=True,
             text=True,
-            env={k: v for k, v in os.environ.items() if k not in {"TMPDIR", "BUILD_SCRATCH_ROOT", "XDG_CONFIG_HOME"}}
-            | {"XDG_CONFIG_HOME": str(xdg), "HOME": str(self.root / "home")},
+            env=self.isolated_env(XDG_CONFIG_HOME=str(xdg), HOME=str(self.root / "home")),
             check=False,
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
@@ -107,13 +108,12 @@ class CleanScratchTests(CleanScratchCase):
             [sys.executable, "-B", str(SCRIPT), "--apply"],
             capture_output=True,
             text=True,
-            env={k: v for k, v in os.environ.items() if k not in {"TMPDIR", "BUILD_SCRATCH_ROOT", "XDG_CONFIG_HOME"}}
-            | {"HOME": str(home)},
+            env=self.isolated_env(HOME=str(home)),
             check=False,
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertFalse(stale_home.exists())
-        wrap = subprocess.run([str(WRAPPER), "--help"], capture_output=True, text=True, check=False)
+        wrap = subprocess.run([str(WRAPPER), "--help"], capture_output=True, text=True, env=self.cli_env(), check=False)
         self.assertEqual(wrap.returncode, 0, wrap.stderr)
         self.assertIn("Usage: clean-scratch", wrap.stdout)
 
@@ -204,7 +204,7 @@ class CleanScratchTests(CleanScratchCase):
     @unittest.skipIf(os.name == "nt", "install.sh needs a POSIX shell")
     def test_install_places_clean_scratch_beside_wait_for_cpu(self) -> None:
         home = self.root / "home"
-        env = os.environ | {"HOME": str(home), "XDG_DATA_HOME": str(self.root / "data")}
+        env = self.isolated_env(HOME=str(home), XDG_DATA_HOME=str(self.root / "data"))
         dry = subprocess.run(["/bin/sh", str(INSTALL), "--dry-run", "--host", "none"], capture_output=True, text=True, env=env, check=False)
         self.assertEqual(dry.returncode, 0, dry.stderr)
         self.assertIn("clean-scratch", dry.stdout)
@@ -217,6 +217,8 @@ class CleanScratchTests(CleanScratchCase):
         self.assertTrue((dest / "clean_scratch.py").is_file())
         self.assertTrue((dest / "wait-for-cpu").is_file())
         self.assertTrue(os.access(dest / "clean-scratch", os.X_OK))
-        help_installed = subprocess.run([str(dest / "clean-scratch"), "--help"], capture_output=True, text=True, check=False)
+        help_installed = subprocess.run(
+            [str(dest / "clean-scratch"), "--help"], capture_output=True, text=True, env=env, check=False
+        )
         self.assertEqual(help_installed.returncode, 0, help_installed.stderr)
         self.assertIn("Usage: clean-scratch", help_installed.stdout)

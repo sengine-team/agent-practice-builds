@@ -26,7 +26,6 @@ DEFAULT_DISK_AGE_DAYS = 7.0
 PRESSURE_MIN_IDLE_SECONDS = 3600.0
 DEFAULT_FAST_SKIP = ("agent-ops",)
 DEFAULT_FAST_DESCEND = ("pytest-of-*", "aoci", "apd-ci")
-WATERMARK_KEYS = {"byte": ("byte_watermark_pct", "warn_bytes_pct"), "inode": ("inode_watermark_pct", "warn_inodes_pct")}
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,9 +127,8 @@ def as_names(raw: str | None, name: str) -> tuple[str, ...]:
     return tuple(part for part in names if part)
 
 
-def watermark(table: dict[str, str], kind: str) -> float | None:
-    primary, alias = WATERMARK_KEYS[kind]
-    key = primary if primary in table else alias
+def watermark(table: dict[str, str], key: str) -> float | None:
+    """Read an explicit eviction watermark; warn_*_pct keys are spill warnings and never count."""
     value = as_float(table.get(key), f"fast_tmp.{key}")
     if value is not None and value > 100:
         raise CleanError(f"fast_tmp.{key} must be <= 100")
@@ -185,8 +183,8 @@ def load_settings(path: Path) -> Settings:
     return Settings(
         FastTmp(
             fast_path,
-            watermark(fast, "byte"),
-            watermark(fast, "inode"),
+            watermark(fast, "byte_watermark_pct"),
+            watermark(fast, "inode_watermark_pct"),
             DEFAULT_FAST_AGE_HOURS if age_hours is None else age_hours,
             layout,
         ),

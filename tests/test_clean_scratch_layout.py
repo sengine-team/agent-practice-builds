@@ -6,10 +6,7 @@ import socket
 import subprocess
 import sys
 import unittest
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from pathlib import Path
+from pathlib import Path
 
 if __package__:
     from .clean_scratch_fixture import SCRIPT, CleanScratchCase, age
@@ -18,7 +15,7 @@ else:
 
 
 class CleanScratchLayoutTests(CleanScratchCase):
-    """Shared roots, excluded children, watermark key names and single tree walks."""
+    """Shared roots, excluded children, watermark key names, root isolation and single tree walks."""
 
     @unittest.skipUnless(hasattr(socket, "AF_UNIX"), "needs Unix sockets")
     def test_live_socket_or_lock_in_root_skips_only_itself(self) -> None:
@@ -66,21 +63,36 @@ class CleanScratchLayoutTests(CleanScratchCase):
         skipped = json.loads(proc.stdout)["skipped"]
         self.assertIn({"path": str(owned), "reason": "excluded"}, skipped)
 
-    def test_warn_keys_drive_watermark_eviction_of_idle_children_only(self) -> None:
+    def test_only_explicit_watermark_keys_evict_idle_children(self) -> None:
         idle = self.stale_dir(self.fast, "idle-two-hours")
         age(idle, 2 * 3600)
         busy = self.fast / "busy-now"
         busy.mkdir()
         (busy / "out.log").write_text("x", encoding="utf-8")
-        self.fast_only("max_age_hours = 24", "warn_bytes_pct = 0")
+        self.fast_only("max_age_hours = 24", "warn_bytes_pct = 0", "warn_inodes_pct = 0", "spill_to_disk = true")
+        proc = self.run_cli("--apply")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertTrue(idle.exists())
+        self.fast_only("max_age_hours = 24", "byte_watermark_pct = 0")
         proc = self.run_cli("--apply")
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertFalse(idle.exists())
         self.assertTrue(busy.exists())
-        self.fast_only("warn_inodes_pct = 101")
+        self.fast_only("inode_watermark_pct = 101")
         self.assertEqual(self.run_cli().returncode, 1)
         self.fast_only('descend = "aoci"')
         self.assertEqual(self.run_cli().returncode, 1)
+
+    def test_reports_stay_inside_test_roots_despite_host_env(self) -> None:
+        self.stale_dir(self.fast, "old-run")
+        self.fast_only("max_age_hours = 1")
+        proc = self.run_cli("--json")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        reported = [*payload["removed"], *(item["path"] for item in payload["skipped"])]
+        self.assertTrue(reported)
+        for path in reported:
+            self.assertTrue(Path(path).is_relative_to(self.root), path)
 
     def test_each_tree_is_walked_once(self) -> None:
         stale = self.stale_dir(self.fast, "old-run")

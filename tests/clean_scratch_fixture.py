@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts/clean_scratch.py"
 WRAPPER = ROOT / "scripts/clean-scratch"
 INSTALL = ROOT / "install.sh"
+HOST_ENV = frozenset({"TMPDIR", "TEMP", "TMP", "BUILD_SCRATCH_ROOT", "XDG_CONFIG_HOME", "HOME"})
 
 
 def age(path: Path, seconds: float) -> None:
@@ -65,12 +66,22 @@ class CleanScratchCase(unittest.TestCase):
             ),
         )
 
-    def cli_env(self) -> dict[str, str]:
-        merged = os.environ.copy()
-        merged.pop("BUILD_SCRATCH_ROOT", None)
+    def isolated_env(self, **overrides: str) -> dict[str, str]:
+        """Environment with every host temp, scratch and config root replaced by one under self.root.
+
+        Without this, a fallback to TMPDIR or BUILD_SCRATCH_ROOT would point the cleaner at the
+        machine's real /tmp or build scratch, and HOME would point it at the real host.toml.
+        """
+        merged = {key: value for key, value in os.environ.items() if key not in HOST_ENV}
+        merged["HOME"] = str(self.root / "unused-home")
         merged["TMPDIR"] = str(self.root / "unused-tmp")
-        Path(merged["TMPDIR"]).mkdir(exist_ok=True)
+        merged.update(overrides)
+        for key in ("HOME", "TMPDIR"):
+            Path(merged[key]).mkdir(exist_ok=True)
         return merged
+
+    def cli_env(self) -> dict[str, str]:
+        return self.isolated_env()
 
     def run_cli(self, *args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(

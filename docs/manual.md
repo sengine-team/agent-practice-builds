@@ -288,9 +288,13 @@ If `[fast_tmp] path` is omitted, `TMPDIR` is used when it names a directory.
 If `[disk_scratch] path` is omitted, `BUILD_SCRATCH_ROOT` is used the same
 way. `--config PATH` reads another host file. When `max_age_hours` is omitted,
 the default is 24. When `max_age_days` is omitted, the default is 7.
-`warn_bytes_pct` and `warn_inodes_pct` are other names for
-`byte_watermark_pct` and `inode_watermark_pct`. When both names are set, the
-`_watermark_pct` name wins.
+
+`byte_watermark_pct` and `inode_watermark_pct` are eviction limits: the
+percent of the filesystem's bytes or inodes in use at which pressure eviction
+starts. Leave them unset and the command never evicts under pressure. The
+`warn_bytes_pct` and `warn_inodes_pct` keys in `[fast_tmp]` are spill-to-disk
+warning levels for other tools. `clean-scratch` ignores them and never treats
+them as eviction limits.
 
 Under `[fast_tmp]`, each child of the root is aged on its own by the newest
 mtime anywhere inside it. A child named `agent-ops` is never touched, because
