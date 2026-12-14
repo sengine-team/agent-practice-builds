@@ -103,10 +103,17 @@ def parse_host_toml(text: str) -> dict[str, dict[str, str]]:
             current = line[1:-1].strip()
             tables.setdefault(current, {})
             continue
-        if current is None or "=" not in line:
+        if "=" not in line:
             raise CleanError(f"invalid host.toml line: {raw}")
         key, _, value = line.partition("=")
-        tables[current][key.strip()] = value.strip().strip('"').strip("'")
+        name, val = key.strip(), value.strip()
+        if not name or not val or not all(ch.isascii() and (ch.isalnum() or ch in "_-") for ch in name):
+            raise CleanError(f"invalid host.toml line: {raw}")
+        if current is None:
+            if name in {"fast_tmp", "disk_scratch"}:
+                raise CleanError(f"invalid host.toml line: {raw}")
+            continue
+        tables[current][name] = val.strip('"').strip("'")
     return tables
 
 
