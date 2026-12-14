@@ -94,8 +94,8 @@ owns = "Prove a custom lint fails closed before a language skill adopts it."
 name = "installer-tests"
 paths = []
 tests = ["tests/install_fixture.py"]
-budget_lines = 226
-reason = "Budget matches the 226 measured lines."
+budget_lines = 257
+reason = "Budget matches the 257 measured lines, including scratch environment setup and installer command guards."
 owns = "Provide the disposable host substitutes the installer tests drive."
 
 [[module]]

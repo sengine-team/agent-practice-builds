@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -27,16 +29,15 @@ class HostState(TypedDict):
     agy_plugins: list[dict[str, str]]
 
 
-HOST_STUB = r"""#!/usr/bin/env python3
-import json
+HOST_STUB = r"""import json
 import os
 import sys
 from pathlib import Path
 
 path = Path(os.environ["INSTALL_TEST_STATE"])
 state = json.loads(path.read_text())
-host = Path(sys.argv[0]).name
-args = sys.argv[1:]
+host = Path(sys.argv[1]).name
+args = sys.argv[2:]
 PLUGIN = "agent-practice-builds"
 MARKETPLACE = f"{PLUGIN}-local"
 state["calls"].append([host, *args])
@@ -180,9 +181,15 @@ class InstallFixture(unittest.TestCase):
                 }
             )
         )
+        host_stub = self.root / "host_stub.py"
+        host_stub.write_text(HOST_STUB)
         for name in ("claude", "codex", "grok", "agy", "agent-ops"):
             stub = self.bin / name
-            stub.write_text(HOST_STUB)
+            stub.write_text(f'#!/bin/sh\nexec {shlex.quote(sys.executable)} {shlex.quote(str(host_stub))} "$0" "$@"\n')
+            stub.chmod(0o755)
+        for name in ("uv", "systemctl", "quickshell"):
+            stub = self.bin / name
+            stub.write_text('#!/bin/sh\nprintf "%s\\n" "${0##*/}" >> "$INSTALL_TEST_FORBIDDEN"\nexit 1\n')
             stub.chmod(0o755)
         for name in (
             "cp",
@@ -191,12 +198,15 @@ class InstallFixture(unittest.TestCase):
             "find",
             "flock",
             "git",
+            "install",
             "jq",
+            "just",
             "mkdir",
             "mktemp",
             "mv",
             "python3",
             "rm",
+            "sh",
         ):
             source = shutil.which(name, path=os.defpath) or shutil.which(name)
             if source is None:
@@ -208,22 +218,44 @@ class InstallFixture(unittest.TestCase):
         return cast("HostState", json.loads(self.state_path.read_text()))
 
     def install(self, *args: str, script: Path = INSTALL) -> subprocess.CompletedProcess[str]:
-        environment = os.environ.copy()
+        return self.run_installer(["/bin/sh", str(script), *args])
+
+    def run_installer(self, command: list[str]) -> subprocess.CompletedProcess[str]:
+        forbidden = self.root / "forbidden.log"
+        environment = {key: value for key, value in os.environ.items() if not key.startswith(("XDG_", "UV_"))}
+        dirs = {
+            "HOME": "home",
+            "XDG_CACHE_HOME": "cache",
+            "XDG_CONFIG_HOME": "config",
+            "XDG_CONFIG_DIRS": "config-dirs",
+            "XDG_DATA_HOME": "data",
+            "XDG_DATA_DIRS": "data-dirs",
+            "XDG_RUNTIME_DIR": "runtime",
+            "XDG_STATE_HOME": "state",
+            "UV_CACHE_DIR": "uv-cache",
+            "UV_TOOL_DIR": "uv-tools",
+            "UV_TOOL_BIN_DIR": "uv-bin",
+        }
+        environment.update({key: str(self.root / path) for key, path in dirs.items()})
         environment.update(
             {
-                "HOME": str(self.root / "home"),
-                "XDG_DATA_HOME": str(self.root / "data"),
+                "DBUS_SESSION_BUS_ADDRESS": f"unix:path={self.root / 'runtime/bus'}",
+                "INSTALL_TEST_FORBIDDEN": str(forbidden),
                 "INSTALL_TEST_STATE": str(self.state_path),
                 "PATH": str(self.bin),
             }
         )
-        return subprocess.run(
-            ["/bin/sh", str(script), *args],
+        result = subprocess.run(
+            command,
+            cwd=INSTALL.parent,
             env=environment,
             text=True,
             capture_output=True,
             check=False,
         )
+        if forbidden.exists():
+            self.fail(f"installer tried host commands:\n{forbidden.read_text()}")
+        return result
 
     def host_calls(self, host: str) -> list[list[str]]:
         return [call for call in self.state()["calls"] if call[0] == host]

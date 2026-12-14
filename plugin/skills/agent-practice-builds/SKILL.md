@@ -80,6 +80,13 @@ Avoid editable installs such as `uv tool install --editable`, `pip install -e`, 
 
 Run `check-live-links home <scratch-home>` after the real installer runs in isolation. For a plugin, add `--repo <repo>` to scope the check to that repo. Stop on any nonzero exit. Use the recipe for the isolated runtime, the explicit live install and its read-only capture. [Install verification recipes](references/recipes.md#verify-an-installed-copy-just-verify-install)
 
+### Isolate installer and uninstall tests
+
+- Point `HOME`, every `XDG_*` directory variable, `UV_TOOL_DIR`, `UV_TOOL_BIN_DIR` and `UV_CACHE_DIR` at scratch. Clear other inherited `UV_*` overrides. Use scratch `$XDG_CONFIG_HOME/systemd/user` and `$XDG_CONFIG_HOME/quickshell`. Redirect custom unit and Quickshell paths too. Isolate the user session bus.
+- Give each stub an absolute interpreter, such as `#!/bin/sh`. Write a run marker and assert it in each test that expects the stub to run.
+- Add a suite-wide guard that fails on real `uv`, `systemctl --user` or `quickshell` calls on the host. It must also fail on changes under the real HOME. Use a sandbox to catch absolute-path calls that bypass PATH stubs.
+- Record before and after listings of the live uv tool store, tool bin, uv cache, systemd user unit and Quickshell directories in the gate log. Resolve those paths before setting scratch overrides. Save both listings even when a test fails.
+
 ## Sidecar build path
 
 Use a sidecar when you build and test a third-party or unowned app. Keep the Builds files in a companion directory beside the upstream checkout. The sidecar is the working directory for Builds recipes. `APP_ROOT` names the upstream checkout those recipes exercise. Leave the upstream git tree unchanged: `git -C "$APP_ROOT" status --porcelain` stays empty after the gate.

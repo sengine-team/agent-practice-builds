@@ -3,9 +3,9 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import subprocess
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 if __package__:
     from .install_fixture import INSTALL, PLUGIN, PLUGIN_ID, InstallFixture
@@ -14,19 +14,33 @@ else:
 
 
 class InstallStageTests(InstallFixture):
+    def test_installer_environment_overrides_inherited_paths(self) -> None:
+        script = self.root / "check-environment"
+        keys = ("HOME", "XDG_DATA_HOME", "XDG_RUNTIME_DIR", "UV_TOOL_DIR", "UV_TOOL_BIN_DIR", "UV_CACHE_DIR")
+        script.write_text('printf "%s\\n" ' + " ".join(f'"${{{key}}}"' for key in keys) + "\n")
+        with patch.dict(os.environ, dict.fromkeys(keys, "/outside-scratch")):
+            result = self.install(script=script)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.splitlines(), [str(self.root / name) for name in (
+            "home", "data", "runtime", "uv-tools", "uv-bin", "uv-cache",
+        )])
+
+    def test_guard_detects_forbidden_calls_even_when_installer_ignores_failure(self) -> None:
+        script = self.root / "try-host-commands"
+        script.write_text("uv --help || :\nsystemctl --user --help || :\nquickshell --help || :\n")
+        with self.assertRaisesRegex(AssertionError, r"uv\nsystemctl\nquickshell"):
+            self.install(script=script)
+
     def test_both_installers_replace_helper_links_with_copies(self) -> None:
-        dest = self.root / ".local/bin"
+        dest = self.root / "home/.local/bin"
         dest.mkdir(parents=True)
         names = ("verification-receipt", "verification_receipt.py", "check-live-links", "check_live_links.py")
         sources = [INSTALL.parent / "scripts" / name for name in names]
-        env = {**os.environ, "HOME": str(self.root), "XDG_DATA_HOME": str(self.root / "data")}
         for command in (["./install.sh", "--host", "none"], ["just", "install-cpu-gate"]):
             for source in sources:
                 (dest / source.name).unlink(missing_ok=True)
                 (dest / source.name).symlink_to(source)
-            result = subprocess.run(
-                command, cwd=INSTALL.parent, env=env, capture_output=True, text=True, check=False,
-            )
+            result = self.run_installer(command)
             self.assertEqual(result.returncode, 0, result.stderr)
             for source in sources:
                 artifact = dest / source.name
