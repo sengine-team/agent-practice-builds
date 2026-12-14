@@ -6,6 +6,12 @@ import socket
 import subprocess
 import sys
 import unittest
+from typing import TYPE_CHECKING
+
+from scripts import clean_scratch
+
+if TYPE_CHECKING:
+    from pathlib import Path
 
 if __package__:
     from .clean_scratch_fixture import (
@@ -160,6 +166,49 @@ class CleanScratchTests(CleanScratchCase):
         proc = self.run_cli("--apply")
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertFalse(stale.exists())
+
+    def test_manifest_lockfiles_do_not_trigger_active_pid_skip(self) -> None:
+        uv_dir = self.stale_dir(self.fast, "uv-repo")
+        (uv_dir / "uv.lock").write_text("version = 1\nrevision = 3\n", encoding="utf-8")
+        age(uv_dir, 3 * 3600)
+        cargo_dir = self.stale_dir(self.fast, "cargo-repo")
+        (cargo_dir / "Cargo.lock").write_text(f"# generated\nversion = {os.getpid()}\n", encoding="utf-8")
+        age(cargo_dir, 3 * 3600)
+        named_lock_dir = self.stale_dir(self.fast, "named-lock")
+        (named_lock_dir / "worker.lock").write_text(f"{os.getpid()}\n", encoding="utf-8")
+        age(named_lock_dir, 3 * 3600)
+        non_pid_lock_dir = self.stale_dir(self.fast, "non-pid-lock")
+        (non_pid_lock_dir / "lock").write_text(f"version = {os.getpid()}\n", encoding="utf-8")
+        age(non_pid_lock_dir, 3 * 3600)
+        top_uv = self.fast / "uv.lock"
+        top_uv.write_text("version = 1\n", encoding="utf-8")
+        age(top_uv, 3 * 3600)
+        live_pid_dir = self.stale_dir(self.fast, "live-pidfile")
+        (live_pid_dir / "worker.pid").write_text(f"{os.getpid()}\n", encoding="utf-8")
+        age(live_pid_dir, 3 * 3600)
+        flocked_dir: Path | None = None
+        if os.name == "posix":
+            import fcntl
+
+            flocked_dir = self.stale_dir(self.fast, "flocked-file")
+            lock_file = flocked_dir / "worker.lock"
+            lock_file.write_text("", encoding="utf-8")
+            age(flocked_dir, 3 * 3600)
+            fd = os.open(lock_file, os.O_RDONLY)
+            self.addCleanup(os.close, fd)
+            fcntl.flock(fd, fcntl.LOCK_EX)
+        proc = self.run_cli("--apply", "--json")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        reasons = {item["path"]: item["reason"] for item in payload["skipped"]}
+        for gone in (uv_dir, cargo_dir, named_lock_dir, non_pid_lock_dir, top_uv):
+            self.assertFalse(gone.exists(), f"expected {gone.name} removed, skipped={reasons.get(str(gone))}")
+        self.assertTrue(live_pid_dir.is_dir())
+        self.assertEqual(reasons[str(live_pid_dir)], "active-pid")
+        if flocked_dir is not None:
+            self.assertTrue(flocked_dir.is_dir())
+            self.assertIn(reasons[str(flocked_dir)], {"active-lock", "skipped-in-use"})
+            self.assertEqual(clean_scratch.active_reason(flocked_dir), "active-lock")
 
     def test_json_output_reports_bytes_and_inodes(self) -> None:
         self.stale_dir(self.fast, "json-run", b"abcd")
