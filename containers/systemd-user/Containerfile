@@ -1,0 +1,10 @@
+FROM docker.io/library/archlinux@sha256:0324bd70c1c4b19f8fbaf4e3e288445ca85fda2b511567e8696e6c395e6c6917
+
+ARG RUNTIME_PACKAGES=
+RUN pacman -Syu --noconfirm --needed systemd dbus-broker-units git python uv $RUNTIME_PACKAGES \
+    && pacman -Scc --noconfirm \
+    && useradd --create-home --shell /bin/bash tester
+
+COPY scripts/check-live-links scripts/check_live_links.py scripts/verification-receipt scripts/verification_receipt.py /usr/local/bin/
+
+CMD ["/bin/sh", "-ec", "systemd-id128 new > /etc/machine-id; exec /usr/lib/systemd/systemd"]

@@ -607,6 +607,129 @@ A passing receipt can carry to a later commit when the receipt's commit is an an
 
 Compare the live capture with the approved sandbox screenshot when the surface has one. Use judgment because live data can differ. Include the capture and observed differences in the install brief.
 
+## Verify a systemd user install in rootless Podman
+
+Run the real installer against the container's own systemd user manager. Put the flow in
+`just verify-install`, outside `just ci`, because it needs rootless Podman with cgroup v2 and
+an Arch image. Keep the container free of host mounts, including the host HOME and session bus.
+
+1. Set `builds` to the path of a Builds checkout, then build the image. The Containerfile pins the
+   official Arch base for x86-64 and adds systemd, uv, and the verification commands. Pass the
+   consuming repo's Arch package names as a space-separated `RUNTIME_PACKAGES` build argument.
+   Keep the image ID for the run so concurrent builds can use different packages.
+
+   ```sh
+   image=$(podman build --quiet \
+       --build-arg 'RUNTIME_PACKAGES=just' \
+       --file "$builds/containers/systemd-user/Containerfile" "$builds")
+   export image
+   ```
+
+2. From the consuming repo root, run the following as a shell script. Set `surface` to the
+   feature doc basename without `.md`. List the installed services and timers on the `set --`
+   line, including each timer's paired service. Report a unit that needs a host resource such as
+   the GPU or `/mnt/work` as `Unrun (<reason>)` and leave it out of the list.
+
+   Use an installer entry point that can run by absolute path from the tester's home. The Git
+   bundle keeps the commit and its metadata available to the installer and receipt recorder.
+   The recorder runs as container root to open the tester's bus. The user manager runs the
+   installer and checks as `tester`.
+
+   ```sh
+   set -eu
+   : "${image:?Build the verification image first}"
+   surface=example
+   set -- example.service example.timer
+   repo=$(basename "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")")
+   sha=$(git rev-parse HEAD)
+   test -z "$(git status --porcelain)"
+   test "$(podman info --format '{{.Host.Security.Rootless}}')" = true
+   scratch=$(mktemp -d)
+   container=
+   cleanup() {
+       result=$?
+       if [ -n "$container" ]; then podman rm --force "$container" || result=1; fi
+       rm -rf -- "$scratch" || result=1
+       exit "$result"
+   }
+   trap cleanup EXIT
+   trap 'exit 1' HUP INT TERM
+
+   git bundle create "$scratch/source.bundle" HEAD
+   container=$(podman run --detach --pull=never --systemd=always "$image")
+   podman exec "$container" timeout 30 sh -c '
+       until systemctl start systemd-logind.service; do sleep 1; done
+   '
+   uid=$(podman exec "$container" id -u tester)
+   podman exec "$container" systemctl start "user-runtime-dir@$uid.service"
+   podman exec "$container" sh -ec '
+       # The user manager needs this path for a socket. Some systemd builds create a directory here.
+       if [ -d "$1/notify" ]; then rmdir "$1/notify"; fi
+       install -d -o tester -g tester "$1"
+   ' sh "/run/user/$uid/systemd"
+   podman exec "$container" loginctl enable-linger tester
+   podman exec "$container" systemctl start "user@$uid.service"
+
+   checkout="/home/tester/$repo"
+   podman exec --interactive --user tester "$container" sh -c '
+       set -eu
+       cat > /tmp/source.bundle
+       git init -q "$1"
+       git -C "$1" fetch -q /tmp/source.bundle HEAD
+       git -C "$1" checkout -q --detach "$2"
+   ' sh "$checkout" "$sha" <"$scratch/source.bundle"
+
+   record() {
+       podman exec --workdir "$checkout" --env XDG_STATE_HOME=/tmp/receipt-state \
+           --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory \
+           --env GIT_CONFIG_VALUE_0="$checkout" \
+           "$container" verification-receipt record "$@"
+   }
+   receipt_dir="agent-practice/receipts/$repo/$sha"
+   receipt="sandbox-install--$surface"
+   inside="/tmp/receipt-state/$receipt_dir/$receipt.json"
+   append() {
+       record --append "$inside" "$@"
+   }
+
+   record --stage sandbox-install --surface "$surface" --install-kind systemd-user --step install \
+       -- systemd-run --machine=tester@.host --user --pipe --wait -- "$checkout/install.sh"
+   for unit; do
+       append --step unit-verify -- systemd-run --machine=tester@.host --user --pipe --wait -- \
+           systemd-analyze --user verify "/home/tester/.config/systemd/user/$unit"
+       append --step start -- systemd-run --machine=tester@.host --user --pipe --wait -- \
+           systemctl --user start "$unit"
+       case "$unit" in
+           *.timer)
+               append --step timer-active -- systemd-run --machine=tester@.host --user --pipe --wait -- \
+                   systemctl --user is-active "$unit"
+               ;;
+           *.service)
+               status=$(append --step unit-start --capture-stdout -- \
+                   systemd-run --machine=tester@.host --user --pipe --wait -- \
+                   systemctl --user show -p Result -p ExecMainStatus "$unit")
+               printf '%s\n' "$status"
+               printf '%s\n' "$status" | grep -qx 'Result=success'
+               printf '%s\n' "$status" | grep -qx 'ExecMainStatus=0'
+               ;;
+       esac
+   done
+   append --step link-check -- systemd-run --machine=tester@.host --user --pipe --wait -- \
+       check-live-links home /home/tester
+
+   podman cp "$container:$inside" "$scratch/"
+   podman cp "$container:/tmp/receipt-state/$receipt_dir/$receipt" "$scratch/"
+   state="${XDG_STATE_HOME:-$HOME/.local/state}/$receipt_dir"
+   mkdir -p "$state"
+   cp -R "$scratch/$receipt" "$state/"
+   cp "$scratch/$receipt.json" "$state/"
+   ```
+
+3. Verify the receipt on the host with `verification-receipt verify --repo . --sha "$sha"
+   --base <installed-sha>`. Use the empty tree as the base for a first install. The receipt needs
+   a passing service status. Starting a timer's paired service directly lets the recipe check it
+   without waiting for the schedule.
+
 ## Gate parallel builds on CPU load (`wait-for-cpu`)
 
 `wait-for-cpu` puts heavy commands in a host-wide build queue. At most N run at once (default 3), higher priority goes first, equal priority goes in arrival order, and a job starts only when RAM covers its expected peak. No timeout ever runs a queued job early.
