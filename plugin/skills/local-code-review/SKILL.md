@@ -65,6 +65,14 @@ Do not review the diff in isolation. Before hunting for bugs:
 3. Check coupled companion surfaces for any changed CLI flag, command, output shape, config key, schema, or contract: READMEs, skills/prompts, UIs or clients that invoke the CLI/API, installers, hooks, systemd units, and config examples.
 4. Check recent history on touched files (`git log -n 10 --oneline -- <file>`) to spot fragile areas or recurring bug classes.
 
+### Expert review of runtime behavior and design
+
+During expert review, use the [runtime behavior and design workflow](references/runtime-expert-review.md)
+for new features, changed user-facing behavior, and UI, TUI, or CLI changes. Review the changed
+surfaces and affected journeys. Use unchanged surfaces only as context or comparison.
+Report the runtime verdict alongside the code review verdict. If the harness returns
+`noop_pass`, check the runtime verdict separately before reusing it.
+
 ## 5. Two-stage review: finders then independent verification
 
 Separate bug discovery from false-positive filtering so the review stays high-signal:

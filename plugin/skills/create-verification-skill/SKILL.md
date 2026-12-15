@@ -30,6 +30,11 @@ Create `.agents/skills/verify-app/SKILL.md` with these fixed sections so any hos
 - **Helpers:** Reusable wrapper scripts or fixture generators if needed (including `scripts/verify_features.py` for automated feature proofs).
 - **Feature-to-Source Map:** A short table mapping each `docs/features/<slug>.md` to the source paths that implement it so `maintain-verification-skill` checks only features whose mapped files changed since `last_verified`.
 
+For changed features, the same Drive and Evidence instructions should let an expert replay
+the affected journey and save its screenshots, transcripts, or other runtime outputs.
+Keep the [expert review](../local-code-review/references/runtime-expert-review.md) outside deterministic CI.
+Mark its walkthroughs as judgment checks in the feature docs.
+
 ## 3. Seed `docs/features/`
 
 1. Create `docs/features/README.md` (`kind: process`, `status: active`) linking every feature file with its `actors` (`human`, `llm`), `surfaces` (`ui`, `tui`, `cli`, `mcp`, `api`, `ipc`, `library`, `skill`, `hook`), and an explicit **Coverage** section (`partial — seeded; unmapped surfaces: ...` or `complete`). Link `docs/features/README.md` from root `README.md` when appropriate.
