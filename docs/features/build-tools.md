@@ -4,6 +4,18 @@ status: active
 last_verified: 2026-12-13
 actors: [human, llm]
 surfaces: [cli]
+source_paths:
+  - install.sh
+  - scripts/with-build-scratch
+  - scripts/clean-*
+  - scripts/clean_scratch.py
+  - scripts/copy-build-scratch-env
+  - scripts/wait-for-cpu
+  - scripts/build-queue
+  - scripts/build_queue.py
+  - scripts/verify_features.py
+  - scripts/audit_tests.py
+  - justfile
 ---
 
 # Install the plugin and manage build scratch space

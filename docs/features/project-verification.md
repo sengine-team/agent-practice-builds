@@ -4,6 +4,15 @@ status: draft
 last_verified: 2026-12-12
 actors: [human, llm]
 surfaces: [skill]
+source_paths:
+  - plugin/skills/agent-practice-builds/**
+  - plugin/skills/create-verification-skill/**
+  - plugin/skills/fuzz-testing/**
+  - plugin/skills/migrate-features/**
+  - plugin/skills/mutation-testing/**
+  - plugin/skills/property-ui-testing/**
+  - plugin/skills/test-cleanup/**
+  - plugin/skills/upgrade-deps/**
 ---
 
 # Verify changes and maintain project recipes

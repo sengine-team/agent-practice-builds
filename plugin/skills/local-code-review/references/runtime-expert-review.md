@@ -8,35 +8,50 @@ For changes with no affected runtime surface, record `Not applicable`.
 
 ## Scope the changed journeys
 
-1. Compare the review base and target revision. List the changed feature IDs or entry points
-   and the user goals they affect. Include a journey through another surface if the change
-   affects a handoff, shared behavior, or a shared component there.
-2. Take the expected behavior from `docs/features/`, the task, and applicable design guidance.
-   Pick an unchanged sibling surface or base capture when it helps establish the app's conventions.
-   Use it only as a reference. Findings and fixes apply to the changed behavior and its effects.
+Set `helper` to the absolute path to [runtime_review.py](../scripts/runtime_review.py)
+in the installed or checked-out review skill. Run it from the target repository.
+The helper compares committed trees.
 
-## Capture evidence from the running artifact
+```sh
+python3 "$helper" scope --base "$base" --target "$target" > "$scope_file"
+```
+
+Each match names a feature document, a surface, and its changed paths. The helper uses
+`kind: feature`, `surfaces`, and optional `source_paths` in Markdown frontmatter under
+`docs/features/`. The feature document itself always maps to its declared surfaces.
+Write `surfaces` and `source_paths` as simple inline or block lists. Use repository-relative
+paths or case-sensitive shell patterns in `source_paths`. A wildcard can match across a
+directory separator. Map shared files to every surface they affect. Split a feature's
+mapping across documents if different paths should select different surfaces.
+
+The helper inspects both the merge base and target so it can find removed paths and
+feature declarations. Skip untouched features. Review each `unmapped_paths` entry and
+each ambiguous match against the task and the diff. Add affected journeys, including
+handoffs and shared behavior, when paths or feature docs alone cannot show the impact.
+Record why an empty or unresolved scope is `Not applicable` or `Unrun`.
+
+## Capture and verify the running artifact
 
 1. Follow the project's `.agents/skills/verify-app/SKILL.md` to launch and drive the target.
    If that skill is missing, record the equivalent project commands and isolation steps.
-   Use a scratch profile, disposable fixtures, and isolated service endpoints as needed.
-2. Drive the normal entry point from the user's starting state to the observable result.
-   Exercise the relevant edge cases, including changed failure and recovery paths.
-   Follow changed handoffs end to end, including the result at the receiving surface.
-   Save proof of the outcome itself, such as a generated file, persisted state, or the result
-   visible to the user. A screenshot counts as outcome evidence when it shows that result.
-3. Capture the states the user encounters using the project's drivers.
+   Use a scratch profile, disposable fixtures, and isolated endpoints as needed.
+2. Use the [capture guides and templates](runtime-capture-guides.md) for desktop, web,
+   TUI, CLI, MCP, and other surfaces. Save evidence outside the source tree.
+   Remove sensitive data before sharing it.
+3. Verify each bundle using the surface from the guide and the saved scope output.
 
-   | Surface | Evidence to save |
-   | --- | --- |
-   | Web or desktop UI | Browser or `gui-sandbox` screenshots of changed states at representative window sizes. Save a short action trace when order or transitions matter. |
-   | CLI or TUI | Exact commands or keys and a terminal transcript. For CLI calls, include stdout, stderr, and exit status. Capture a terminal image when layout matters. |
-   | API, MCP, or service | Real requests and responses, plus the resulting state or output of the consuming surface. |
+   ```sh
+   python3 "$helper" verify "$bundle" --surface "$surface" --scope "$scope_file"
+   ```
 
-4. Keep the artifacts outside the source tree and preserve them through teardown.
-   Record the target revision, artifact or build identity, environment, inputs, steps,
-   expected result, and artifact paths. Use shareable fixtures and remove sensitive data
-   before handing evidence to the reviewer.
+   The helper matches the bundle's revision against the scope output. It checks for
+   nonempty artifacts and checks the capture's health report for
+   zero uncaught errors, crashes, and unexpected exits. For web it also checks the console
+   and network error totals. It screens runtime and console logs for common fatal messages.
+   A failed check keeps the bundle out of LLM review. Record an observed failure as
+   `Fail`, or missing capture as `Unrun`, and recapture after correcting the issue.
+   A clean check gives the reviewer evidence to inspect. The reviewer still has to open
+   the captures and judge the outcome.
 
 ## Ask an LLM expert to inspect the evidence
 

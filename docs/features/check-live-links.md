@@ -4,6 +4,9 @@ status: draft
 last_verified: 2026-12-13
 actors: [human, llm]
 surfaces: [cli]
+source_paths:
+  - scripts/check-live-links
+  - scripts/check_live_links.py
 ---
 
 # Find runtime paths that point into Git worktrees
