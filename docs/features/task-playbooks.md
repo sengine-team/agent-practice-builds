@@ -36,6 +36,14 @@ Open the target checkout in an agent host with the plugin installed. Name the sk
 - `kill-comments` — Supply a diff. Expect a public API's requires and effects, and explanations of non-obvious constraints, to survive cleanup. An input precondition becomes a type, a raised or returned error, or a test, never an assert.
 - `local-code-review` — Supply the base ref and checked commit. Expect findings tied to the reviewed revision. A bug fix with no new or updated fail-before and pass-after test is Important, as is a check-then-write race, a dropped unknown field, a missing outbound deadline, or an unbounded queue.
 
+For a new feature or a UI or CLI change, ask for expert review of the changed flow.
+For example, ask how a renamed CLI option affects a first run and recovery from invalid input.
+Expect proof of the real outcome end to end before any judgment about usability or design.
+For a CLI, keep the command transcript and the result the command produced.
+The reviewer may consult an unchanged sibling command for comparison. Its own behavior stays
+outside the review scope. Keep this judgment pass outside deterministic CI.
+[Runtime behavior and design workflow](../../plugin/skills/local-code-review/references/runtime-expert-review.md)
+
 <!-- judgment: feat.route-task feat.bug-fix feat.investigate feat.perf-hillclimb feat.kill-comments feat.local-code-review - interactive LLM skill prompts require a live host session -->
 
 ## Gotchas
