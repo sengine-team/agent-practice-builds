@@ -4,6 +4,9 @@ status: draft
 last_verified: 2026-12-12
 actors: [human, llm]
 surfaces: [skill]
+source_paths:
+  - plugin/skills/strict-*/**
+  - plugin/skills/setup-strict-checks/**
 ---
 
 # Set up strict repository checks

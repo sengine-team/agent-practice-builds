@@ -4,6 +4,10 @@ status: active
 last_verified: 2026-12-12
 actors: [human, llm]
 surfaces: [cli, hook]
+source_paths:
+  - scripts/init-sidecar
+  - scripts/init_sidecar.py
+  - plugin/hooks/builds_sidecar.py
 ---
 
 # Build and verify an unowned app from a sidecar

@@ -4,6 +4,16 @@ status: draft
 last_verified: 2026-12-11
 actors: [human, llm]
 surfaces: [skill]
+source_paths:
+  - plugin/skills/route-task/**
+  - plugin/skills/bug-fix/**
+  - plugin/skills/investigate/**
+  - plugin/skills/perf-hillclimb/**
+  - plugin/skills/kill-comments/**
+  - plugin/skills/local-code-review/**
+  - scripts/perf_hillclimb.py
+  - scripts/audit_comments.py
+  - scripts/review_harness.py
 ---
 
 # Choose and run a development playbook

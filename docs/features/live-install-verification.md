@@ -4,6 +4,10 @@ status: draft
 last_verified: 2026-12-13
 actors: [human, llm]
 surfaces: [skill]
+source_paths:
+  - plugin/skills/create-verification-skill/**
+  - scripts/verification_receipt.py
+  - scripts/check_live_links.py
 ---
 
 # Verify an isolated install before installing live

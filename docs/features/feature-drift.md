@@ -4,6 +4,9 @@ status: draft
 last_verified: 2026-12-11
 actors: [human, llm]
 surfaces: [cli]
+source_paths:
+  - scripts/feature_drift*.py
+  - justfile
 ---
 
 # Compare command help and just recipes with feature docs

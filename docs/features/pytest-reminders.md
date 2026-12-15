@@ -4,6 +4,9 @@ status: active
 last_verified: 2026-12-11
 actors: [human, llm]
 surfaces: [hook]
+source_paths:
+  - plugin/hooks/remind.py
+  - plugin/hooks/*.json
 ---
 
 # Suggest the project's pytest recipe

@@ -4,6 +4,9 @@ status: draft
 last_verified: 2026-12-13
 actors: [human, llm]
 surfaces: [cli]
+source_paths:
+  - scripts/verification-receipt
+  - scripts/verification_receipt.py
 ---
 
 # Record and verify installation receipts
