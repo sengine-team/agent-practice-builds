@@ -1,7 +1,8 @@
 # Expert review of runtime behavior and design
 
-Review real runtime evidence for new features, changed user-facing behavior, and UI, TUI,
-or CLI changes. Run this judgment pass during expert review after deterministic checks pass.
+First prove that the changed feature works end to end in the real app, CLI, or service.
+Run this judgment pass during expert review after deterministic checks pass. Use it for new
+features, changed user-facing behavior, and UI, TUI, or CLI changes.
 Keep it outside `just ci`, deterministic feature proofs, and the code-review harness.
 For changes with no affected runtime surface, record `Not applicable`.
 
@@ -20,8 +21,10 @@ For changes with no affected runtime surface, record `Not applicable`.
    If that skill is missing, record the equivalent project commands and isolation steps.
    Use a scratch profile, disposable fixtures, and isolated service endpoints as needed.
 2. Drive the normal entry point from the user's starting state to the observable result.
-   Exercise a relevant failure or recovery path when the change affects it.
+   Exercise the relevant edge cases, including changed failure and recovery paths.
    Follow changed handoffs end to end, including the result at the receiving surface.
+   Save proof of the outcome itself, such as a generated file, persisted state, or the result
+   visible to the user. A screenshot counts as outcome evidence when it shows that result.
 3. Capture the states the user encounters using the project's drivers.
 
    | Surface | Evidence to save |
@@ -39,16 +42,18 @@ For changes with no affected runtime surface, record `Not applicable`.
 
 Give a read-only LLM reviewer the changed scope, expected results, evidence files, and
 reference captures or design guidance. Select a reviewer that can open each artifact type
-the review needs. Ask it to inspect the actual captures and apply these criteria.
+the review needs. Ask it to inspect the actual captures and apply these criteria in order.
 
-- **Behavior.** Does the journey reach the expected result? Are changed state transitions,
-  errors, or recovery paths correct?
-- **Usability.** Can the user find the action, understand the feedback, and complete the
+1. **End-to-end behavior.** Does the real workflow reach the intended outcome, including
+   the relevant edge cases? Check the final result and any changed error or recovery behavior.
+   Mark the journey `Fail` when the outcome is wrong or `Unrun` when runtime evidence is
+   missing. Mocked tests and screenshots of intermediate states cannot establish the outcome.
+2. **Usability.** Can the user find the action, understand the feedback, and complete the
   task? Check relevant keyboard, focus, and accessibility behavior.
-- **Design fit.** Inspect hierarchy, legibility, spacing, and controls in screenshots.
+3. **Design fit.** Inspect hierarchy, legibility, spacing, and controls in screenshots.
   Inspect labels, layout, examples, and error wording in terminal output.
   Tie each concern to a specific state and its effect on the user.
-- **Consistency.** Compare terminology, interaction patterns, and outcomes across
+4. **Consistency.** Compare terminology, interaction patterns, and outcomes across
   changed surfaces and relevant references. Identify where the changed surface stands
   out and what convention or user expectation it breaks.
 

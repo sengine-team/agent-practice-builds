@@ -38,7 +38,8 @@ Open the target checkout in an agent host with the plugin installed. Name the sk
 
 For a new feature or a UI or CLI change, ask for expert review of the changed flow.
 For example, ask how a renamed CLI option affects a first run and recovery from invalid input.
-Expect a real command transcript and findings tied to the observed output and conventions.
+Expect proof of the real outcome end to end before any judgment about usability or design.
+For a CLI, keep the command transcript and the result the command produced.
 The reviewer may consult an unchanged sibling command for comparison. Its own behavior stays
 outside the review scope. Keep this judgment pass outside deterministic CI.
 [Runtime behavior and design workflow](../../plugin/skills/local-code-review/references/runtime-expert-review.md)

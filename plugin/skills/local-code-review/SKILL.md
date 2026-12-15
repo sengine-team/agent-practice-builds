@@ -70,6 +70,7 @@ Do not review the diff in isolation. Before hunting for bugs:
 During expert review, use the [runtime behavior and design workflow](references/runtime-expert-review.md)
 for new features, changed user-facing behavior, and UI, TUI, or CLI changes. Review the changed
 surfaces and affected journeys. Use unchanged surfaces only as context or comparison.
+First verify that the real user workflow reaches its intended outcome end to end.
 Report the runtime verdict alongside the code review verdict. If the harness returns
 `noop_pass`, check the runtime verdict separately before reusing it.
 
