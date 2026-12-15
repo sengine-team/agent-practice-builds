@@ -111,3 +111,10 @@ class SkillPackageTests(unittest.TestCase):
                 if "://" not in target and not target.startswith("mailto:"):
                     with self.subTest(file=str(md.relative_to(SKILLS_DIR)), target=target):
                         self.assertTrue((md.parent / target).resolve().exists(), f"Broken link {target!r} in {md}")
+
+    def test_systemd_user_podman_recipe_cleans_ephemeral_image(self) -> None:
+        text = (SKILLS_DIR / ENTRY / "references/recipes.md").read_text(encoding="utf-8")
+        section = text.split("## Verify a systemd user install in rootless Podman", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("--layers=false --force-rm", section)
+        self.assertIn('podman rmi "$image"', section)
+        self.assertIn("trap cleanup EXIT", section)

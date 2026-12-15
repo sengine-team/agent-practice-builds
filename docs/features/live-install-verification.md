@@ -46,5 +46,7 @@ For a plugin, launch the shell copy through the sandbox with the same scratch HO
 
 Keep the capture read-only. For GUI surfaces, use screenshots and state queries. Leave reloads and input to the owner. A passing `sandbox-install` receipt establishes isolated install evidence. Cite `live-install` or `live-capture` when reporting live results.
 
+For rootless Podman `systemd-user` runs, build the ephemeral verification image inside the trapped script with `--layers=false --force-rm` and remove its image ID with `podman rmi` in the `EXIT` trap after removing the container. This prevents leftover rootless overlay layers from breaking host backups while preserving the pinned Arch base image.
+
 ```sh manual feat.live-install-verification requires an adopting product, the isolated runtime and separate approval for the live install
 ```
