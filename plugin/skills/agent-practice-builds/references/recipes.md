@@ -613,22 +613,20 @@ Run the real installer against the container's own systemd user manager. Put the
 `just verify-install`, outside `just ci`, because it needs rootless Podman with cgroup v2 and
 an Arch image. Keep the container free of host mounts, including the host HOME and session bus.
 
-1. Set `builds` to the path of a Builds checkout, then build the image. The Containerfile pins the
-   official Arch base for x86-64 and adds systemd, uv, and the verification commands. Pass the
-   consuming repo's Arch package names as a space-separated `RUNTIME_PACKAGES` build argument.
-   Keep the image ID for the run so concurrent builds can use different packages.
+Build the ephemeral verification image inside the same trapped script using `--layers=false --force-rm`,
+and remove its `$image` ID in the `EXIT` trap after removing the container. Rootless Podman stores
+unnamed images and intermediate overlay layers under `~/.local/share/containers/storage/overlay`,
+where leftover layers can cause host backups (such as `restic-backup.service`) to fail. Removing
+only the ephemeral `$image` ID preserves the pinned Arch base image for subsequent runs and avoids
+interfering with concurrent builds.
 
-   ```sh
-   image=$(podman build --quiet \
-       --build-arg 'RUNTIME_PACKAGES=just' \
-       --file "$builds/containers/systemd-user/Containerfile" "$builds")
-   export image
-   ```
-
-2. From the consuming repo root, run the following as a shell script. Set `surface` to the
-   feature doc basename without `.md`. List the installed services and timers on the `set --`
-   line, including each timer's paired service. Report a unit that needs a host resource such as
-   the GPU or `/mnt/work` as `Unrun (<reason>)` and leave it out of the list.
+1. From the consuming repo root, run the following as a shell script. Set `builds` to the path of a
+   Builds checkout, `surface` to the feature doc basename without `.md`, and `runtime_packages` to
+   the consuming repo's space-separated Arch package names (passed as `RUNTIME_PACKAGES` to the
+   Containerfile, which pins the official Arch base for x86-64 and adds systemd, uv, and the
+   verification commands). List the installed services and timers on the `set --` line, including
+   each timer's paired service. Report a unit that needs a host resource such as the GPU or
+   `/mnt/work` as `Unrun (<reason>)` and leave it out of the list.
 
    Use an installer entry point that can run by absolute path from the tester's home. The Git
    bundle keeps the commit and its metadata available to the installer and receipt recorder.
@@ -637,23 +635,30 @@ an Arch image. Keep the container free of host mounts, including the host HOME a
 
    ```sh
    set -eu
-   : "${image:?Build the verification image first}"
+   : "${builds:?Set builds to the path of an agent-practice-builds checkout}"
    surface=example
+   runtime_packages='just'
    set -- example.service example.timer
    repo=$(basename "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")")
    sha=$(git rev-parse HEAD)
    test -z "$(git status --porcelain)"
    test "$(podman info --format '{{.Host.Security.Rootless}}')" = true
    scratch=$(mktemp -d)
+   image=
    container=
    cleanup() {
        result=$?
        if [ -n "$container" ]; then podman rm --force "$container" || result=1; fi
+       if [ -n "$image" ]; then podman rmi "$image" || result=1; fi
        rm -rf -- "$scratch" || result=1
        exit "$result"
    }
    trap cleanup EXIT
    trap 'exit 1' HUP INT TERM
+
+   image=$(podman build --quiet --layers=false --force-rm \
+       --build-arg "RUNTIME_PACKAGES=$runtime_packages" \
+       --file "$builds/containers/systemd-user/Containerfile" "$builds")
 
    git bundle create "$scratch/source.bundle" HEAD
    container=$(podman run --detach --pull=never --systemd=always "$image")
@@ -725,7 +730,7 @@ an Arch image. Keep the container free of host mounts, including the host HOME a
    cp "$scratch/$receipt.json" "$state/"
    ```
 
-3. Verify the receipt on the host with `verification-receipt verify --repo . --sha "$sha"
+2. Verify the receipt on the host with `verification-receipt verify --repo . --sha "$sha"
    --base <installed-sha>`. Use the empty tree as the base for a first install. The receipt needs
    a passing service status. Starting a timer's paired service directly lets the recipe check it
    without waiting for the schedule.
