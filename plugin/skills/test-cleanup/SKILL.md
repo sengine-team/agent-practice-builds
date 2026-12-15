@@ -20,6 +20,8 @@ Use `--json` for structured triage or `--exit-zero` during advisory scans, and o
 
 ## Split by the behavior under test
 
+When a test file reaches a line limit or Sprawl budget, never drop or weaken a regression assertion to fit. Split the tests into focused files or subpackages that mirror the source modules, such as `tests/<area>/`. Extract shared fixtures and helpers while keeping each case's inputs and assertions visible.
+
 Group unit tests by the production module or public behavior they exercise. Follow the repository's test naming and discovery conventions. Where a Sprawl module map exists, check its source paths, test paths and ownership descriptions. Keep an integration or end-to-end scenario together when the interaction between modules is what it verifies.
 
 Move each case with its parameterization, markers, setup and teardown. Check relative test data paths, snapshots, fixture visibility and CI selectors that name the old file. Extract repeated setup into a fixture or builder that gives each test fresh mutable state. Keep the input that distinguishes the case and the assertion about its outcome visible in the test. For comment-only edits, use [kill-comments](../kill-comments/SKILL.md). Preserve runner directives and recorded reasons for skips.
