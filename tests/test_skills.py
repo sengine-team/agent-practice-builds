@@ -112,6 +112,14 @@ class SkillPackageTests(unittest.TestCase):
                     with self.subTest(file=str(md.relative_to(SKILLS_DIR)), target=target):
                         self.assertTrue((md.parent / target).resolve().exists(), f"Broken link {target!r} in {md}")
 
+    def test_bug_fix_requires_class_harness_step(self) -> None:
+        text = (SKILLS_DIR / "bug-fix" / "SKILL.md").read_text(encoding="utf-8")
+        required = (
+            "name the harness/check change that catches this entire class of bug, "
+            "or file a garden candidate"
+        )
+        self.assertIn(required, text)
+
     def test_systemd_user_podman_recipe_cleans_ephemeral_image(self) -> None:
         text = (SKILLS_DIR / ENTRY / "references/recipes.md").read_text(encoding="utf-8")
         section = text.split("## Verify a systemd user install in rootless Podman", 1)[1].split("\n## ", 1)[0]
