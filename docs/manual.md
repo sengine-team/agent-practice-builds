@@ -316,6 +316,28 @@ removes the oldest remaining eligible children until usage is back under the
 limit. It never evicts a child that changed within the last hour. Omitting
 those keys leaves age as the only trigger.
 
+### Reclaim one finished owner's build runs
+
+`with-build-scratch` also records who started each run. Under the run lock it
+writes `.build-scratch-owner` beside `.build-scratch-project`. The file holds
+one line: `dispatch:<id>` from `AGENT_OPS_DISPATCH_ID`, else `pane:<id>` from
+`HERDR_PANE_ID`, else `session:<id>` from `CLAUDE_SESSION_ID`. The first set
+variable wins. With none set, no owner marker is written. An ID outside
+`[A-Za-z0-9._:-]{1,128}` is not recorded; the wrapper prints one warning and
+the build still runs. Sidecars generated earlier gain the marker after
+`init-sidecar --force`.
+
+`clean-scratch --owner KIND:ID` acts only on runs whose owner marker equals
+the argument exactly, at any age. It reads the same roots as age cleanup and
+silently ignores unmarked children, children of other owners, symlinks and
+directories not owned by the user. Each candidate still needs a free
+exclusive flock, no live PID file and no live Unix socket. It is also skipped
+while any of the user's processes has its cwd, an open file or a mapped file
+inside it, or has `TMPDIR` set to it. Age cleanup uses the same cwd, fd, map
+and `TMPDIR` checks. A process the command cannot inspect is logged. The
+default is still a dry run; pass `--apply` to delete. A malformed owner
+argument exits 2.
+
 ## Gate parallel builds on CPU load
 
 When you set up or upgrade a repository to these build standards, add this

@@ -78,7 +78,7 @@ A repository with many existing findings does not loosen its rules. It records t
 
 ![Activity: with-build-scratch checks BUILD_SCRATCH_ROOT, creates and locks a run directory, writes the marker and runs the command](diagrams/scratch-wrapper.png)
 
-`BUILD_SCRATCH_ROOT` is the scratch directory a user sets, usually in an ignored `.env.just` file. When it is unset, the wrapper runs the command unchanged. When it is set, the wrapper creates a private run directory named `agent-practice-builds.XXXXXXXX` under that root. It exports the directory as `TMPDIR` and takes an exclusive `flock` on it. Under that lock it writes the run marker, a `.build-scratch-project` file holding the project name, then runs the command. Each step uses `exec`, so the recipe exits with the command's own status. An empty or unusable root, a missing `flock` or a failed `mktemp` stops the run with exit 1. The picture follows [scripts/with-build-scratch](../scripts/with-build-scratch).
+`BUILD_SCRATCH_ROOT` is the scratch directory a user sets, usually in an ignored `.env.just` file. When it is unset, the wrapper runs the command unchanged. When it is set, the wrapper creates a private run directory named `agent-practice-builds.XXXXXXXX` under that root. It exports the directory as `TMPDIR` and takes an exclusive `flock` on it. Under that lock it writes the run marker, a `.build-scratch-project` file holding the project name, and, when `AGENT_OPS_DISPATCH_ID`, `HERDR_PANE_ID` or `CLAUDE_SESSION_ID` is set, a `.build-scratch-owner` file naming that owner. Then it runs the command. Each step uses `exec`, so the recipe exits with the command's own status. An empty or unusable root, a missing `flock` or a failed `mktemp` stops the run with exit 1. The picture follows [scripts/with-build-scratch](../scripts/with-build-scratch).
 
 ## How a new worktree gets the scratch setting
 
@@ -110,7 +110,7 @@ A busy lock, a stray entry or another project's marker means the cleaner skips t
 
 The cleaner first checks its one argument, the project name, and exits 2 if it is missing, empty or contains `/`. After that check, an unset `BUILD_SCRATCH_ROOT` means it exits 0 without touching anything. The picture follows [scripts/clean-build-scratch](../scripts/clean-build-scratch).
 
-`clean-scratch` is a separate host helper. It reads optional `host.toml` settings and the `TMPDIR` and `BUILD_SCRATCH_ROOT` fallbacks, then reclaims stale temp and scratch directories. It defaults to a dry run and deletes only with `--apply`.
+`clean-scratch` is a separate host helper. It reads optional `host.toml` settings and the `TMPDIR` and `BUILD_SCRATCH_ROOT` fallbacks, then reclaims stale temp and scratch directories. It defaults to a dry run and deletes only with `--apply`. With `--owner KIND:ID` it reclaims only runs whose `.build-scratch-owner` marker, written by `with-build-scratch` under the run lock, names that owner.
 
 ## How install.sh stages one tree and registers each host
 
