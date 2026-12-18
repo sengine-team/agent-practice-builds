@@ -94,7 +94,8 @@ def config_file(explicit: Path | None) -> Path:
     if explicit is not None:
         return explicit
     xdg = os.environ.get("XDG_CONFIG_HOME")
-    base = Path(xdg) if xdg else Path.home() / ".config"
+    home = os.environ.get("HOME")
+    base = Path(xdg) if xdg else (Path(home) if home else Path.home()) / ".config"
     return base / "agent-practice" / "host.toml"
 
 
@@ -213,9 +214,29 @@ def load_settings(path: Path) -> Settings:
     )
 
 
+def _windows_pid_alive(pid: int) -> bool:
+    import ctypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.restype = ctypes.c_void_p
+    handle = kernel32.OpenProcess(0x1000, False, pid)
+    if not handle:
+        return ctypes.get_last_error() == 5
+    try:
+        code = ctypes.c_ulong()
+        if not kernel32.GetExitCodeProcess(ctypes.c_void_p(handle), ctypes.byref(code)):
+            return True
+        return code.value == 259
+    finally:
+        kernel32.CloseHandle(ctypes.c_void_p(handle))
+
+
 def pid_alive(pid: int) -> bool:
+    """Signal 0 probes on POSIX; on Windows os.kill would terminate the process, so ask the kernel."""
     if pid <= 0:
         return False
+    if os.name == "nt":
+        return _windows_pid_alive(pid)
     try:
         os.kill(pid, 0)
     except (ProcessLookupError, OverflowError, ValueError):
