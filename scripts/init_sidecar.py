@@ -65,6 +65,23 @@ exec /usr/bin/env flock --exclusive "$run_dir" sh -ec '
 \tproject=$1
 \tshift
 \tprintf "%s\\n" "$project" > "$TMPDIR/.build-scratch-project"
+\towner=
+\tif [ -n "${{AGENT_OPS_DISPATCH_ID-}}" ]; then owner=dispatch:$AGENT_OPS_DISPATCH_ID
+\telif [ -n "${{HERDR_PANE_ID-}}" ]; then owner=pane:$HERDR_PANE_ID
+\telif [ -n "${{CLAUDE_SESSION_ID-}}" ]; then owner=session:$CLAUDE_SESSION_ID
+\tfi
+\tif [ -n "$owner" ]; then
+\t\towner_id=${{owner#*:}}
+\t\tcase $owner_id in
+\t\t*[!A-Za-z0-9._:-]*) owner_ok=no ;;
+\t\t*) if [ "${{#owner_id}}" -le 128 ]; then owner_ok=yes; else owner_ok=no; fi ;;
+\t\tesac
+\t\tif [ "$owner_ok" = yes ]; then
+\t\t\tprintf "%s\\n" "$owner" > "$TMPDIR/.build-scratch-owner"
+\t\telse
+\t\t\tprintf "build scratch: not recording invalid owner id\\n" >&2
+\t\tfi
+\tfi
 \texec "$@"
 ' sh "$project" "$@"
 """
