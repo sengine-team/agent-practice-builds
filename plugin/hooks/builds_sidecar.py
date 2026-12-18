@@ -485,13 +485,14 @@ class JustTarget:
     is_sidecar: bool
 
     def gate_redirect(self) -> str:
+        # Forward slashes keep POSIX quoting from wrapping Windows paths; just accepts them everywhere.
         if self.is_sidecar:
-            jf = shlex.quote(str(self.path))
+            jf = shlex.quote(self.path.as_posix())
             return f"Run just --justfile {jf} test or just --justfile {jf} ci; prefix a targeted run with wait-for-cpu."
         return "Run just test or just ci; prefix a targeted run with wait-for-cpu."
 
     def reminder_message(self, recipe: str, tail: list[str]) -> str:
-        cmd = ["just", "--justfile", str(self.path), recipe, *tail] if self.is_sidecar else ["just", recipe, *tail]
+        cmd = ["just", "--justfile", self.path.as_posix(), recipe, *tail] if self.is_sidecar else ["just", recipe, *tail]
         return "Use the project's scratch settings with " + shlex.join(cmd)
 
 
