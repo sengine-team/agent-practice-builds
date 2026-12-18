@@ -190,6 +190,14 @@ budget_lines = 330
 reason = "Reduced the approved 465-line budget by 135 lines for worktree hook tests."
 
 [[module]]
+name = "perf-support-tests"
+paths = []
+tests = ["tests/perf_support.py", "tests/test_perf_collector.py", "tests/test_perf_support.py"]
+budget_lines = 680
+reason = "Budget covers the 671 measured lines of the perf support and collector pilot tests."
+owns = "Deterministic performance measurement helpers and collector pilot tests."
+
+[[module]]
 name = "plugin"
 paths = ["plugin/**"]
 budget_lines = 100
