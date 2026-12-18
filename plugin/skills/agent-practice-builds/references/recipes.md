@@ -769,6 +769,8 @@ The slot belongs to the process that will run the heavy work, called the anchor:
 
 A `wait-for-cpu` under a process that already anchors a slot returns at once, even while it waits in line, so `wait-for-cpu && just ci` and a recipe that runs a nested `just` do not deadlock. A detached holder process keeps the slot's `flock`. When the holder or the anchor dies, the kernel frees the slot with no cleanup.
 
+An anchored slot also releases when its anchor has no work descendants for `idle_anchor_seconds`, 300 seconds by default. The anchor keeps running. New work descendants reset the idle timer. Set `BUILD_QUEUE_IDLE_ANCHOR_SECONDS` to override the host setting; the minimum is 0.1 seconds.
+
 ### Priority, RAM and the CPU gate
 
 Priority comes from the optional `[priority]` table in `${XDG_CONFIG_HOME:-$HOME/.config}/agent-ops/config.toml`. Values are `high`, `normal` or `low`. A repository name wins over its division, and then over the division's parents from `[divisions.<name>].parent`. The repository is `AGENT_OPS_REPO` when set, otherwise the main checkout's folder name, so worktrees share it. A waiting job rises one level for every 30 minutes it waits.
@@ -783,6 +785,7 @@ slots = 3
 default_peak_gib = 11
 margin_gib = 4        # caps estimates at MemTotal minus this
 cpu_gate_pct = 0      # above 0, also wait until the 1-minute load average is below this share of the cores
+idle_anchor_seconds = 300 # release an anchored slot after this long without work descendants
 ```
 
 ### Flags and status
@@ -792,5 +795,6 @@ cpu_gate_pct = 0      # above 0, also wait until the 1-minute load average is be
 - `--window` and `--poll` are accepted for old recipes and ignored.
 - `--no-queue` runs at once without a slot.
 - `--status`, or `build-queue status`, prints each held slot and each waiter, with repository, command class, priority and time held or waited. Add `--json` for JSON.
+- `build-queue release SLOT`, or `wait-for-cpu --release SLOT`, verifies the holder and asks it to release that slot. The work continues, so check status and release only a slot that no longer needs to limit concurrent work.
 
 While it waits, `wait-for-cpu` prints one stderr line a minute with its position and what it waits for. When the state folder `${XDG_STATE_HOME:-$HOME/.local/state}/build-queue` cannot be set up, or `/proc` does not show the caller, it warns once and runs unqueued. A failure after that, such as a full disk, exits 1 without running anything. A holder that fails writes the reason to `holder-errors.log` in that folder.

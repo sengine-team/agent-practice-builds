@@ -340,11 +340,16 @@ arrival order. A run starts only when `MemAvailable` covers its expected peak,
 which the queue learns per repository and recipe from earlier runs. The
 default estimate is 11 GiB. Under `just`, the slot stays held until the
 outermost `just` exits, so one `just ci` holds one slot for the whole gate.
+An anchored slot also releases after its anchor has no work descendants for
+300 seconds by default. The anchor itself keeps running.
 
 No timeout runs a queued job early. Pass `--max-wait SEC --fail-on-timeout`
 to exit 124 without running anything, or pass `-- <command> [args...]` to run
 one command in a slot. Run `build-queue status` to see who holds each slot,
-who waits, and for how long. Set `slots`, `default_peak_gib`, `margin_gib` and
+who waits, and for how long. To free a slot manually, use `build-queue release SLOT`
+or `wait-for-cpu --release SLOT`. Release does not stop the running work, so
+release only a slot that no longer needs to limit concurrent work.
+Set `slots`, `default_peak_gib`, `margin_gib`, `idle_anchor_seconds` and
 the optional `cpu_gate_pct` in the `[build_queue]` table of `host.toml`.
 Priorities come from the `[priority]` table of the Agent Ops config. The
 section on gating parallel builds in the
