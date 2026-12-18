@@ -21,6 +21,8 @@ Whenever you write or change tests for behavioral logic, partition the legal inp
    - **Dead weight:** if a slow test kills none of the sampled mutants, inspect its other obligations. Before removing it, follow [test-cleanup](../test-cleanup/SKILL.md) to verify what the remaining suite covers.
 4. **When no mutation tool is configured yet** (or for languages without a native AST mutator): inject 2–3 targeted semantic mutants by hand—flip a boundary (`<` to `<=`), invert a condition, drop a branch or side effect, or reintroduce a past bug class from `git log`—run the unit test recipe to confirm the tests fail on each, and revert every mutant before finishing. Never leave a mutant in the working tree.
 
+For deterministic performance tests, also inject relevant reread, reparse, unrelated archive work, full-buffer and retained-entry faults one at a time. Confirm each applicable work-count or memory assertion fails, restore the code after each run, and keep output correctness checks active. Follow `agent-practice-builds` for fixture and measurement scope.
+
 ## 2. Tools by language
 
 Use the native AST or compiler-integrated tool for each language so invalid mutants are filtered out early and execution stays fast:
