@@ -105,3 +105,9 @@ Implementation owners must confirm the module budgets in Sprawl scope before the
 ## Library search
 
 Not needed: the change reads `/proc` and files with the Python standard library and adds one line to a generated shell script. No dependency is proposed.
+
+## Budget raise approval
+
+2026-12-18, practice:ovr approved limit-weakening 50f5115083f0 and the clean-scratch redesign-due (second budget_lines raise within 30 days) under delegations b-20261214-0919-81d3 and b-20261214-2337-c7e8, per brief b-20261218-1510-9566. No owner quote is claimed. Evidence: an independent adversarial-review-reviewer, not the author or the earlier python-reviewer, counted non-blank lines of paths plus tests. sidecar-build measures 1356 (1559 is plus 15%). clean-scratch measures 1352 at 369ba1a and 1380 after the unreadable-process logging, under its 1555 budget. The expert found only small trims, no dead code, and recommended against splitting clean-scratch: the budget sums source and tests, so a split keeps the total and adds a module entry, imports and installer staging.
+
+Overseer approved redesign of clean-scratch: agent-practice: 2026-12-18: "redesign:clean-scratch"

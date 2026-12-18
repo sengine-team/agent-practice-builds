@@ -8,6 +8,7 @@ import errno
 import fnmatch
 import json
 import os
+import re
 import shutil
 import socket
 import stat
@@ -28,6 +29,9 @@ DEFAULT_DISK_AGE_DAYS = 7.0
 PRESSURE_MIN_IDLE_SECONDS = 3600.0
 DEFAULT_FAST_SKIP = ("agent-ops",)
 DEFAULT_FAST_DESCEND = ("pytest-of-*", "aoci", "apd-ci")
+OWNER_MARKER = ".build-scratch-owner"
+OWNER_RE = re.compile(r"(?:dispatch|pane|session):[A-Za-z0-9._:-]{1,128}")
+MAX_OWNER_BYTES = 256
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,6 +82,7 @@ class Report:
     reclaimed_inodes: int = 0
     removed: list[str] = field(default_factory=list)
     skipped: list[dict[str, str]] = field(default_factory=list)
+    unreadable_processes: list[str] = field(default_factory=list)
 
 
 class CleanError(Exception):
@@ -308,22 +313,68 @@ def owned_by_user(path: Path) -> bool:
     return info.st_uid == getuid()
 
 
-def process_paths_in_use() -> set[Path]:
-    """Take one procfs snapshot before cleanup acquires any candidate locks."""
+def mapped_paths(process: Path) -> list[Path]:
+    text = (process / "maps").read_text(encoding="utf-8", errors="replace")
+    found: list[Path] = []
+    for line in text.splitlines():
+        fields = line.split(maxsplit=5)
+        if len(fields) == 6 and fields[5].startswith("/"):
+            found.append(Path(fields[5].removesuffix(" (deleted)")))
+    return found
+
+
+def environ_tmpdir(process: Path) -> Path | None:
+    raw = (process / "environ").read_bytes()
+    for entry in raw.split(b"\0"):
+        if entry.startswith(b"TMPDIR="):
+            value = os.fsdecode(entry[len(b"TMPDIR=") :])
+            return Path(os.path.realpath(value)) if value.startswith("/") else None
+    return None
+
+
+def process_handles(process: Path, *, handles: bool) -> tuple[list[Path], list[Path], bool]:
+    """Return the cwd and fd links, mapped and TMPDIR paths, and whether any read was refused."""
+    links = [process / "cwd"]
+    targets: list[Path] = []
+    blocked = False
+    if handles:
+        try:
+            links.extend((process / "fd").iterdir())
+            targets.extend(mapped_paths(process))
+        except OSError:
+            blocked = True
+    try:
+        tmpdir = environ_tmpdir(process)
+    except OSError:
+        blocked = True
+        tmpdir = None
+    if tmpdir is not None:
+        targets.append(tmpdir)
+    return links, targets, blocked
+
+
+def process_paths_in_use(skip_own_handles: bool = False, unreadable: list[str] | None = None) -> set[Path]:
+    """Take one procfs snapshot of cwd, fd, mapped-file and TMPDIR paths of the user's processes.
+
+    With skip_own_handles, this process's fds and maps are left out so locks it holds do not count.
+    A non-dumpable process whose fds, maps or environ cannot be read contributes only what was
+    readable, and its PID is appended to unreadable so the caller can report the skip.
+    """
     paths: set[Path] = set()
     if sys.platform != "linux":
         return paths
+    own = str(os.getpid())
     for process in Path("/proc").iterdir():
         if not process.name.isdecimal() or not owned_by_user(process):
             continue
-        links = [process / "cwd"]
-        with suppress(OSError):
-            links.extend((process / "fd").iterdir())
+        handles = not (skip_own_handles and process.name == own)
+        links, targets, blocked = process_handles(process, handles=handles)
+        if blocked and unreadable is not None and process.exists():
+            unreadable.append(process.name)
         for link in links:
-            try:
-                target = link.readlink()
-            except OSError:
-                continue
+            with suppress(OSError):
+                targets.append(link.readlink())
+        for target in targets:
             if target.is_absolute():
                 paths.add(target)
                 paths.update(target.parents)
@@ -646,6 +697,65 @@ def clean_fast(settings: FastTmp, report: Report) -> None:
     clean_root(root, settings.max_age_hours * 3600, still_over if pressure else None, report, settings.layout)
 
 
+def owner_marker_matches(path: Path, owner: str) -> bool:
+    try:
+        if not stat.S_ISDIR(path.lstat().st_mode) or not owned_by_user(path):
+            return False
+        marker = path / OWNER_MARKER
+        info = marker.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_size > MAX_OWNER_BYTES:
+            return False
+        return marker.read_text(encoding="utf-8").rstrip("\n") == owner
+    except (OSError, UnicodeError):
+        return False
+
+
+def owner_roots(settings: Settings) -> list[Path]:
+    roots: list[Path] = []
+    for root in (settings.fast_tmp.path, settings.disk_scratch.path):
+        if root is not None and root not in roots:
+            roots.append(root)
+    return roots
+
+
+def clean_owner(settings: Settings, owner: str, report: Report) -> None:
+    """Remove this owner's marked runs at any age once each is locked and no process uses it.
+
+    Locks are taken before the procfs snapshot, so a build cannot open the run in between.
+    """
+    held: Held = []
+    try:
+        for root in owner_roots(settings):
+            if flock_busy(root):
+                continue
+            for child in list_children(root):
+                if not owner_marker_matches(child, owner):
+                    continue
+                fd = eligible_child(child, report)
+                if fd is not None:
+                    held.append((child, Tree(0.0, 0, 0), fd))
+        report.in_use = process_paths_in_use(skip_own_handles=True, unreadable=report.unreadable_processes)
+        while held:
+            child, _tree, fd = held.pop(0)
+            if child in report.in_use:
+                release_lock(fd)
+                report.skipped.append({"path": str(child), "reason": "skipped-in-use"})
+                continue
+            try:
+                tree = scan(child)
+            except OSError:
+                release_lock(fd)
+                report.skipped.append({"path": str(child), "reason": "unreadable"})
+                continue
+            try:
+                remove_held(child, tree, fd, report)
+            except CleanError:
+                report.skipped.append({"path": str(child), "reason": "remove-failed"})
+    finally:
+        for _child, _tree, fd in held:
+            release_lock(fd)
+
+
 HELP = """Usage: clean-scratch [OPTIONS]
 
 Reclaim stale scratch and temp directories. Default is --dry-run.
@@ -655,6 +765,7 @@ Options:
   --apply           delete eligible stale paths
   --json            write a JSON report to stdout
   --config PATH     host.toml path; default is XDG agent-practice/host.toml
+  --owner KIND:ID   only this owner's marked build runs, at any age
   -h, --help        show this help text and exit
 """
 
@@ -670,9 +781,13 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--apply", action="store_true", help="delete eligible stale paths")
     parser.add_argument("--json", action="store_true", help="write a JSON report to stdout")
     parser.add_argument("--config", type=Path, help="host.toml path; default is XDG agent-practice/host.toml")
+    parser.add_argument("--owner", help="only this owner's marked build runs, at any age")
     args = parser.parse_args(argv)
     if args.dry_run and args.apply:
         parser.error("use either --dry-run or --apply")
+    owner: str | None = args.owner
+    if owner is not None and OWNER_RE.fullmatch(owner) is None:
+        parser.error("--owner must be dispatch:, pane: or session: plus [A-Za-z0-9._:-]{1,128}")
     return args
 
 
@@ -684,6 +799,7 @@ def emit(report: Report, as_json: bool) -> None:
             "reclaimed_inodes": report.reclaimed_inodes,
             "removed": report.removed,
             "skipped": report.skipped,
+            "unreadable_processes": report.unreadable_processes,
         }
         print(json.dumps(payload, indent=2))
         return
@@ -691,6 +807,9 @@ def emit(report: Report, as_json: bool) -> None:
     print(f"{prefix} {report.reclaimed_bytes} bytes and {report.reclaimed_inodes} inodes")
     for item in report.skipped:
         print(f"skipped {item['path']}: {item['reason']}")
+    if report.unreadable_processes:
+        pids = " ".join(report.unreadable_processes)
+        print(f"note: ignored unreadable fds, maps or environ of same-user processes: {pids}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -700,9 +819,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     try:
         settings = load_settings(config_file(args.config))
-        report = Report(dry_run=not args.apply, in_use=process_paths_in_use())
-        clean_fast(settings.fast_tmp, report)
-        clean_disk(settings.disk_scratch, report)
+        owner: str | None = args.owner
+        if owner is not None:
+            report = Report(dry_run=not args.apply)
+            clean_owner(settings, owner, report)
+        else:
+            report = Report(dry_run=not args.apply)
+            report.in_use = process_paths_in_use(unreadable=report.unreadable_processes)
+            clean_fast(settings.fast_tmp, report)
+            clean_disk(settings.disk_scratch, report)
     except (CleanError, OSError) as exc:
         print(f"clean-scratch: {exc}", file=sys.stderr)
         return 1

@@ -126,9 +126,9 @@ capabilities = ["subprocess"]
 [[module]]
 name = "clean-scratch"
 paths = ["scripts/clean_scratch.py"]
-tests = ["tests/test_clean_scratch.py", "tests/test_clean_scratch_layout.py", "tests/clean_scratch_fixture.py"]
-budget_lines = 1130
-reason = "Budget is the 982 measured lines plus 15% after per-child shared roots, the single-scan cache, explicit-only watermarks and the isolated test split."
+tests = ["tests/test_clean_scratch.py", "tests/test_clean_scratch_layout.py", "tests/test_clean_scratch_owner.py", "tests/clean_scratch_fixture.py"]
+budget_lines = 1555
+reason = "Budget is the 1352 measured lines plus 15% (1380 after logging unreadable processes) after owner-scoped cleanup with /proc maps and TMPDIR checks (docs/plans/2026-12-18-build-scratch-session-cleanup.md)."
 owns = "Reclaim stale temp and scratch directories from optional host.toml settings."
 capabilities = []
 consumers = []
@@ -146,9 +146,9 @@ consumers = []
 [[module]]
 name = "sidecar-build"
 paths = ["plugin/hooks/builds_sidecar.py", "scripts/init_sidecar.py"]
-tests = ["tests/test_sidecar_build.py", "tests/test_sidecar_hook.py"]
-budget_lines = 1285
-reason = "Budget matches the 1285 measured lines for the sidecar resolver, init-sidecar CLI, and their end-to-end tests."
+tests = ["tests/test_sidecar_build.py", "tests/test_sidecar_hook.py", "tests/test_build_scratch_owner.py"]
+budget_lines = 1559
+reason = "Budget is the 1356 measured lines plus 15% after the build-scratch owner marker and its tests (docs/plans/2026-12-18-build-scratch-session-cleanup.md)."
 owns = "Resolve and initialize sidecar build directories for unowned upstream repositories without modifying upstream trees."
 capabilities = ["subprocess"]
 consumers = ["plugin", "verify-features", "feature-drift", "test-audit"]
