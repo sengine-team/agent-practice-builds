@@ -21,6 +21,9 @@ else:
 OWNER = "dispatch:d-1"
 HOLD_FD = "import sys,time; f=open(sys.argv[1]); print('ready', flush=True); time.sleep(60)"
 HOLD_LOCKED = "import time; print('ready', flush=True); time.sleep(60)"
+HOLD_NONDUMPABLE = (
+    "import ctypes,time; ctypes.CDLL(None).prctl(4, 0, 0, 0, 0); print('ready', flush=True); time.sleep(60)"
+)
 HOLD_MAP = (
     "import mmap,os,sys,time; f=open(sys.argv[1],'r+b'); m=mmap.mmap(f.fileno(),0); f.close(); os.closerange(3, 1024);"
     " print('ready', flush=True); time.sleep(60)"
@@ -146,6 +149,18 @@ class CleanScratchOwnerTests(CleanScratchCase):
             proc = self.run_cli("--owner", bad, "--apply")
             self.assertEqual(proc.returncode, 2, bad)
         self.assertTrue(run.is_dir())
+
+
+    def test_reports_unreadable_same_user_process_and_still_cleans(self) -> None:
+        run = self.run_dir("demo.blocked")
+        self.hold(sys.executable, "-c", HOLD_NONDUMPABLE)
+        payload = self.owner_json("--apply")
+        self.assertFalse(run.exists())
+        unreadable = payload["unreadable_processes"]
+        assert isinstance(unreadable, list)
+        self.assertTrue(unreadable)
+        text = self.run_cli("--owner", OWNER)
+        self.assertIn("note: ignored unreadable fds, maps or environ of same-user processes:", text.stdout)
 
 
 if __name__ == "__main__":

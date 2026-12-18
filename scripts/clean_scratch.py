@@ -82,6 +82,7 @@ class Report:
     reclaimed_inodes: int = 0
     removed: list[str] = field(default_factory=list)
     skipped: list[dict[str, str]] = field(default_factory=list)
+    unreadable_processes: list[str] = field(default_factory=list)
 
 
 class CleanError(Exception):
@@ -313,10 +314,7 @@ def owned_by_user(path: Path) -> bool:
 
 
 def mapped_paths(process: Path) -> list[Path]:
-    try:
-        text = (process / "maps").read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return []
+    text = (process / "maps").read_text(encoding="utf-8", errors="replace")
     found: list[Path] = []
     for line in text.splitlines():
         fields = line.split(maxsplit=5)
@@ -326,10 +324,7 @@ def mapped_paths(process: Path) -> list[Path]:
 
 
 def environ_tmpdir(process: Path) -> Path | None:
-    try:
-        raw = (process / "environ").read_bytes()
-    except OSError:
-        return None
+    raw = (process / "environ").read_bytes()
     for entry in raw.split(b"\0"):
         if entry.startswith(b"TMPDIR="):
             value = os.fsdecode(entry[len(b"TMPDIR=") :])
@@ -337,11 +332,33 @@ def environ_tmpdir(process: Path) -> Path | None:
     return None
 
 
-def process_paths_in_use(skip_own_handles: bool = False) -> set[Path]:
+def process_handles(process: Path, *, handles: bool) -> tuple[list[Path], list[Path], bool]:
+    """Return the cwd and fd links, mapped and TMPDIR paths, and whether any read was refused."""
+    links = [process / "cwd"]
+    targets: list[Path] = []
+    blocked = False
+    if handles:
+        try:
+            links.extend((process / "fd").iterdir())
+            targets.extend(mapped_paths(process))
+        except OSError:
+            blocked = True
+    try:
+        tmpdir = environ_tmpdir(process)
+    except OSError:
+        blocked = True
+        tmpdir = None
+    if tmpdir is not None:
+        targets.append(tmpdir)
+    return links, targets, blocked
+
+
+def process_paths_in_use(skip_own_handles: bool = False, unreadable: list[str] | None = None) -> set[Path]:
     """Take one procfs snapshot of cwd, fd, mapped-file and TMPDIR paths of the user's processes.
 
     With skip_own_handles, this process's fds and maps are left out so locks it holds do not count.
-    A non-dumpable process whose fds, maps or environ cannot be read contributes nothing.
+    A non-dumpable process whose fds, maps or environ cannot be read contributes only what was
+    readable, and its PID is appended to unreadable so the caller can report the skip.
     """
     paths: set[Path] = set()
     if sys.platform != "linux":
@@ -351,14 +368,9 @@ def process_paths_in_use(skip_own_handles: bool = False) -> set[Path]:
         if not process.name.isdecimal() or not owned_by_user(process):
             continue
         handles = not (skip_own_handles and process.name == own)
-        links = [process / "cwd"]
-        if handles:
-            with suppress(OSError):
-                links.extend((process / "fd").iterdir())
-        targets = mapped_paths(process) if handles else []
-        tmpdir = environ_tmpdir(process)
-        if tmpdir is not None:
-            targets.append(tmpdir)
+        links, targets, blocked = process_handles(process, handles=handles)
+        if blocked and unreadable is not None and process.exists():
+            unreadable.append(process.name)
         for link in links:
             with suppress(OSError):
                 targets.append(link.readlink())
@@ -722,7 +734,7 @@ def clean_owner(settings: Settings, owner: str, report: Report) -> None:
                 fd = eligible_child(child, report)
                 if fd is not None:
                     held.append((child, Tree(0.0, 0, 0), fd))
-        report.in_use = process_paths_in_use(skip_own_handles=True)
+        report.in_use = process_paths_in_use(skip_own_handles=True, unreadable=report.unreadable_processes)
         while held:
             child, _tree, fd = held.pop(0)
             if child in report.in_use:
@@ -787,6 +799,7 @@ def emit(report: Report, as_json: bool) -> None:
             "reclaimed_inodes": report.reclaimed_inodes,
             "removed": report.removed,
             "skipped": report.skipped,
+            "unreadable_processes": report.unreadable_processes,
         }
         print(json.dumps(payload, indent=2))
         return
@@ -794,6 +807,9 @@ def emit(report: Report, as_json: bool) -> None:
     print(f"{prefix} {report.reclaimed_bytes} bytes and {report.reclaimed_inodes} inodes")
     for item in report.skipped:
         print(f"skipped {item['path']}: {item['reason']}")
+    if report.unreadable_processes:
+        pids = " ".join(report.unreadable_processes)
+        print(f"note: ignored unreadable fds, maps or environ of same-user processes: {pids}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -808,7 +824,8 @@ def main(argv: list[str] | None = None) -> int:
             report = Report(dry_run=not args.apply)
             clean_owner(settings, owner, report)
         else:
-            report = Report(dry_run=not args.apply, in_use=process_paths_in_use())
+            report = Report(dry_run=not args.apply)
+            report.in_use = process_paths_in_use(unreadable=report.unreadable_processes)
             clean_fast(settings.fast_tmp, report)
             clean_disk(settings.disk_scratch, report)
     except (CleanError, OSError) as exc:
