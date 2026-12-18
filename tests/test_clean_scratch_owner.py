@@ -127,6 +127,15 @@ class CleanScratchOwnerTests(CleanScratchCase):
         (pid_run / "build.pid").write_text(f"{os.getpid()}\n", encoding="utf-8")
         self.assert_kept(pid_run, "active-pid")
 
+    def test_keeps_run_with_live_socket_below_top_level(self) -> None:
+        run = self.run_dir("demo.nested")
+        (run / "srv").mkdir()
+        server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.addCleanup(server.close)
+        server.bind(str(run / "srv" / "agent.sock"))
+        server.listen(1)
+        self.assert_kept(run, "active-socket")
+
     def test_own_lock_fd_does_not_block_removal(self) -> None:
         run = self.run_dir("demo.own")
         report = clean_scratch.Report(dry_run=False)
