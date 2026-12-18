@@ -202,4 +202,5 @@ install-cpu-gate:
     install -m 0755 scripts/clean_scratch.py "$HOME/.local/bin/clean_scratch.py"
     install -m 0755 scripts/init-sidecar "$HOME/.local/bin/init-sidecar"
     install -m 0755 scripts/init_sidecar.py "$HOME/.local/bin/init_sidecar.py"
+    for helper in verification-receipt verification_receipt.py check-live-links check_live_links.py; do if [ -L "$HOME/.local/bin/$helper" ]; then rm -f "$HOME/.local/bin/$helper"; fi; done
     install -m 0755 scripts/verification-receipt scripts/verification_receipt.py scripts/check-live-links scripts/check_live_links.py "$HOME/.local/bin/"

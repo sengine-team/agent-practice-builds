@@ -133,6 +133,7 @@ class PerfSupportTests(unittest.TestCase):
             retained_allocation_delta(lambda: None)
         self.assertTrue(tracemalloc.is_tracing())
 
+    @unittest.skipUnless(Path("/proc/self/io").exists(), "needs Linux /proc/<pid>/io")
     def test_proc_and_cgroup_diagnostics_and_delta(self) -> None:
         proc = read_proc_io(os.getpid())
         self.assertGreaterEqual(proc.rchar, 0)
