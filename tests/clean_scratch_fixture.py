@@ -16,12 +16,19 @@ INSTALL = ROOT / "install.sh"
 HOST_ENV = frozenset({"TMPDIR", "TEMP", "TMP", "BUILD_SCRATCH_ROOT", "XDG_CONFIG_HOME", "HOME"})
 
 
+def _set_times(path: Path, stamp: float) -> None:
+    if os.utime in os.supports_follow_symlinks:
+        os.utime(path, (stamp, stamp), follow_symlinks=False)
+    elif not path.is_symlink():
+        os.utime(path, (stamp, stamp))
+
+
 def age(path: Path, seconds: float) -> None:
     stamp = time.time() - seconds
     if path.is_dir() and not path.is_symlink():
         for child in path.rglob("*"):
-            os.utime(child, (stamp, stamp), follow_symlinks=False)
-    os.utime(path, (stamp, stamp), follow_symlinks=False)
+            _set_times(child, stamp)
+    _set_times(path, stamp)
 
 
 def write_toml(path: Path, body: str) -> None:
@@ -42,7 +49,7 @@ class CleanScratchCase(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR"))
         self.addCleanup(self.tmp.cleanup)
-        self.root = Path(self.tmp.name)
+        self.root = Path(self.tmp.name).resolve()
         self.fast = self.root / "fast"
         self.disk = self.root / "disk"
         self.fast.mkdir()
