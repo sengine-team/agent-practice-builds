@@ -203,3 +203,6 @@ name = "unassigned"
 paths = []
 budget_lines = 0
 reason = "Every Python file belongs in plugin or tests. Accepted 2026-12-06."
+
+[sections.module-budget]
+severity = "warn"
