@@ -34,6 +34,7 @@ AGING_SECONDS = 1800.0
 HISTORY = 5
 MIN_ESTIMATE_GIB = 0.25
 NOTICE_SECONDS = 60.0
+IDLE_ANCHOR_SECONDS = 300.0
 SHELLS = frozenset({"sh", "bash", "dash", "zsh", "ksh", "mksh", "ash", "busybox"})
 JUST_VALUE_OPTIONS = frozenset({"-f", "--justfile", "-d", "--working-directory", "--dotenv-filename", "--dotenv-path", "-E", "--shell", "--shell-arg", "--color", "--command-color", "--chooser", "--tempdir", "--timestamp-format", "--list-heading", "--list-prefix"})
 SEPARATOR_RE = re.compile(r"&&|\|\||[;&|\n]")
@@ -57,6 +58,7 @@ Options:
   --window SEC       Accepted for old recipes and ignored
   --poll SEC         Accepted for old recipes and ignored
   --no-queue         Run at once without taking a slot
+  --release SLOT     Release a held slot after verifying its holder
   --status           Print who holds and who waits, then exit (add --json for JSON)
   -h, --help         Show this help text and exit
 """
@@ -83,6 +85,7 @@ class Settings:
     cpu_gate_pct: float
     poll: float
     claim_seconds: float
+    idle_anchor_seconds: float
     meminfo: Path
     loadavg: Path
     priority_config: Path
@@ -131,6 +134,7 @@ class Options:
     no_queue: bool = False
     status: bool = False
     json: bool = False
+    release_slot: int | None = None
     command: tuple[str, ...] = ()
 
 
@@ -250,6 +254,7 @@ def load_settings() -> Settings:
         cpu_gate_pct=min(100.0, max(0.0, get_num(table, "cpu_gate_pct", 0.0))),
         poll=max(0.01, float(os.environ.get("BUILD_QUEUE_POLL", "2"))),
         claim_seconds=max(0.0, float(os.environ.get("BUILD_QUEUE_CLAIM_SECONDS", "60"))),
+        idle_anchor_seconds=max(0.1, float(os.environ.get("BUILD_QUEUE_IDLE_ANCHOR_SECONDS", get_num(table, "idle_anchor_seconds", IDLE_ANCHOR_SECONDS)))),
         meminfo=env_path("BUILD_QUEUE_MEMINFO", Path("/proc/meminfo")),
         loadavg=env_path("BUILD_QUEUE_LOADAVG", Path("/proc/loadavg")),
         priority_config=env_path("BUILD_QUEUE_PRIORITY_CONFIG", xdg("XDG_CONFIG_HOME", ".config") / "agent-ops" / "config.toml"),
@@ -317,13 +322,15 @@ def alive(key: tuple[int, int]) -> bool:
     return proc is not None and proc.start == key[1]
 
 
-def child_pids(pid: int) -> list[int]:
-    """Children of pid from /proc/<pid>/task/*/children."""
+def child_pids(pid: int) -> list[int] | None:
+    """Children of pid from /proc/<pid>/task/*/children, or None when unreadable."""
     found: list[int] = []
-    with contextlib.suppress(OSError):
-        for task in Path(f"/proc/{pid}/task").iterdir():
-            with contextlib.suppress(OSError, ValueError):
-                found.extend(int(c) for c in (task / "children").read_text(encoding="utf-8").split())
+    try:
+        tasks = tuple(Path(f"/proc/{pid}/task").iterdir())
+        for task in tasks:
+            found.extend(int(c) for c in (task / "children").read_text(encoding="utf-8").split())
+    except (OSError, ValueError):
+        return None
     return found
 
 
@@ -344,7 +351,11 @@ def tree_anon_gib(root: int, exclude: int) -> float:
     total_kib, todo = 0, [root]
     while todo:
         pid = todo.pop()
-        todo.extend(child_pids(pid) if table is None else table.get(pid, []))
+        children = child_pids(pid) if table is None else table.get(pid, [])
+        if children is None:
+            table = all_children()
+            children = table.get(pid, [])
+        todo.extend(children)
         if pid == exclude:
             continue
         with contextlib.suppress(OSError, ValueError):
@@ -352,6 +363,29 @@ def tree_anon_gib(root: int, exclude: int) -> float:
                 if line.startswith("RssAnon:"):
                     total_kib += int(line.split()[1])
     return total_kib / KIB_PER_GIB
+
+
+def descendants(pid: int, exclude: int) -> list[int]:
+    """Return live descendants of pid, excluding a detached queue holder."""
+    found: list[int] = []
+    seen: set[int] = {pid, exclude}
+    table: dict[int, list[int]] | None = None
+    todo = [pid]
+    while todo:
+        current = todo.pop()
+        children = child_pids(current) if table is None else table.get(current, [])
+        if children is None:
+            table = all_children()
+            children = table.get(current, [])
+        for child in children:
+            if child in seen:
+                continue
+            seen.add(child)
+            if read_proc(child) is None:
+                continue
+            found.append(child)
+            todo.append(child)
+    return found
 
 
 def is_shell(proc: Proc) -> bool:
@@ -796,6 +830,7 @@ class Holder:
         self.record: JsonObj = record
         self.pidfd: int | None = None
         self.peak: float = 0.0
+        self.idle_since: float | None = None
         self.json_path: Path = settings.state / f"slot-{slot}.json"
 
     def adopt(self, pid: int, start: int) -> bool:
@@ -832,10 +867,34 @@ class Holder:
         time.sleep(min(0.05, self.settings.poll))
         return True
 
+    def release_requested(self) -> bool:
+        """Consume a release request only when it names this exact holder process."""
+        request = self.settings.state / f"slot-{self.slot}.release.json"
+        data = load_json(request)
+        if data is None:
+            return False
+        if get_int(data, "holder") != os.getpid() or get_int(data, "holder_start") != get_int(self.record, "holder_start"):
+            return False
+        request.unlink(missing_ok=True)
+        return True
+
+    def anchor_idle(self) -> bool:
+        """Return true after the anchor has had no work descendants for the configured grace period."""
+        if descendants(get_int(self.record, "anchor_pid"), os.getpid()):
+            self.idle_since = None
+            return False
+        now = time.monotonic()
+        if self.idle_since is None:
+            self.idle_since = now
+            return False
+        return now - self.idle_since >= self.settings.idle_anchor_seconds
+
     def run(self) -> None:
         if get_str(self.record, "mode") == "anchored" and not self.adopt(*anchor_key(self.record, "anchor")):
             return
         while True:
+            if self.release_requested():
+                return
             if get_str(self.record, "mode") == "claim":
                 if not self.claim_wait():
                     return
@@ -847,6 +906,8 @@ class Holder:
                 self.record["rss_gib"] = round(rss, 3)
                 write_json(self.json_path, self.record)
             self.peak = max(self.peak, rss)
+            if self.anchor_idle():
+                break
         if self.peak > 0:
             record_peak(self.settings, get_str(self.record, "key"), self.peak)
 
@@ -876,6 +937,10 @@ def detach_and_hold(settings: Settings, slot: int, lock_fd: int, record: JsonObj
         os.closerange(3, lock_fd)
         os.closerange(lock_fd + 1, 65536)
         record["holder"] = os.getpid()
+        me = read_proc(os.getpid())
+        if me is None:
+            raise OSError("/proc does not show the holder")
+        record["holder_start"] = me.start
         write_json(settings.state / f"slot-{slot}.json", record)
         holder = Holder(settings, slot, record)
         try:
@@ -915,6 +980,34 @@ def finish_call(command: Sequence[str]) -> int:
 
 
 # ---------------------------------------------------------------- status
+
+
+def release_slot(settings: Settings, slot: int) -> int:
+    """Ask a verified holder to release a slot, waiting briefly for its flock to clear."""
+    if slot < 0:
+        print(f"build-queue: invalid slot {slot}", file=sys.stderr)
+        return 2
+    with locked(settings.state / "queue.lock"):
+        held = dict(held_slots(settings))
+        record = held.get(slot)
+        if record is None:
+            print(f"build-queue: slot {slot} is not held", file=sys.stderr)
+            return 1
+        holder = get_int(record, "holder")
+        holder_start = get_int(record, "holder_start", -1)
+        proc = read_proc(holder)
+        if holder <= 0 or holder_start < 0 or proc is None or proc.start != holder_start:
+            print(f"build-queue: slot {slot} has no verified holder", file=sys.stderr)
+            return 1
+        write_json(settings.state / f"slot-{slot}.release.json", {"holder": holder, "holder_start": holder_start})
+    deadline = time.monotonic() + max(1.0, 4 * settings.poll)
+    while time.monotonic() < deadline:
+        if slot not in dict(held_slots(settings)):
+            print(f"build-queue: released slot {slot}")
+            return 0
+        time.sleep(min(0.05, settings.poll))
+    print(f"build-queue: holder for slot {slot} did not release it", file=sys.stderr)
+    return 1
 
 
 def status_data(settings: Settings) -> JsonObj:
@@ -980,6 +1073,14 @@ def parse_args(argv: Sequence[str]) -> Options | None:
                 opts.threshold = number
             elif flag == "--max-wait":
                 opts.max_wait = number
+        elif flag == "--release":
+            if not eq:
+                if not args:
+                    raise UsageError("option --release requires a slot")
+                inline = args.pop(0)
+            if not inline.isdigit():
+                raise UsageError(f"--release must be a slot number: {inline}")
+            opts.release_slot = int(inline)
         elif arg in {"--fail-on-timeout", "--no-queue", "--status", "--json"}:
             setattr(opts, arg[2:].replace("-", "_"), True)
         elif arg == "--":
@@ -997,6 +1098,13 @@ def cmd_wait(opts: Options) -> int:
     settings = load_settings()
     if opts.status:
         return print_status(settings, opts.json)
+    if opts.release_slot is not None:
+        try:
+            settings.state.mkdir(parents=True, exist_ok=True)
+            return release_slot(settings, opts.release_slot)
+        except OSError as exc:
+            print(f"build-queue: cannot release slot {opts.release_slot} ({exc})", file=sys.stderr)
+            return 1
     if opts.no_queue:
         return finish_call(opts.command)
     try:
@@ -1053,7 +1161,9 @@ def queue_and_run(settings: Settings, opts: Options, me: Proc, chain: Sequence[P
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
-    mode = args.pop(0) if args and args[0] in {"wait", "status"} else "wait"
+    mode = args.pop(0) if args and args[0] in {"wait", "status", "release"} else "wait"
+    if mode == "release":
+        args.insert(0, "--release")
     try:
         opts = parse_args(args)
     except UsageError as exc:

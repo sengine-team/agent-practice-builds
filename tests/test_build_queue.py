@@ -6,13 +6,14 @@ import shutil
 import signal
 import subprocess
 from typing import cast
+from unittest import mock
 
 from scripts import build_queue as bq
 
 if __package__:
-    from .queue_fixture import QueueFixture, meminfo
+    from .queue_fixture import SCRIPTS, QueueFixture, meminfo
 else:
-    from queue_fixture import QueueFixture, meminfo
+    from queue_fixture import SCRIPTS, QueueFixture, meminfo
 
 
 def ticket(seq: int, rank: int, arrived: float) -> bq.TicketInfo:
@@ -58,6 +59,54 @@ class OrderingUnitTests(QueueFixture):
 
 
 class QueueBehaviourTests(QueueFixture):
+    def test_descendants_falls_back_to_parent_pid_table_when_children_unreadable(self) -> None:
+        anchor = subprocess.Popen(["sleep", "5"])
+        child = subprocess.Popen(["sleep", "5"])
+        try:
+            with mock.patch.object(bq, "child_pids", return_value=None), mock.patch.object(bq, "all_children", return_value={anchor.pid: [child.pid]}):
+                self.assertEqual(bq.descendants(anchor.pid, -1), [child.pid])
+        finally:
+            anchor.kill()
+            anchor.wait(timeout=10)
+            child.kill()
+            child.wait(timeout=10)
+
+    def test_idle_anchor_reaping_leaves_a_persistent_anchor_running(self) -> None:
+        anchor = subprocess.Popen(["sleep", "5"])
+        try:
+            proc = bq.read_proc(anchor.pid)
+            self.assertIsNotNone(proc)
+            assert proc is not None
+            self.state.mkdir()
+            settings = bq.Settings(
+                state=self.state,
+                slots=1,
+                default_peak_gib=11.0,
+                margin_gib=4.0,
+                cpu_gate_pct=0.0,
+                poll=0.02,
+                claim_seconds=30.0,
+                idle_anchor_seconds=0.1,
+                meminfo=self.tmp / "meminfo",
+                loadavg=self.tmp / "loadavg",
+                priority_config=self.tmp / "agent-ops.toml",
+            )
+            record: bq.JsonObj = {"mode": "anchored", "anchor_pid": proc.pid, "anchor_start": proc.start, "rss_gib": 0.0, "key": "testrepo|build"}
+            holder = bq.Holder(settings, 0, record)
+            holder.run()
+            self.assertIsNone(anchor.poll())
+        finally:
+            anchor.kill()
+            anchor.wait(timeout=10)
+
+    def test_explicit_release_stops_a_verified_holder(self) -> None:
+        holder = self.hold()
+        released = subprocess.run([str(SCRIPTS / "build-queue"), "release", "0"], env=self.env, capture_output=True, text=True, check=False)
+        self.assertEqual((released.returncode, released.stdout), (0, "build-queue: released slot 0\n"), released.stderr)
+        self.wait_until(lambda: self.held() == [], what="the explicitly released slot to free")
+        holder.kill()
+        holder.wait(timeout=10)
+
     def test_three_waiters_start_by_priority_then_arrival(self) -> None:
         (self.tmp / "agent-ops.toml").write_text('[priority]\nslowrepo = "low"\nurgent = "high"\n', encoding="utf-8")
         holder = self.hold()

@@ -3,7 +3,7 @@
 set -eu
 here=$(CDPATH='' cd -P "$(dirname "$0")" && pwd -P)
 case "${1-}" in
-wait | status) ;;
+wait | status | release) ;;
 *) set -- status "$@" ;;
 esac
 exec python3 "$here/build_queue.py" "$@"
