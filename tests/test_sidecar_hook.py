@@ -16,6 +16,10 @@ if TYPE_CHECKING:
 ROOT = Path(__file__).resolve().parents[1]
 HOOK = ROOT / "plugin/hooks/remind.py"
 INIT_SCRIPT = ROOT / "scripts/init_sidecar.py"
+def _toml(path: Path) -> str:
+    return json.dumps(str(path))
+
+
 MAPPING_ONLY = '# agent-practice-builds: pytest\nverify-tests *args:\n    pytest "$@"\n'
 
 
@@ -57,16 +61,16 @@ class SidecarHookTests(unittest.TestCase):
         s_cfg = self.tmp / "s-cfg"
         for d in (s_flag, s_env, s_ptr, s_cfg):
             d.mkdir()
-        (s_flag / "sidecar.toml").write_text(f'app_root = "{self.upstream}"\n', encoding="utf-8")
-        (s_env / "sidecar.toml").write_text(f'app_root = "{self.upstream}"\n', encoding="utf-8")
-        (s_ptr / "sidecar.toml").write_text(f'app_root = "{self.upstream}"\n', encoding="utf-8")
-        (s_cfg / "sidecar.toml").write_text(f'app_root = "{self.upstream}"\n', encoding="utf-8")
+        (s_flag / "sidecar.toml").write_text(f'app_root = {_toml(self.upstream)}\n', encoding="utf-8")
+        (s_env / "sidecar.toml").write_text(f'app_root = {_toml(self.upstream)}\n', encoding="utf-8")
+        (s_ptr / "sidecar.toml").write_text(f'app_root = {_toml(self.upstream)}\n', encoding="utf-8")
+        (s_cfg / "sidecar.toml").write_text(f'app_root = {_toml(self.upstream)}\n', encoding="utf-8")
 
         cfg = self.tmp / "xdg-cfg/agent-ops/config.toml"
         cfg.parent.mkdir(parents=True, exist_ok=True)
         cfg.write_text(
             '[divisions.books]\nrepos = [\n  "/tmp/other-a",\n  "/tmp/other-b",\n]\n\n'
-            f'[sidecars.upstream]\nrepo = "{self.upstream}"\ndir = "{s_cfg}"\n',
+            f'[sidecars.upstream]\nrepo = {_toml(self.upstream)}\ndir = {_toml(s_cfg)}\n',
             encoding="utf-8",
         )
         base_env = {"XDG_CONFIG_HOME": str(self.tmp / "xdg-cfg"), "XDG_STATE_HOME": str(self.tmp / "xdg-state")}
@@ -108,7 +112,7 @@ class SidecarHookTests(unittest.TestCase):
 
     def test_hook_redirects_raw_runners_to_sidecar_justfile_across_all_four_hosts(self) -> None:
         subprocess.run(["python3", "-B", str(INIT_SCRIPT), str(self.upstream), str(self.sidecar), "--force"], check=True, capture_output=True, text=True)
-        want_jf = str(self.sidecar / "justfile")
+        want_jf = (self.sidecar / "justfile").as_posix()
         payloads: tuple[dict[str, object], ...] = (
             {"tool_input": {"command": "pytest"}},
             {"tool_input": {"cmd": "cargo test"}},
@@ -141,7 +145,7 @@ class SidecarHookTests(unittest.TestCase):
         ptr = self.upstream / ".git/info/agent-practice-sidecar"
         ptr.parent.mkdir(parents=True, exist_ok=True)
         ptr.write_text(f"{self.sidecar}\n", encoding="utf-8")
-        want_jf = str(self.sidecar / "justfile")
+        want_jf = (self.sidecar / "justfile").as_posix()
         want_suffix = f"just --justfile {want_jf} verify-tests -k 'one or two' -v"
 
         for payload in (
@@ -161,7 +165,7 @@ class SidecarHookTests(unittest.TestCase):
 
     def test_hook_resolves_env_and_agent_ops_fallback_and_respects_local_justfile(self) -> None:
         (self.sidecar / "justfile").write_text("test *args:\nci:\n", encoding="utf-8")
-        want_jf = str(self.sidecar / "justfile")
+        want_jf = (self.sidecar / "justfile").as_posix()
 
         # Via AGENT_PRACTICE_SIDECAR env var
         env_reply = self._invoke({"tool_input": {"cmd": "pytest"}}, cwd=self.upstream, extra={"AGENT_PRACTICE_SIDECAR": str(self.sidecar)})
@@ -170,7 +174,7 @@ class SidecarHookTests(unittest.TestCase):
         # Via ~/.config/agent-ops/config.toml [sidecars.*]
         cfg = self.tmp / "xdg-cfg/agent-ops/config.toml"
         cfg.parent.mkdir(parents=True, exist_ok=True)
-        cfg.write_text(f'[sidecars.upstream]\nrepo = "{self.upstream}"\ndir = "{self.sidecar}"\n', encoding="utf-8")
+        cfg.write_text(f'[sidecars.upstream]\nrepo = {_toml(self.upstream)}\ndir = {_toml(self.sidecar)}\n', encoding="utf-8")
         cfg_reply = self._invoke({"tool_input": {"cmd": "pytest"}}, cwd=self.upstream)
         self.assertIn(f"just --justfile {want_jf}", cfg_reply["hookSpecificOutput"]["permissionDecisionReason"])
 
