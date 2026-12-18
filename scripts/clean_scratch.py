@@ -24,6 +24,7 @@ if TYPE_CHECKING:
 
 PID_NAMES = frozenset({"lock", ".lock", "pid", ".pid"})
 MAX_PID_FILE_BYTES = 64
+MAX_WINDOWS_PID = 0xFFFFFFFF
 DEFAULT_FAST_AGE_HOURS = 24.0
 DEFAULT_DISK_AGE_DAYS = 7.0
 PRESSURE_MIN_IDLE_SECONDS = 3600.0
@@ -219,6 +220,7 @@ def _windows_pid_alive(pid: int) -> bool:
 
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.OpenProcess.restype = ctypes.c_void_p
+    kernel32.OpenProcess.argtypes = (ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong)
     handle = kernel32.OpenProcess(0x1000, False, pid)
     if not handle:
         return ctypes.get_last_error() == 5
@@ -236,7 +238,7 @@ def pid_alive(pid: int) -> bool:
     if pid <= 0:
         return False
     if os.name == "nt":
-        return _windows_pid_alive(pid)
+        return pid <= MAX_WINDOWS_PID and _windows_pid_alive(pid)
     try:
         os.kill(pid, 0)
     except (ProcessLookupError, OverflowError, ValueError):
