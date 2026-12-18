@@ -84,6 +84,29 @@ class CleanScratchLayoutTests(CleanScratchCase):
         self.assertNotIn(str(self.fast), reasons)
         self.assertEqual(reasons[str(self.fast / "run.pid")], "active-pid")
 
+    @unittest.skipUnless(hasattr(socket, "AF_UNIX"), "needs Unix sockets")
+    def test_live_socket_at_any_depth_keeps_its_tree_and_empty_socket_dir_goes(self) -> None:
+        tmux = self.stale_dir(self.fast, "tmux-1000")
+        nested = self.stale_dir(self.stale_dir(self.fast, "app-run"), "sockets")
+        empty = self.fast / "tmux-1001"
+        empty.mkdir()
+        for directory in (tmux, nested):
+            server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            self.addCleanup(server.close)
+            server.bind(str(directory / "default"))
+            server.listen(1)
+        for path in (tmux, nested.parent, empty):
+            age(path, 3 * 3600)
+        self.fast_only("max_age_hours = 1")
+        proc = self.run_cli("--apply", "--json")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        reasons = {item["path"]: item["reason"] for item in json.loads(proc.stdout)["skipped"]}
+        self.assertEqual(reasons[str(tmux)], "active-socket")
+        self.assertEqual(reasons[str(nested.parent)], "active-socket")
+        self.assertTrue((tmux / "default").exists())
+        self.assertTrue((nested / "default").exists())
+        self.assertFalse(empty.exists())
+
     def test_shared_roots_age_each_child_and_agent_ops_is_excluded(self) -> None:
         user = os.environ.get("USER", "me")
         roots = [self.fast / f"pytest-of-{user}", self.fast / "aoci", self.fast / "extra-ci"]

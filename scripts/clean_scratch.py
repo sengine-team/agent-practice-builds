@@ -50,6 +50,7 @@ class Tree:
     size: int
     inodes: int
     writable: bool = True
+    sockets: tuple[Path, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -444,6 +445,7 @@ def scan(path: Path) -> Tree:
         return Tree(info.st_mtime, info.st_size, 1)
     newest, size, inodes = info.st_mtime, 0, 1
     writable = True
+    sockets: list[Path] = []
     pending = [str(path)]
     while pending:
         current = pending.pop()
@@ -461,9 +463,16 @@ def scan(path: Path) -> Tree:
             newest = max(newest, entry_info.st_mtime)
             if stat.S_ISDIR(entry_info.st_mode) and not entry.is_junction():
                 pending.append(entry.path)
+            elif stat.S_ISSOCK(entry_info.st_mode):
+                sockets.append(Path(entry.path))
             elif not stat.S_ISLNK(entry_info.st_mode):
                 size += entry_info.st_size
-    return Tree(newest, size, inodes, writable)
+    return Tree(newest, size, inodes, writable, tuple(sockets))
+
+
+def tree_socket_live(tree: Tree) -> bool:
+    """A live socket at any depth of a scanned tree; the child-level check sees only the top."""
+    return any(socket_live(path) for path in tree.sockets)
 
 
 def fs_usage(path: Path) -> tuple[float, float, int, int]:
@@ -537,7 +546,7 @@ def remove_path(path: Path, tree: Tree, report: Report) -> int:
     return tree.size
 
 
-def eligible_child(path: Path, report: Report) -> int | None:
+def eligible_child(path: Path, report: Report, tree: Tree | None = None) -> int | None:
     try:
         missing = path.is_symlink() or not path.exists()
     except OSError:
@@ -558,6 +567,8 @@ def eligible_child(path: Path, report: Report) -> int | None:
             report.skipped.append({"path": str(path), "reason": "active-lock"})
             return None
     reason = active_reason(path)
+    if reason is None and tree is not None and tree_socket_live(tree):
+        reason = "active-socket"
     if reason is not None:
         release_lock(held)
         report.skipped.append({"path": str(path), "reason": reason})
@@ -629,7 +640,7 @@ def age_pass(found: list[tuple[Path, Tree]], max_age: float, pressure: bool, rep
         idle = now - tree.newest
         if idle < max_age and (not pressure or idle < PRESSURE_MIN_IDLE_SECONDS):
             continue
-        held = eligible_child(child, report)
+        held = eligible_child(child, report, tree)
         if held is None:
             continue
         if idle >= max_age:
@@ -746,6 +757,10 @@ def clean_owner(settings: Settings, owner: str, report: Report) -> None:
             except OSError:
                 release_lock(fd)
                 report.skipped.append({"path": str(child), "reason": "unreadable"})
+                continue
+            if tree_socket_live(tree):
+                release_lock(fd)
+                report.skipped.append({"path": str(child), "reason": "active-socket"})
                 continue
             try:
                 remove_held(child, tree, fd, report)
