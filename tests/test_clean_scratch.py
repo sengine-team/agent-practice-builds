@@ -119,9 +119,10 @@ class CleanScratchTests(CleanScratchCase):
         )
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertFalse(stale_home.exists())
-        wrap = subprocess.run([str(WRAPPER), "--help"], capture_output=True, text=True, env=self.cli_env(), check=False)
-        self.assertEqual(wrap.returncode, 0, wrap.stderr)
-        self.assertIn("Usage: clean-scratch", wrap.stdout)
+        if os.name == "posix":
+            wrap = subprocess.run([str(WRAPPER), "--help"], capture_output=True, text=True, env=self.cli_env(), check=False)
+            self.assertEqual(wrap.returncode, 0, wrap.stderr)
+            self.assertIn("Usage: clean-scratch", wrap.stdout)
 
     def test_ignores_top_level_host_toml_keys_and_rejects_malformed_lines(self) -> None:
         stale = self.stale_dir(self.fast, "top-level-ok")
