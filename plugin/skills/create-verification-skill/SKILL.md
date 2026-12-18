@@ -35,6 +35,8 @@ the affected journey and save its screenshots, transcripts, or other runtime out
 Keep the [expert review](../local-code-review/references/runtime-expert-review.md) outside deterministic CI.
 Mark its walkthroughs as judgment checks in the feature docs.
 
+For applicable performance-sensitive paths, document the deterministic `just test-perf` gate separately from live runtime verification. Record fixture seeds and scales, expected work counts, memory bounds, runtime and tool versions, commands and evidence. Explain each inapplicable metric and its substitute. Identify daemon and native allocation diagnostics separately from deterministic assertions, and mark a gate not yet implemented as unrun rather than passed. Follow `agent-practice-builds` for the pilot and CI wiring.
+
 ## 3. Seed `docs/features/`
 
 1. Create `docs/features/README.md` (`kind: process`, `status: active`) linking every feature file with its `actors` (`human`, `llm`), `surfaces` (`ui`, `tui`, `cli`, `mcp`, `api`, `ipc`, `library`, `skill`, `hook`), and an explicit **Coverage** section (`partial — seeded; unmapped surfaces: ...` or `complete`). Link `docs/features/README.md` from root `README.md` when appropriate.

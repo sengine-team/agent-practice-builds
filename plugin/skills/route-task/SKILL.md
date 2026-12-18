@@ -25,6 +25,8 @@ Pick the first playbook that fits:
 
 For the feature chain, use the changed paths, the feature docs' `source_paths` and the built-in surfaces reported by `verification-receipt surfaces --repo .` to identify live-surface changes. Cover the affected paths in the feature docs before running `just verify-install`. Follow the live install step in the repo's `verify-app` skill and cite the receipts. [Install verification recipes](../agent-practice-builds/references/recipes.md#verify-an-installed-copy-just-verify-install)
 
+For new tools and performance fixes involving input, scans, streaming, caching or retention, also follow the deterministic performance testing guidance in `agent-practice-builds`. A performance regression uses `bug-fix` to retain the original repro and add a class regression.
+
 ## 2. Guardrail priority (never jump straight to prose)
 
 When fixing recurring mistakes or adding safeguards, climb the layers from bottom to top:

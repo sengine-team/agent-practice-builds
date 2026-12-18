@@ -85,6 +85,8 @@ A single-language repository can name its recipes `lint`, `format-check`, and `t
 
 Add `docs` (`agent-practice-docs check --strict`) and `agent-practice-sprawl` (`agent-practice-sprawl check --no-update "$@"`) to `check` only when the repository has adopted them.
 
+For applicable input, scan, streaming, cache and retention paths, follow the deterministic performance testing guidance in `agent-practice-builds`. After a working pilot has been shown, add the language-appropriate `test-perf` to `just ci` and every CI path that invokes tests directly. Keep seeded work-count and memory assertions required; report environment-sensitive daemon and native diagnostics separately unless calibrated as required checks. A missing required tool fails clearly. Document any inapplicable metric and its substitute.
+
 ## 4. Tool pinning
 
 Pin exact versions so local runs and CI see the same diagnostics. A floor such as `ruff>=0.9` lets a new release add findings without a commit.

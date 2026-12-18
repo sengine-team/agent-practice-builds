@@ -26,6 +26,7 @@ Never patch a symptom before reproducing the failure.
    - The change is a lint, type, test, smoke, or CI check that fails for the class. Land it in this fix when the repository gate can run it.
    - When that check cannot land in this fix, file a garden candidate that names the class and the check. When `agent-ops` is on `PATH`, file it with `agent-ops brief add --severity info` and a title that starts with `garden candidate:`. When `agent-ops` is absent, put that same candidate in the fix report.
    - The regression test in step 3 stays. This step names the check for the class.
+   - For performance, caching, scanning or resource leaks, retain the original repro and add deterministic work-count or retained-memory regressions for the class. Check correct output, unchanged and changed work, and applicable resource bounds using `agent-practice-builds`. Put the regression in the repository gate after its working proof; document an inapplicable metric and its substitute.
 6. **Prove it works:**
    - Re-run the **exact original repro command** and confirm it now passes.
    - Run the new regression test and the repository gate (`just check`, plus `just smoke` if defined).
