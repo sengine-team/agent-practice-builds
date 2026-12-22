@@ -1,0 +1,8 @@
+set shell := ["sh", "-eu", "-c"]
+set positional-arguments
+
+# Consumer gate for the custom-lint replay. A green exit is not proof.
+ci: lint-ts
+
+lint-ts:
+    npm run lint

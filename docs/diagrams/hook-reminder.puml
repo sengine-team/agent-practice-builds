@@ -1,0 +1,75 @@
+@startuml hook-reminder
+!include style.iuml
+title remind.py: one hook call (plugin/hooks/remind.py)
+
+start
+:Read the host event as JSON from stdin;
+note right
+  Any ValueError, OSError, TypeError,
+  KeyError or AttributeError, such as an
+  unclosed quote in the command: print
+  nothing, even for Antigravity
+end note
+if (Arguments are exactly --deliver?) then (yes: Antigravity PreInvocation)
+  :Find <PLUGIN_DATA or $HOME/.cache/agent-practice-builds>/
+  <conversationId>.reminder;
+  if (Pending file exists?) then (yes)
+    :Read it, then delete it;
+    :Print injectSteps with the message
+    as a systemMessage;
+  else (no)
+    :Print nothing;
+  endif
+  stop
+else (no: PreToolUse)
+endif
+:Take the payload from toolCall.args (Antigravity),
+else tool_input, else toolInput;
+:Command = CommandLine, else command, else cmd;
+if (Command is a string?) then (no)
+  :Reply allow (Antigravity) or nothing;
+  stop
+else (yes)
+endif
+:Directory = event cwd (else the hook's cwd)
+joined with Cwd, workdir or cwd from the payload;
+if (Command has a line break or one of
+; & | < > ( ) ` $ * ? [ ] # ~ \\ ?) then (yes)
+  :No suggestion;
+else (no)
+  :Split with shlex;
+  :Drop a leading "uv run";
+  :Turn "python -m pytest" or
+  "python3 -m pytest" into "pytest";
+  if (First word is pytest, with no
+  ~--help, -h or ~--version?) then (no)
+    :No suggestion;
+  else (yes)
+    if (justfile, Justfile or .justfile
+    in the directory? First found wins) then (none)
+      :No suggestion;
+    elseif (Exactly one "# agent-practice-builds: pytest"
+    line followed by a recipe whose only
+    parameter is *NAME?) then (no: zero or several)
+      :No suggestion;
+    else (yes)
+      :Suggestion = "Use the project's scratch settings with
+      just <recipe> <pytest arguments>";
+    endif
+  endif
+endif
+if (Suggestion?) then (no)
+  :Reply allow (Antigravity) or print nothing;
+elseif (Antigravity event?) then (yes)
+  :Reply allow with the suggestion as reason;
+  if (Event has a conversationId?) then (yes)
+    :Write the suggestion atomically to
+    <conversationId>.reminder for --deliver;
+  else (no)
+  endif
+else (no)
+  :Reply hookSpecificOutput.additionalContext
+  for PreToolUse;
+endif
+stop
+@enduml

@@ -1,0 +1,13 @@
+{
+  "name": "custom-lint-replay",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "eslint --max-warnings 0 -f ./eslint-rules/replay-format.mjs ."
+  },
+  "devDependencies": {
+    "@typescript-eslint/parser": "8.75.0",
+    "eslint": "10.16.0",
+    "typescript": "6.0.3"
+  }
+}

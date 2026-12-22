@@ -1,0 +1,5 @@
+#!/bin/sh
+# Wait for a slot in the host-wide build queue; build_queue.py beside this file does the work.
+set -eu
+here=$(CDPATH='' cd -P "$(dirname "$0")" && pwd -P)
+exec python3 "$here/build_queue.py" wait "$@"

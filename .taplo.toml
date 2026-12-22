@@ -1,0 +1,4 @@
+# Keep the one-line arrays that agent-practice-docs and agent-practice-sprawl write.
+[formatting]
+array_auto_expand = false
+column_width = 200

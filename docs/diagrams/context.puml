@@ -1,0 +1,25 @@
+@startuml context
+!include <C4/C4_Context>
+!include names.puml
+title Agent Practice Builds: system context
+
+Person(contributor, $contributorLabel, "Works on a project with a coding agent; runs its just recipes")
+System_Ext(host, $hostLabel, "Claude Code, Codex, Grok or Antigravity, with the plugin installed")
+System_Ext(ci, $ciLabel, "Runs the same recipes contributors run")
+System_Ext(targetProject, $targetProjectLabel, "Any repository; its justfile holds the recipes and the optional pytest marker")
+System(agentPracticeBuilds, $agentPracticeBuildsLabel, "Agent plugin: 20 build and verification skills and a pytest reminder hook", $link="container.svg")
+System_Ext(agentPracticeDocs, $agentPracticeDocsLabel, "Checks indexed docs; this repo's just docs runs it")
+System_Ext(agentPracticeSprawl, $agentPracticeSprawlLabel, "Checks code structure against a baseline; this repo's just agent-practice-sprawl runs it")
+
+Rel(contributor, agentPracticeBuilds, "Installs for the hosts on PATH", "sh ./install.sh")
+Rel(contributor, host, "Asks for changes and checks")
+Rel(contributor, targetProject, "Runs recipes", "just")
+Rel(host, agentPracticeBuilds, "Loads the skills; sends shell tool calls to the hook", "hook event JSON")
+Rel(agentPracticeBuilds, targetProject, "Reads the '# agent-practice-builds: pytest' marker", "justfile")
+Rel(host, targetProject, "Runs shell commands and recipes")
+Rel(ci, targetProject, "Runs the gate recipe", "just")
+Rel(agentPracticeBuilds, agentPracticeDocs, "just ci runs check --strict", "CLI")
+Rel(agentPracticeBuilds, agentPracticeSprawl, "just ci runs check --no-update", "CLI")
+
+SHOW_LEGEND()
+@enduml

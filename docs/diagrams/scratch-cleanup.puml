@@ -1,0 +1,66 @@
+@startuml scratch-cleanup
+!include style.iuml
+title clean-build-scratch PROJECT: one cleanup (scripts/clean-build-scratch)
+
+start
+if (Exactly one non-empty argument
+with no "/"?) then (no)
+  :Usage or name error;
+  :exit 2;
+  stop
+else (yes)
+endif
+if (BUILD_SCRATCH_ROOT set?) then (unset)
+  :exit 0, nothing removed;
+  stop
+elseif (Empty, or not an accessible directory?) then (yes)
+  :Error;
+  :exit 1;
+  stop
+else (no)
+endif
+while (Next <root>/<PROJECT>.* entry?) is (yes)
+  if (Real directory owned by me, with a regular
+  .build-scratch-project marker, neither a symlink?) then (no)
+    :Skip;
+  else (yes)
+    if (Open the directory as fd 9?) then (failed)
+      if (Directory gone?) then (yes)
+        :Skip;
+      else (no)
+        :Error: cannot open;
+        :exit 1;
+        stop
+      endif
+    else (opened)
+      if (flock --nonblock on fd 9?) then (busy: status 75)
+        :Skip: a build holds the lock;
+      elseif (Other flock failure?) then (yes)
+        :exit with flock's status;
+        stop
+      else (locked)
+        if (Same checks again, and fd 9
+        is still this directory?) then (no)
+          :Skip;
+        elseif (Marker differs from
+        "<PROJECT>" + newline?) then (yes)
+          :Skip: another project's run;
+        elseif (cmp failed to compare?) then (yes)
+          :Error: cannot compare marker;
+          :exit with cmp's status;
+          stop
+        else (no: marker matches)
+          :rm -rf --one-file-system <run dir>;
+          if (Removed?) then (no)
+            :exit with rm's status;
+            stop
+          else (yes)
+          endif
+        endif
+      endif
+    endif
+  endif
+endwhile (no more)
+:exit 0;
+stop
+@enduml

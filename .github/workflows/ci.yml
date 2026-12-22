@@ -1,0 +1,180 @@
+name: ci
+
+# Linux, macOS, and Windows run Ruff, basedpyright, ShellCheck, and the
+# Python tests. Windows does not run checks that execute the POSIX installer
+# or /bin/sh. Feature proofs that need util-linux flock run on Linux and macOS.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - name: Keep Windows checkouts as LF
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+
+      - name: Checkout
+        # actions/checkout v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        # actions/setup-python v7.1.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.12"
+
+      - name: Set up uv
+        # astral-sh/setup-uv v10.4.2
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: "0.11.26"
+          enable-cache: "false"
+
+      - name: Set up just
+        # extractions/setup-just v4.0.0
+        uses: extractions/setup-just@53165ef7e734c5c07cb06b3c8e7b647c5aa16db3
+        with:
+          just-version: "1.59.0"
+
+      - name: Install ShellCheck and shfmt
+        # jdx/mise-action v5.6.0
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca
+        with:
+          cache: "false"
+          install_args: shellcheck shfmt
+
+      - name: Install macOS flock and GNU coreutils
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_ANALYTICS: "1"
+        run: |
+          set -euo pipefail
+          brew install flock coreutils
+          gnubin="$(brew --prefix coreutils)/libexec/gnubin"
+          echo "$gnubin" >> "$GITHUB_PATH"
+
+      - name: Put sh and python3 on PATH
+        if: runner.os == 'Windows'
+        run: |
+          set -eu
+          # python3.exe has to sit beside python.exe. A copy in another
+          # directory becomes the venv home, and the Windows launcher then
+          # looks for python.exe there and exits 103. CopyFile2 hits a
+          # sharing violation while this python.exe is running.
+          python -c 'import os, sys
+          src = sys.executable
+          dest = os.path.join(os.path.dirname(src), "python3.exe")
+          if os.path.lexists(dest):
+              raise SystemExit(0)
+          try:
+              os.link(src, dest)
+          except OSError:
+              with open(src, "rb") as src_file, open(dest, "wb") as dest_file:
+                  while True:
+                      chunk = src_file.read(1048576)
+                      if not chunk:
+                          break
+                      dest_file.write(chunk)'
+          printf '%s\n' 'C:\Program Files\Git\usr\bin' >> "$GITHUB_PATH"
+
+      - name: Sync Python tools
+        run: uv sync --locked
+
+      - name: Ruff
+        run: uv run --locked ruff check --no-fix plugin scripts tests
+
+      - name: basedpyright
+        run: uv run --locked basedpyright
+
+      - name: ShellCheck and shfmt
+        run: |
+          set -euo pipefail
+          shellcheck -s sh \
+            install.sh \
+            scripts/clean-build-scratch \
+            scripts/clean-scratch \
+            scripts/copy-build-scratch-env \
+            scripts/init-sidecar \
+            scripts/with-build-scratch \
+            scripts/wait-for-cpu \
+            scripts/build-queue \
+            scripts/verification-receipt
+          shfmt -ln posix -d \
+            install.sh \
+            scripts/clean-build-scratch \
+            scripts/clean-scratch \
+            scripts/copy-build-scratch-env \
+            scripts/init-sidecar \
+            scripts/with-build-scratch \
+            scripts/wait-for-cpu \
+            scripts/build-queue \
+            scripts/verification-receipt
+
+      - name: Python tests
+        run: |
+          set -euo pipefail
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            # Skip install.sh, /bin/sh, and the eslint shim.
+            for pattern in \
+              test_audit_tests.py \
+              test_clean_scratch.py \
+              test_hook.py \
+              test_remind_unit.py \
+              test_sidecar_build.py \
+              test_sidecar_hook.py \
+              test_skills.py \
+              test_verify_features.py \
+              test_wait_for_cpu.py \
+              test_worktree_hook.py \
+              test_worktree_hook_guards.py
+            do
+              python -B -m unittest discover -s tests -p "$pattern"
+            done
+          else
+            python -B -m unittest discover -s tests
+          fi
+
+      - name: Test audit
+        run: python -B scripts/audit_tests.py tests
+
+      - name: Feature proofs
+        run: |
+          set -euo pipefail
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            # Live proofs call flock and ./install.sh. List coverage instead.
+            python -B scripts/verify_features.py --list --strict-coverage
+          else
+            python -B scripts/verify_features.py --strict-coverage
+          fi
+
+      - name: Feature drift
+        run: |
+          set -euo pipefail
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            # install.sh --help needs a POSIX shell.
+            python -B scripts/feature_drift.py --help
+          else
+            python -B scripts/feature_drift.py .
+          fi

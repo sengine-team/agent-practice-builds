@@ -1,0 +1,13 @@
+{
+  "name": "agent-practice-builds-local",
+  "owner": {
+    "name": "sengine-team"
+  },
+  "plugins": [
+    {
+      "name": "agent-practice-builds",
+      "source": "./plugin"
+    }
+  ],
+  "description": "Set up just recipes, strict language linters and typecheckers, build scratch, scoped cleanup, and optional agent reminders."
+}

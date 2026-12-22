@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -euo pipefail
+case ${1-} in
+init | sync | status) [[ $# == 2 ]] || exit 64 ;;
+explore) [[ $# == 3 && -n $3 ]] || exit 64 ;;
+*)
+	echo 'Usage: build-codegraph {init|sync|status|explore} WORKTREE [QUERY]' >&2
+	exit 64
+	;;
+esac
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
+command -v codegraph >/dev/null || {
+	echo "CodeGraph CLI missing from PATH" >&2
+	exit 127
+}
+json=/usr/bin/jq
+if [[ ! -x $json ]]; then json=$(command -v jq) || {
+	echo "jq required" >&2
+	exit 127
+}; fi
+root=$(realpath -e -- "$2")
+cd -- "$root"
+top=$(git rev-parse --show-toplevel)
+if [[ $top != "$root" || ! -e .git ]]; then
+	echo 'Expected a Git worktree root' >&2
+	exit 65
+fi
+export CODEGRAPH_DIR=.codegraph CODEGRAPH_TELEMETRY=0 DO_NOT_TRACK=1 CODEGRAPH_NO_DAEMON=1 CODEGRAPH_NO_WATCH=1
+exec 9<.
+if [[ $1 == explore || $1 == status ]]; then
+	flock -s -w 30 9
+else
+	flock -x -w 30 9
+fi
+for file in .codegraph .codegraph/* .codegraph/.gitignore; do
+	if [[ -L $file ]]; then
+		echo "Refusing linked index: $file" >&2
+		exit 65
+	fi
+done
+if [[ $1 == init ]]; then
+	# With watching off, --yes offers Git sync hooks. Keep init manual-only.
+	unset GIT_CONFIG_PARAMETERS
+	GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null \
+		codegraph init --local-only --yes >&2
+elif [[ ! -f .codegraph/codegraph.db ]]; then
+	echo 'Missing local index. Run init for this worktree.' >&2
+	exit 66
+elif [[ $1 == sync ]]; then
+	codegraph sync >&2
+fi
+status=$(codegraph status --json)
+if ! "$json" -e --arg root "$root" ".initialized == true and .projectPath == \$root and .indexPath == (\$root + \"/.codegraph\") and has(\"worktreeMismatch\") and .worktreeMismatch == null" <<<"$status" >/dev/null; then
+	echo "CodeGraph could not confirm the worktree index" >&2
+	exit 65
+fi
+if [[ $1 == explore ]]; then
+	if ! "$json" -e '.index.state == "complete" and .rebuildInProgress == false and .pendingChanges == {"added":0,"modified":0,"removed":0}' <<<"$status" >/dev/null; then
+		echo 'Index incomplete or stale. Run sync and check status.' >&2
+		exit 75
+	fi
+	exec codegraph explore --path "$root" -- "$3"
+fi
+printf '%s\n' "$status"

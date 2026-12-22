@@ -1,0 +1,9 @@
+#!/bin/sh
+# Show the host-wide build queue (build-queue [status] [--json]) or wait in it (build-queue wait ...).
+set -eu
+here=$(CDPATH='' cd -P "$(dirname "$0")" && pwd -P)
+case "${1-}" in
+wait | status | release) ;;
+*) set -- status "$@" ;;
+esac
+exec python3 "$here/build_queue.py" "$@"

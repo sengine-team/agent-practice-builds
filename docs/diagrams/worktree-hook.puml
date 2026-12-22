@@ -1,0 +1,61 @@
+@startuml worktree-hook
+!include style.iuml
+title copy-build-scratch-env: one post-checkout (scripts/copy-build-scratch-env)
+
+start
+:git runs the hook with old id, new id and flag;
+note right
+  Any failed git, cd, mktemp or cat command
+  prints a message and exits 0
+end note
+if (Three arguments, flag 1, old id all zeros\nand 40 or 64 characters long?) then (no)
+  :exit 0;
+  note right: Not a new worktree: a branch switch or a file checkout
+  stop
+else (yes)
+endif
+:Read git worktree list --porcelain;
+if (Main worktree found and not bare?) then (no)
+  :exit 0;
+  stop
+else (yes)
+endif
+if (This worktree is the main one?) then (yes)
+  :exit 0;
+  stop
+else (no)
+endif
+if (Main .env.just is a regular file, not a symlink?) then (no)
+  :exit 0;
+  note right: Nothing to copy
+  stop
+else (yes)
+endif
+if (.env.just already exists here, even as a symlink?) then (yes)
+  :exit 0;
+  note right: Never overwrite
+  stop
+else (no)
+endif
+if (git check-ignore says .env.just is ignored?) then (no)
+  :Print "skipped": not ignored,
+or git check-ignore failed;
+  :exit 0;
+  note right: A tracked or committable copy could leak a local path
+  stop
+else (yes)
+endif
+:Copy into a private temp file in this worktree;
+if (ln temp file to .env.just succeeds?) then (yes)
+  :Print "copied";
+else (no)
+  :Leave the file another process made;
+endif
+:Remove the temp file;
+:exit 0;
+note right
+  Every path exits 0,
+  so the checkout never fails
+end note
+stop
+@enduml

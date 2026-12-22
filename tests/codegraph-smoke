@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Run with a standalone CodeGraph CLI on PATH. Keep all indexes in scratch.
+helper=${BUILD_CODEGRAPH:-"$(dirname -- "$0")/../scripts/build-codegraph"}
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+export HOME=$scratch CODEGRAPH_NO_WATCH=1
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_COMMON_DIR
+repo="$scratch/example project"
+git init -q --template= -b master "$repo"
+printf 'def sample_graph_marker(): return "original"\n' >"$repo/example.py"
+git -C "$repo" add example.py
+git -C "$repo" -c user.name=Test -c user.email=test@example.invalid commit -qm initial
+mkdir -p -- "$repo/.git/hooks" "$scratch/custom" "$scratch/expected"
+printf 'keep this hook\n' >"$scratch/expected/post-commit"
+for hooks in "$repo/.git/hooks" "$scratch/custom"; do
+	[[ $hooks != "$scratch/custom" ]] || git -C "$repo" config core.hooksPath "$hooks"
+	cp -R -- "$scratch/expected/." "$hooks/"
+	"$helper" init "$repo" >/dev/null
+	diff -r "$scratch/expected" "$hooks"
+done
+"$helper" explore "$repo" sample_graph_marker | grep -F '"original"'
+git -C "$repo" worktree add -q --detach "$repo/nested"
+expect_failure() {
+	local result=0
+	"$helper" "${@:2}" || result=$?
+	[[ $result == "$1" ]] || {
+		echo "Got $result, expected $*" >&2
+		exit 1
+	}
+}
+expect_failure 65 status "$repo/.codegraph"
+expect_failure 66 explore "$repo/nested" sample_graph_marker
+ln -s -- "$repo/.codegraph" "$repo/nested/.codegraph"
+expect_failure 65 sync "$repo/nested"
+git -C "$repo" worktree remove --force "$repo/nested"
+printf 'def sample_graph_marker(): return "after the edit"\n' >"$repo/example.py"
+expect_failure 75 explore "$repo" sample_graph_marker
+"$helper" sync "$repo" >/dev/null
+"$helper" explore "$repo" sample_graph_marker | grep -F '"after the edit"'

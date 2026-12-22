@@ -1,0 +1,3 @@
+# Prose here keeps one paragraph per line, so line length does not apply.
+config:
+  MD013: false
