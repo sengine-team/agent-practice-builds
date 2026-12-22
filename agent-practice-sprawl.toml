@@ -13,9 +13,6 @@ pytest_timeout = false
 max_unpushed_commits = 30
 max_root_source_files = 1
 
-[graph]
-loose = ["plugin/hooks/remind.py", "scripts/verify_features.py", "scripts/audit_tests.py", "scripts/feature_drift.py", "scripts/feature_drift_parse.py"]
-
 [[module]]
 name = "comment-audit"
 paths = ["scripts/audit_comments.py"]
@@ -24,6 +21,7 @@ budget_lines = 637
 reason = "Budget matches the 637 measured lines."
 owns = "Scan git diffs and target files for comment slop and emit exact file:line targets."
 capabilities = ["subprocess"]
+may_import = []
 consumers = []
 
 [[module]]
@@ -34,6 +32,7 @@ budget_lines = 781
 reason = "Budget matches the 781 measured lines."
 owns = "Compute diff stats, select review tier, pin base-branch rules, and track HEAD review state."
 capabilities = ["subprocess"]
+may_import = []
 consumers = []
 
 [[module]]
@@ -44,6 +43,7 @@ budget_lines = 753
 reason = "Budget matches the 753 measured lines."
 owns = "Run N-iteration baseline/candidate benchmarks, compute median/p95/delta, and auto-revert non-winners via git."
 capabilities = ["subprocess"]
+may_import = []
 consumers = []
 
 [[module]]
@@ -54,6 +54,7 @@ budget_lines = 557
 reason = "Budget matches the 557 measured lines."
 owns = "Parse docs/features/*.md and run deterministic fenced shell proof blocks in isolated scratch directories."
 capabilities = ["subprocess"]
+may_import = ["sidecar-build"]
 consumers = []
 
 [[module]]
@@ -64,6 +65,7 @@ budget_lines = 606
 reason = "Budget matches the 606 measured lines."
 owns = "Scan Python, Bash, TypeScript, and Rust test files statically for structural smells before LLM cleanup."
 capabilities = []
+may_import = ["sidecar-build"]
 consumers = []
 
 [[module]]
@@ -73,6 +75,8 @@ tests = ["tests/worktree_fixture.py", "tests/test_worktree_hook.py"]
 budget_lines = 107
 reason = "Budget matches the 107 measured lines."
 owns = "Exercise the build scratch environment hook in Git worktrees."
+may_import = []
+consumers = []
 
 [[module]]
 name = "worktree-hook-guard-tests"
@@ -81,6 +85,8 @@ tests = ["tests/test_worktree_hook_guards.py"]
 budget_lines = 66
 reason = "Budget matches the 66 measured lines."
 owns = "Exercise the cases where the worktree hook copies nothing."
+may_import = []
+consumers = []
 
 [[module]]
 name = "custom-lint-replay"
@@ -89,6 +95,8 @@ tests = ["tests/test_custom_lint_replay.py", "plugin/skills/setup-strict-checks/
 budget_lines = 276
 reason = "The tests budget is already at its cap, so the custom-lint replay proof has its own budget."
 owns = "Prove a custom lint fails closed before a language skill adopts it."
+may_import = []
+consumers = []
 
 [[module]]
 name = "installer-tests"
@@ -97,6 +105,8 @@ tests = ["tests/install_fixture.py"]
 budget_lines = 257
 reason = "Budget matches the 257 measured lines, including scratch environment setup and installer command guards."
 owns = "Provide the disposable host substitutes the installer tests drive."
+may_import = []
+consumers = []
 
 [[module]]
 name = "installer-stage-tests"
@@ -105,6 +115,8 @@ tests = ["tests/test_install_stage.py"]
 budget_lines = 156
 reason = "Covers 135 measured lines with 15% headroom, rounded up."
 owns = "Verify content-hash staging, idempotent install, dry-run and uninstall."
+may_import = []
+consumers = []
 
 [[module]]
 name = "installer-host-tests"
@@ -113,6 +125,8 @@ tests = ["tests/test_install_hosts.py"]
 budget_lines = 78
 reason = "Budget matches the 78 measured lines."
 owns = "Verify host selection, missing CLIs and Codex hook trust."
+may_import = []
+consumers = []
 
 [[module]]
 name = "feature-drift"
@@ -122,6 +136,8 @@ budget_lines = 576
 reason = "Budget matches the 576 measured lines because the shared tests budget and unassigned budget are full."
 owns = "Compare CLI help and just recipes with feature docs."
 capabilities = ["subprocess"]
+may_import = ["sidecar-build"]
+consumers = []
 
 [[module]]
 name = "clean-scratch-policy"
@@ -131,6 +147,8 @@ budget_lines = 101
 reason = "Budget matches measured lines after split."
 owns = "Layout rules, allow-list validation, name matching, and shared roots."
 capabilities = []
+may_import = []
+public = ["scripts/clean_scratch_policy.py"]
 consumers = ["clean-scratch-config", "clean-scratch"]
 
 [[module]]
@@ -141,6 +159,8 @@ budget_lines = 117
 reason = "Budget matches measured lines after split."
 owns = "Tree scanning, mtime/ctime age tracking, and mount-boundary guards."
 capabilities = []
+may_import = []
+public = ["scripts/clean_scratch_mounts.py"]
 consumers = ["clean-scratch"]
 
 [[module]]
@@ -151,6 +171,8 @@ budget_lines = 234
 reason = "Budget is the measured value after the split from clean-scratch."
 owns = "Read clean-scratch settings from optional host.toml and environment fallbacks; touches the filesystem only to read host.toml and resolve directories."
 capabilities = []
+may_import = ["clean-scratch-policy"]
+public = ["scripts/clean_scratch_config.py"]
 consumers = ["clean-scratch"]
 
 [[module]]
@@ -161,6 +183,8 @@ budget_lines = 186
 reason = "Budget matches measured lines after split."
 owns = "PID file, flock, and Unix socket liveness checks; never deletes."
 capabilities = []
+may_import = []
+public = ["scripts/clean_scratch_locks.py"]
 consumers = ["clean-scratch-procfs", "clean-scratch"]
 
 [[module]]
@@ -171,6 +195,8 @@ budget_lines = 330
 reason = "Budget is the measured value after the split from clean-scratch."
 owns = "Answer whether a scratch path is in use or locked: PID files, flocks, sockets, and procfs cwd, fd, maps and TMPDIR. Never deletes."
 capabilities = []
+may_import = ["clean-scratch-locks"]
+public = ["scripts/clean_scratch_procfs.py"]
 consumers = ["clean-scratch"]
 
 [[module]]
@@ -181,6 +207,8 @@ budget_lines = 150
 reason = "CLI and report extraction per the clean-scratch policy and installer plan."
 owns = "Parse cleanup arguments and report cleanup results."
 capabilities = []
+may_import = []
+public = ["scripts/clean_scratch_cli.py"]
 consumers = ["clean-scratch"]
 
 [[module]]
@@ -191,6 +219,8 @@ budget_lines = 450
 reason = "Named temp eligibility and its fixtures per the clean-scratch policy and installer plan."
 owns = "Classify protected roots and verify named temp candidates and local Git evidence."
 capabilities = ["subprocess"]
+may_import = []
+public = ["scripts/clean_scratch_tmp.py"]
 consumers = ["clean-scratch"]
 
 [[module]]
@@ -201,6 +231,7 @@ budget_lines = 980
 reason = "Budget is the measured value after the split into config, procfs and walker modules."
 owns = "Walk scratch roots and remove stale children by age, pressure or owner; the only clean-scratch module that deletes."
 capabilities = []
+may_import = ["clean-scratch-cli", "clean-scratch-config", "clean-scratch-locks", "clean-scratch-mounts", "clean-scratch-policy", "clean-scratch-procfs", "clean-scratch-tmp"]
 consumers = []
 
 [[module]]
@@ -211,6 +242,8 @@ budget_lines = 400
 reason = "Budget covers the heavy-check lane module and its tests."
 owns = "Host-wide single-holder heavy-check lane lock, ticket queue, status, and safe release."
 capabilities = []
+may_import = []
+public = ["scripts/heavy_lane.py"]
 consumers = ["build-queue"]
 
 [[module]]
@@ -221,6 +254,7 @@ budget_lines = 1478
 reason = "Budget matches the 1478 measured lines for the queue module and its tests, added 2026-12-13 to replace the wait-for-cpu poll."
 owns = "Host-wide build queue behind wait-for-cpu and build-queue: flock slots, priority and arrival order, RAM estimates, and status."
 capabilities = ["subprocess"]
+may_import = ["heavy-lane"]
 consumers = []
 
 [[module]]
@@ -231,6 +265,8 @@ budget_lines = 1559
 reason = "Budget is the 1356 measured lines plus 15% after the build-scratch owner marker and its tests."
 owns = "Resolve and initialize sidecar build directories for unowned upstream repositories without modifying upstream trees."
 capabilities = ["subprocess"]
+may_import = []
+public = ["plugin/hooks/builds_sidecar.py"]
 consumers = ["plugin", "verify-features", "feature-drift", "test-audit"]
 
 [[module]]
@@ -241,6 +277,7 @@ budget_lines = 300
 reason = "Budget is the plan's 170 + 130 line estimate for check-live-links, under the 272 measured lines plus 15%."
 owns = "Report symlinks, unit ExecStart paths, editable uv tools, PATH entries and quickshell -p paths that point into a git work tree."
 capabilities = []
+may_import = []
 consumers = ["perf-live-links"]
 
 [[module]]
@@ -251,6 +288,7 @@ budget_lines = 600
 reason = "Budget is the 545 measured lines plus 10%, capped at the plan estimate of 330 source and 270 test lines."
 owns = "Write verification-receipt/v1 receipts and decide whether a change has the sandbox-install receipts its live surfaces need."
 capabilities = ["subprocess"]
+may_import = []
 consumers = []
 
 [[module]]
@@ -261,6 +299,16 @@ budget_lines = 590
 reason = "Separate budget for the expert-review helper and its tests, including modest headroom."
 owns = "Map committed changes to documented runtime surfaces and verify captured evidence bundles."
 capabilities = ["subprocess"]
+may_import = []
+consumers = []
+
+[[module]]
+name = "scripts-package"
+paths = ["scripts/__init__.py"]
+budget_lines = 0
+reason = "Empty package marker; code belongs in the other modules."
+owns = "Make scripts an importable package so Sprawl reads its imports."
+may_import = []
 consumers = []
 
 [[module]]
@@ -277,6 +325,8 @@ tests = ["tests/test_perf_live_links.py"]
 budget_lines = 55
 reason = "Bound repeated Git probes and Python allocations at two fixture scales."
 owns = "Performance regression tests for live link target discovery."
+may_import = ["live-links"]
+consumers = []
 
 [[module]]
 name = "perf-support-tests"
@@ -285,15 +335,18 @@ tests = ["tests/perf_support.py", "tests/test_perf_collector.py", "tests/test_pe
 budget_lines = 680
 reason = "Budget covers the 671 measured lines of the perf support and collector pilot tests."
 owns = "Deterministic performance measurement helpers and collector pilot tests."
+may_import = []
+consumers = []
 
 [[module]]
 name = "plugin"
 tests = ["tests/test_skills.py", "tests/test_hook.py", "tests/test_remind_unit.py"]
-paths = ["plugin/**"]
+paths = ["plugin/hooks/__init__.py", "plugin/hooks/remind.py", "plugin/skills/**"]
 budget_lines = 100
 reason = "Raised 2026-12-06 from 84 to 100 (~15% headroom above current 84 lines in plugin/hooks/remind.py). Accepted 2026-12-06."
 owns = "Read the justfile mapping and deliver a test recipe reminder to the calling agent."
 capabilities = []
+may_import = ["sidecar-build"]
 consumers = []
 
 [[module]]

@@ -230,19 +230,19 @@ def _feature_files_in_dir(directory: Path) -> list[Path]:
 
 
 def _load_sidecar_verify(repo_root_arg: str, sidecar_arg: Path | None) -> tuple[Path, Path, Path | None]:
-    hooks_dir = str(Path(__file__).resolve().parents[1] / "plugin" / "hooks")
-    if hooks_dir not in sys.path:
-        sys.path.insert(0, hooks_dir)
-    from builds_sidecar import resolve_verify_roots
+    plugin_dir = str(Path(__file__).resolve().parents[1] / "plugin")
+    if plugin_dir not in sys.path:
+        sys.path.insert(0, plugin_dir)
+    from hooks.builds_sidecar import resolve_verify_roots
 
     return resolve_verify_roots(repo_root_arg, sidecar_arg)
 
 
 def _check_sidecar_path(candidate: Path, allowed: tuple[Path, Path]) -> Path:
-    hooks_dir = str(Path(__file__).resolve().parents[1] / "plugin" / "hooks")
-    if hooks_dir not in sys.path:
-        sys.path.insert(0, hooks_dir)
-    from builds_sidecar import ensure_within_roots
+    plugin_dir = str(Path(__file__).resolve().parents[1] / "plugin")
+    if plugin_dir not in sys.path:
+        sys.path.insert(0, plugin_dir)
+    from hooks.builds_sidecar import ensure_within_roots
 
     return ensure_within_roots(candidate, allowed, "feature path")
 

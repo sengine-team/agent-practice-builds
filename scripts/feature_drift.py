@@ -11,13 +11,22 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from feature_drift_parse import (
-    claimed_in_docs,
-    parse_flags,
-    parse_just_list,
-    parse_subcommands,
-    recipe_names,
-)
+if __package__:
+    from .feature_drift_parse import (
+        claimed_in_docs,
+        parse_flags,
+        parse_just_list,
+        parse_subcommands,
+        recipe_names,
+    )
+else:
+    from feature_drift_parse import (
+        claimed_in_docs,
+        parse_flags,
+        parse_just_list,
+        parse_subcommands,
+        recipe_names,
+    )
 
 if TYPE_CHECKING:
     from typing import Literal
@@ -116,10 +125,10 @@ def compare(
 
 
 def _resolve_roots(repo: Path, sidecar: Path | None) -> tuple[Path, Path]:
-    hooks_dir = str(Path(__file__).resolve().parents[1] / "plugin" / "hooks")
-    if hooks_dir not in sys.path:
-        sys.path.insert(0, hooks_dir)
-    from builds_sidecar import SidecarError, resolve_drift_roots
+    plugin_dir = str(Path(__file__).resolve().parents[1] / "plugin")
+    if plugin_dir not in sys.path:
+        sys.path.insert(0, plugin_dir)
+    from hooks.builds_sidecar import SidecarError, resolve_drift_roots
 
     try:
         return resolve_drift_roots(repo, sidecar)

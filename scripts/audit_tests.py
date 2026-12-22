@@ -461,10 +461,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _resolve_sidecar_targets(raw_paths: list[str], sidecar: Path | None, cwd: Path) -> tuple[list[str], Path]:
-    hooks_dir = str(Path(__file__).resolve().parents[1] / "plugin" / "hooks")
-    if hooks_dir not in sys.path:
-        sys.path.insert(0, hooks_dir)
-    from builds_sidecar import resolve_audit_targets
+    plugin_dir = str(Path(__file__).resolve().parents[1] / "plugin")
+    if plugin_dir not in sys.path:
+        sys.path.insert(0, plugin_dir)
+    from hooks.builds_sidecar import resolve_audit_targets
 
     return resolve_audit_targets(raw_paths, sidecar, cwd)
 
