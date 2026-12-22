@@ -93,7 +93,25 @@ class CleanScratchTests(CleanScratchCase):
         report = clean_scratch.Report(dry_run=True)
         with mock.patch("scripts.clean_scratch_mounts.os.scandir", wraps=os.scandir) as scandir:
             clean_scratch.clean_disk(clean_scratch_config.load_settings(self.config).disk_scratch, report)
-        self.assertEqual(scandir.call_count, 1, "only the root itself may be listed")
+        listed = [call.args[0] for call in scandir.call_args_list if str(call.args[0]) != str(self.disk)]
+        self.assertEqual(listed, [], "only the root itself may be listed")
+        self.assertEqual((report.removed, report.skipped), ([], []))
+
+    def test_a_recent_entry_deep_in_an_old_child_keeps_it(self) -> None:
+        write_toml(self.config, f'[disk_scratch]\npath = "{self.disk.as_posix()}"\nmax_age_days = 14\n')
+        child = self.disk / "old-outside"
+        (child / "a/b/c").mkdir(parents=True)
+        later = time.time() + 15 * 86400
+        os.utime(child / "a/b", (later, later))
+        report = clean_scratch.Report(dry_run=False)
+        with (
+            mock.patch.object(clean_scratch.time, "time", return_value=later),
+            mock.patch("scripts.clean_scratch_mounts.os.scandir", wraps=os.scandir) as scandir,
+        ):
+            clean_scratch.clean_disk(clean_scratch_config.load_settings(self.config).disk_scratch, report)
+        listed = [str(call.args[0]) for call in scandir.call_args_list if str(call.args[0]) != str(self.disk)]
+        self.assertEqual(listed, [str(child), str(child / "a")])
+        self.assertTrue((child / "a/b/c").is_dir())
         self.assertEqual((report.removed, report.skipped), ([], []))
 
     def test_age_only_cleanup_still_removes_old_children(self) -> None:
