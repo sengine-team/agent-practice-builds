@@ -39,7 +39,8 @@ Options:
   --owner KIND:ID   only this owner's marked build runs, at any age
   -h, --help        show this help text and exit
 
-/tmp itself is reported and skipped whole. Roots inside /tmp are refused, and
+/tmp itself is reported and skipped whole; with --owner, each entry in it is
+reported and skipped instead. Roots inside /tmp are refused, and
 no option makes this command delete there.
 """
 

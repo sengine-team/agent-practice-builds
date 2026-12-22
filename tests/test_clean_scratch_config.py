@@ -103,6 +103,6 @@ class CleanScratchConfigTests(CleanScratchCase):
             bad = self.run_cli()
             self.assertEqual(bad.returncode, 1, bad_line)
             self.assertIn("invalid host.toml line", bad.stderr)
-        write_toml(self.config, '[[offload]]\nname = "peer"\n[[ disk_scratch ]]\npath = "/unused"\n')
+        write_toml(self.config, '[[offload]]\nname = "peer"\n[[\tdisk_scratch ]]\npath = "/unused"\n')
         self.assertIn("only one [disk_scratch] table is supported", self.run_cli().stderr)
 

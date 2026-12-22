@@ -58,7 +58,7 @@ def parse_host_toml(text: str) -> dict[str, dict[str, str]]:
             continue
         if line.startswith("[") and line.endswith("]"):
             current = line[1:-1].strip()
-            if (single := current.replace(" ", "")) in {"[fast_tmp]", "[disk_scratch]"}:
+            if (single := "".join(current.split())) in {"[fast_tmp]", "[disk_scratch]"}:
                 raise CleanError(f"host.toml lists [{single}]; only one {single} table is supported")
             tables.setdefault(current, {})
             continue
