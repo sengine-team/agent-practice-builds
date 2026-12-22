@@ -296,8 +296,18 @@ starts. Leave them unset and the command never evicts under pressure. The
 warning levels for other tools. `clean-scratch` ignores them and never treats
 them as eviction limits.
 
-Under `[fast_tmp]`, each child of the root is aged on its own by the newest
-mtime anywhere inside it. A child named `agent-ops` is never touched, because
+Only one `[fast_tmp]` and one `[disk_scratch]` table are supported. Writing
+either as a list, such as `[[disk_scratch]]`, is an error. Other tables, and
+top-level keys other than `fast_tmp` and `disk_scratch`, are ignored. Setting
+those two names as top-level keys is an error, and so is a dotted key such as
+`fast_tmp.path`. Every line in the file must still be a table header, a comment
+or a one-line `key = value`, so an array that spans lines is an error even in
+an ignored table.
+
+Under `[fast_tmp]`, each child of the root is aged on its own by the newer of
+mtime and ctime anywhere inside it. Children of `[disk_scratch]` are aged the
+same way. A moved or re-permissioned file therefore counts as recent even when
+its mtime is old. A child named `agent-ops` is never touched, because
 `agent-ops clean` owns it. Children named `pytest-of-*`, `aoci` and `apd-ci`
 are shared roots: the command keeps them and ages each of their children
 separately. `skip` and `descend` add more glob patterns to those two lists.
@@ -315,6 +325,28 @@ set and the root is still over that limit after age cleanup, the command
 removes the oldest remaining eligible children until usage is back under the
 limit. It never evicts a child that changed within the last hour. Omitting
 those keys leaves age as the only trigger.
+
+A PID file is a regular file named `pid`, `.pid`, `lock`, `.lock` or anything
+ending in `.pid`, directly inside the candidate directory. It counts only when
+it is at most 64 bytes and holds one positive decimal number. Larger files and
+other text, such as a package manager's lock file, name no process. Files
+ending in `.lock` are checked only for a held flock, and their contents are
+ignored.
+
+### Why clean-scratch leaves /tmp alone
+
+`clean-scratch` reports `/tmp` and skips it. Many programs share `/tmp`, and
+nothing records who made a folder there.
+
+Earlier versions had rules for `aoci.*` and `aobase.*` folders in `/tmp`, with
+deletion turned off until each folder had a record of its maker. No program
+makes those folders. People and agents typed the names by hand to get a short
+`TMPDIR` for one test run, so nothing could write the record. The rules were
+removed.
+
+To have temporary folders cleaned automatically, put them under a
+`[disk_scratch]` or `[fast_tmp]` root outside `/tmp`. For a one-off run, remove
+the folder yourself when the run ends.
 
 ### Reclaim one finished owner's build runs
 

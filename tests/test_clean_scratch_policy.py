@@ -8,9 +8,9 @@ from pathlib import Path
 from scripts import clean_scratch_policy
 
 if __package__:
-    from .clean_scratch_fixture import CleanScratchCase, write_toml
+    from .clean_scratch_fixture import CleanScratchCase
 else:
-    from clean_scratch_fixture import CleanScratchCase, write_toml
+    from clean_scratch_fixture import CleanScratchCase
 
 
 class CleanScratchPolicyTests(CleanScratchCase):
@@ -38,7 +38,7 @@ class CleanScratchPolicyTests(CleanScratchCase):
             self.assertFalse(clean_scratch_policy.shared_root(shared, layout, lambda _p: False))
             self.assertFalse(clean_scratch_policy.shared_root(link, layout, lambda _p: True))
 
-    def test_allow_list_and_refuse_broad_tmp_apply(self) -> None:
+    def test_allow_list_limits_candidates_and_rejects_catch_all(self) -> None:
         named = self.stale_dir(self.fast, "aoci.named")
         other = self.stale_dir(self.fast, "claude-1000")
         proc = self.run_cli("--allow", "aoci.*", "--allow", "aobase.*", "--json")
@@ -49,11 +49,6 @@ class CleanScratchPolicyTests(CleanScratchCase):
         self.assertIn({"path": str(other), "reason": "not-allowed"}, payload["skipped"])
         broad = self.run_cli("--allow", "*")
         self.assertEqual(broad.returncode, 1)
-        if Path("/tmp").is_dir():
-            write_toml(self.config, '[fast_tmp]\npath = "/tmp"\nmax_age_hours = 24\n')
-            refused = self.run_cli("--apply")
-            self.assertEqual(refused.returncode, 1)
-            self.assertIn("refusing broad --apply on /tmp", refused.stderr)
 
 
 if __name__ == "__main__":

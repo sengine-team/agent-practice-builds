@@ -2,73 +2,79 @@ from __future__ import annotations
 
 import os
 import subprocess
+import sys
 import unittest
+from typing import TYPE_CHECKING
 from unittest import mock
 
 from scripts import clean_scratch, clean_scratch_config, clean_scratch_tmp
 
+if TYPE_CHECKING:
+    from pathlib import Path
+
 if __package__:
-    from .clean_scratch_fixture import CleanScratchCase, write_toml
+    from .clean_scratch_fixture import SCRIPT, CleanScratchCase, write_toml
 else:
-    from clean_scratch_fixture import CleanScratchCase, write_toml
+    from clean_scratch_fixture import SCRIPT, CleanScratchCase, write_toml
 
 
-@unittest.skipUnless(os.name == "posix", "requires POSIX mode bits")
-class NamedTempTests(CleanScratchCase):
-    def test_structural_predicates(self) -> None:
-        first, second = self.fast / "aoci.one", self.fast / "aobase.two"
-        for candidate in (first, second):
-            candidate.mkdir(mode=0o700)
-            (candidate / "test_repository").mkdir()
-            (candidate / "xdg_config_home").mkdir()
-        link = self.fast / "aoci.link"
-        link.symlink_to(first)
-        nested = first / "test_repository" / "aobase.nested"
-        nested.mkdir()
-        with mock.patch.object(clean_scratch_tmp, "TMP_ROOT", self.fast):
-            with mock.patch.object(clean_scratch_tmp, "approved_uid", return_value=first.stat().st_uid + 1):
-                self.assertEqual(clean_scratch_tmp.candidate_reason(first), "not-owned-by-user")
-            with mock.patch.object(clean_scratch_tmp, "approved_uid", return_value=first.stat().st_uid):
-                for candidate in (first, second):
-                    self.assertIsNone(clean_scratch_tmp.candidate_reason(candidate))
-                self.assertEqual(clean_scratch_tmp.candidate_reason(link), "not-real-directory")
-                self.assertEqual(clean_scratch_tmp.candidate_reason(nested), "not-allowed")
-                for mode in (0o755, 0o4700):
-                    first.chmod(mode)
-                    self.assertEqual(clean_scratch_tmp.candidate_reason(first), "wrong-mode")
-                first.chmod(0o700)
-                (first / "unexpected").touch()
-                self.assertEqual(clean_scratch_tmp.candidate_reason(first), "unexpected-top-level-entry")
+@unittest.skipUnless(sys.platform == "linux", "requires Linux process and mount evidence")
+class TempRootTests(CleanScratchCase):
+    def assert_passes_in_mount_namespace(self, script: str, *args: str | Path) -> None:
+        if subprocess.run(["unshare", "-Urm", "true"], capture_output=True, check=False).returncode:
+            self.skipTest("no unprivileged mount namespace")
+        result = subprocess.run(["unshare", "-Urm", "sh", "-c", script, "mount-test", *args], capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
 
-    def test_git_local_config(self) -> None:
-        tree = self.fast / "aoci.git"
-        worktree, bare = tree / "test_worktree", tree / "test_bare"
-        metadata = worktree / ".git"
-        metadata.mkdir(parents=True)
-        bare.mkdir()
-        (bare / "HEAD").touch()
-        (bare / "config").write_text("[core]\n bare = true\n", encoding="utf-8")
-        config = metadata / "config"
-        for value, reason in (
-            ("", None),
-            ('[remote "origin"]\n url = ../test_bare\n', None),
-            (f'[remote "origin"]\n url = {bare}\n', None),
-            (f'[remote "origin"]\n url = {self.disk}\n', "outside-git-remote"),
-            (f'[remote "origin"]\n url = ../test_bare\n pushurl = {self.disk}\n', "outside-git-remote"),
-            ('[remote "origin"]\n url = https://example.invalid/repo\n', "outside-git-remote"),
-            ('[remote "origin"]\n url = ext::command\n', "outside-git-remote"),
-            ("[include]\n path = elsewhere\n", "git-config-indirection"),
-            ('[url "/other"]\n insteadOf = ../test_bare\n', "git-config-indirection"),
-            ("[broken", "unreadable-git-evidence"),
-        ):
-            with self.subTest(value=value):
-                config.write_text(value, encoding="utf-8")
-                self.assertEqual(clean_scratch_tmp.remote_reason(tree, (metadata, bare)), reason)
-        config.unlink()
-        config.symlink_to(bare / "config")
-        self.assertEqual(clean_scratch_tmp.remote_reason(tree, (metadata, bare)), "unreadable-git-evidence")
-        with mock.patch.object(clean_scratch_tmp.subprocess, "run", side_effect=subprocess.TimeoutExpired("git", 3)):
-            self.assertEqual(clean_scratch_tmp.remote_reason(tree, (bare,)), "unreadable-git-evidence")
+    def test_temp_aliases_are_refused_on_every_route(self) -> None:
+        # A tmpfs hides the real /tmp inside this namespace before anything is created there.
+        script = """
+set -eu
+mount --make-rprivate /
+mount -t tmpfs tmpfs /tmp
+mkdir -m 700 /tmp/aoci.box "$1/alias" "$1/inner" "$1/disk/control"
+mount --bind /tmp "$1/alias"
+mount --bind /tmp/aoci.box "$1/inner"
+exec "$2" -B - "$1" "$3" <<'PY'
+import subprocess, sys
+from pathlib import Path
+root, script, kept, failed = Path(sys.argv[1]), sys.argv[2], Path("/tmp/aoci.box/test_x"), []
+def run(fast, disk, *args, **env):
+    (root / "alias.toml").write_text(f"[fast_tmp]\\nmax_age_hours = 0\\n{fast}\\n[disk_scratch]\\nmax_age_days = 0\\n{disk}\\n")
+    subprocess.run([sys.executable, "-B", script, "--config", root / "alias.toml", "--apply", *args], env={"HOME": str(root), **env})
+for path in map(str, (root / "inner", root / "alias/aoci.box", root / "alias", "/proc/self/root/tmp", "/tmp")):
+    for args, env in (
+        (("", ""), {"TMPDIR": path}), (("", "", "--owner", "pane:1"), {"TMPDIR": path}),
+        ((f'path = "{path}"', ""), {}), (("", f'path = "{path}"'), {}), (("", ""), {"BUILD_SCRATCH_ROOT": path}),
+        (("", "", "--allow", "aoci.*", "--allow", "test_*"), {"TMPDIR": path}),
+    ):
+        kept.mkdir(parents=True, exist_ok=True)
+        for tree in (kept, kept.parent):
+            (tree / ".build-scratch-owner").write_text("pane:1")
+        run(*args, **env)
+        if not (kept / ".build-scratch-owner").exists():
+            failed.append((args, env))
+run("", f'path = "{root}/disk"')
+if failed or (root / "disk/control").exists():
+    sys.exit(f"DELETED {failed}, or the ordinary control directory was kept")
+PY
+"""
+        self.assert_passes_in_mount_namespace(script, self.root, sys.executable, SCRIPT)
+
+    def test_unreadable_temp_identity_is_refused(self) -> None:
+        self.assertFalse(any(map(clean_scratch_tmp.overlaps_tmp, (self.disk, self.disk / "missing"))))
+        for owner, name in ((os, "open"), (os.path, "samestat"), (type(self.fast), "stat")):
+            with self.subTest(name=name), mock.patch.object(owner, name, side_effect=PermissionError):
+                self.assertTrue(clean_scratch_tmp.aliases_tmp(self.disk, self.fast, containing=True))
+
+    def test_temp_root_is_skipped_whole_without_failing(self) -> None:
+        candidate = self.stale_dir(self.fast, "aoci.old")
+        with mock.patch.object(clean_scratch_tmp, "TMP_ROOT", self.fast), mock.patch.object(clean_scratch, "emit") as emit:
+            for args in (["--dry-run"], ["--apply"], ["--apply", "--allow", "aoci.*"]):
+                self.assertEqual(clean_scratch.main(["--config", str(self.config), *args]), 0)
+                report = emit.call_args.args[0]
+                self.assertEqual((report.removed, report.skipped), ([], [{"path": str(self.fast), "reason": "protected-temp-root"}]))
+        self.assertTrue(candidate.is_dir())
 
     def test_root_preflight_before_either_profile_or_owner(self) -> None:
         candidate = self.stale_dir(self.disk, "normal")

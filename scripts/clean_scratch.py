@@ -161,14 +161,13 @@ def list_children(root: Path) -> list[Path]:
 
 
 def candidates(root: Path, layout: Layout, report: Report, mounts: frozenset[Path]) -> list[tuple[Path, Tree]]:
-    temporary = root == _tmp.tmp_root()
     paths: list[Path] = []
     for child in list_children(root):
         if _policy.matches(child.name, layout.skip):
             report.skipped.append({"path": str(child), "reason": "excluded"})
         elif child in mounts:
             report.skipped.append({"path": str(child), "reason": "cross-device"})
-        elif not temporary and _policy.shared_root(child, layout, _proc.owned_by_user) and not _tmp.overlaps_tmp(child):
+        elif _policy.shared_root(child, layout, _proc.owned_by_user) and not _tmp.overlaps_tmp(child):
             try:
                 paths.extend(child.iterdir())
             except OSError:
@@ -177,28 +176,24 @@ def candidates(root: Path, layout: Layout, report: Report, mounts: frozenset[Pat
             paths.append(child)
     found: list[tuple[Path, Tree]] = []
     for path in paths:
-        tree = scan_candidate(path, layout, report, mounts, temporary=temporary)
+        tree = scan_candidate(path, layout, report, mounts)
         if tree is not None:
             found.append((path, tree))
-    found.sort(key=lambda item: item[1].newest_ctime if temporary else item[1].newest)
+    found.sort(key=lambda item: item[1].newest)
     return found
 
 
-def scan_candidate(
-    path: Path, layout: Layout, report: Report, mounts: frozenset[Path], *, temporary: bool
-) -> Tree | None:
+def scan_candidate(path: Path, layout: Layout, report: Report, mounts: frozenset[Path]) -> Tree | None:
     try:
         reason = None
         if layout.allow and not _policy.matches(path.name, layout.allow):
             reason = "not-allowed"
-        elif temporary:
-            reason = "cross-device" if any(m.is_relative_to(path) for m in mounts) else _tmp.candidate_reason(path)
         elif not path.is_symlink() and _tmp.overlaps_tmp(path):
             reason = "protected-temp-root"
         if reason is None:
             if path.is_symlink():
                 return None
-            return _mounts.scan(path, mounts, strict=True) if temporary else _mounts.scan(path, mounts)
+            return _mounts.scan(path, mounts)
     except (OSError, RuntimeError):
         reason = "unreadable"
     report.skipped.append({"path": str(path), "reason": reason})
@@ -217,68 +212,17 @@ def temp_mounts(*, optional: bool = False) -> frozenset[Path] | None:
         return None
 
 
-def temp_liveness_reason(path: Path, tree: Tree) -> str | None:
-    # A stream probe cannot rule out datagram or other namespace bindings.
-    if tree.sockets:
-        return "unverified-temp-socket"
-    unreadable: list[str] = []
-    in_use = process_paths_in_use(skip_own_handles=True, unreadable=unreadable, strict=True)
-    if _proc.path_in_use(path, in_use):
-        return "skipped-in-use"
-    return "unreadable-processes" if unreadable else None
-
-
-def verify_temp_snapshot(path: Path, previous: Tree, tree: Tree) -> str | None:
-    if tree.cross_device:
-        return "cross-device"
-    if tree != previous:
-        return "changed-temp-evidence"
-    if time.time() - tree.newest_ctime < _tmp.MIN_IDLE:
-        return "temp-ctime-too-recent"
-    return _tmp.remote_reason(path, tree.repositories) or _tmp.provenance_reason(path) or temp_liveness_reason(path, tree)
-
-
-def refresh_temp(path: Path, previous: Tree, held: int) -> tuple[str | None, Tree]:
-    """Refresh deletion evidence while the caller holds the candidate lock."""
+def remove_held(path: Path, tree: Tree, held: int, report: Report) -> int:
     try:
-        mounts = temp_mounts()
-        if mounts is None:
-            return "unreadable-mounts", previous
-        if any(m.is_relative_to(path) for m in mounts):
-            return "cross-device", previous
-        reason = _tmp.candidate_reason(path)
-        if reason is not None:
-            return reason, previous
-        if held < 0 or not os.path.samestat(os.fstat(held), path.lstat()):
-            return "unverified-temp-lock", previous
-        tree = _mounts.scan(path, mounts, strict=True)
-        reason = verify_temp_snapshot(path, previous, tree)
-        if reason is not None:
-            return reason, tree
-        final = temp_mounts()
-        if final is None:
-            return "unreadable-mounts", tree
-        if final != mounts or _mounts.scan(path, final, strict=True) != tree or not os.path.samestat(os.fstat(held), path.lstat()):
-            return "changed-temp-evidence", tree
-        return _tmp.provenance_reason(path), tree
-    except (OSError, RuntimeError):
-        return "unreadable-temp-evidence", previous
-
-
-def remove_held(path: Path, tree: Tree, held: int, report: Report, *, temporary: bool = False) -> int:
-    try:
-        if temporary:
-            reason, tree = refresh_temp(path, tree, held)
-        else:
-            reason = "protected-temp-root" if _tmp.overlaps_tmp(path) else None
-            if not reason and sys.platform == "linux":
-                mounts = temp_mounts()
-                if mounts is None:
-                    reason = "unreadable-mounts"
-                elif any(m.is_relative_to(path) for m in mounts):
-                    reason = "cross-device"
-            if not reason and not report.dry_run and _proc.path_in_use(path, process_paths_in_use(skip_own_handles=True)):
-                reason = "skipped-in-use"
+        reason = "protected-temp-root" if _tmp.overlaps_tmp(path) else None
+        if not reason and sys.platform == "linux":
+            mounts = temp_mounts()
+            if mounts is None:
+                reason = "unreadable-mounts"
+            elif any(m.is_relative_to(path) for m in mounts):
+                reason = "cross-device"
+        if not reason and not report.dry_run and _proc.path_in_use(path, process_paths_in_use(skip_own_handles=True)):
+            reason = "skipped-in-use"
         if reason is not None:
             report.skipped.append({"path": str(path), "reason": reason})
             return 0
@@ -287,22 +231,19 @@ def remove_held(path: Path, tree: Tree, held: int, report: Report, *, temporary:
         _locks.release_lock(held)
 
 
-def age_pass(found: list[tuple[Path, Tree]], max_age: float, pressure: bool, report: Report, remaining: Held, *, temporary: bool = False) -> int:
+def age_pass(found: list[tuple[Path, Tree]], max_age: float, pressure: bool, report: Report, remaining: Held) -> int:
     """Remove children idle past max_age; keep the locks of idle ones that pressure may evict."""
     freed = 0
     now = time.time()
     for child, tree in found:
-        idle = now - (tree.newest_ctime if temporary else tree.newest)
-        if temporary and idle < _tmp.MIN_IDLE:
-            report.skipped.append({"path": str(child), "reason": "temp-ctime-too-recent"})
-            continue
+        idle = now - tree.newest
         if idle < max_age and (not pressure or idle < PRESSURE_MIN_IDLE_SECONDS):
             continue
         held = eligible_child(child, report, tree)
         if held is None:
             continue
         if idle >= max_age:
-            freed += remove_held(child, tree, held, report, temporary=temporary)
+            freed += remove_held(child, tree, held, report)
         else:
             remaining.append((child, tree, held))
     return freed
@@ -322,11 +263,11 @@ def clean_root(
     """
     root = root.resolve()
     validate_root(root, disk=False)
-    temporary = root == _tmp.tmp_root()
+    if root == _tmp.tmp_root():
+        report.skipped.append({"path": str(root), "reason": "protected-temp-root"})
+        return
     layout = layout or Layout()
-    if temporary and not report.dry_run and not layout.allow:
-        raise _config.CleanError("refusing broad --apply on /tmp without an explicit allow-list (--allow or fast_tmp.allow)")
-    mounts = temp_mounts(optional=not temporary)
+    mounts = temp_mounts(optional=True)
     if mounts is None:
         report.skipped.append({"path": str(root), "reason": "unreadable-mounts"})
         return
@@ -337,10 +278,10 @@ def clean_root(
     held_bytes = sum(tree.size for _path, tree in found)
     remaining: Held = []
     try:
-        held_bytes -= age_pass(found, max_age, still_over is not None, report, remaining, temporary=temporary)
+        held_bytes -= age_pass(found, max_age, still_over is not None, report, remaining)
         while remaining and still_over is not None and still_over(held_bytes):
             child, tree, held = remaining.pop(0)
-            held_bytes -= remove_held(child, tree, held, report, temporary=temporary)
+            held_bytes -= remove_held(child, tree, held, report)
     finally:
         for _child, _tree, held in remaining:
             _locks.release_lock(held)

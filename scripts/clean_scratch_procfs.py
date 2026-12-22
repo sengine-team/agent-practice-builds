@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import stat
 import sys
+from contextlib import suppress
 from pathlib import Path
 
 if __package__:
@@ -39,20 +40,18 @@ def mapped_paths(process: Path) -> list[Path]:
     return found
 
 
-def environ_tmpdir(process: Path, cwd: Path | None = None) -> Path | None:
+def environ_tmpdir(process: Path) -> Path | None:
     raw = (process / "environ").read_bytes()
     for entry in raw.split(b"\0"):
         if entry.startswith(b"TMPDIR="):
             value = os.fsdecode(entry[len(b"TMPDIR=") :])
             if value.startswith("/"):
                 return Path(os.path.realpath(value))
-            if value and cwd is not None:
-                return Path(os.path.realpath(cwd / value))
             return None
     return None
 
 
-def cmdline_paths(process: Path, cwd: Path | None = None) -> list[Path]:
+def cmdline_paths(process: Path) -> list[Path]:
     raw = (process / "cmdline").read_bytes()
     found: list[Path] = []
     for token in raw.split(b"\0"):
@@ -60,12 +59,9 @@ def cmdline_paths(process: Path, cwd: Path | None = None) -> list[Path]:
             continue
         text = os.fsdecode(token)
         candidate = text.partition("=")[2] if not text.startswith("/") and "=" in text else text
-        if candidate.startswith("/"):
-            path = Path(candidate)
-        elif cwd is not None and candidate and not candidate.startswith("-"):
-            path = cwd / candidate
-        else:
+        if not candidate.startswith("/"):
             continue
+        path = Path(candidate)
         found.append(path)
         resolved = Path(os.path.realpath(path))
         if resolved != path:
@@ -78,12 +74,11 @@ def process_handles(
     *,
     handles: bool,
     include_cmdline: bool = True,
-    strict: bool = False,
 ) -> tuple[list[Path], list[Path], bool]:
     """Return cwd, root and fd links, mapped, cmdline and TMPDIR paths, and whether any read was refused."""
     links = [process / "cwd", process / "root"]
     targets: list[Path] = []
-    cwd, blocked = read_process_link(process / "cwd") if strict else (None, False)
+    blocked = False
     if handles:
         try:
             links.extend((process / "fd").iterdir())
@@ -92,11 +87,11 @@ def process_handles(
             blocked = True
     if include_cmdline:
         try:
-            targets.extend(cmdline_paths(process, cwd))
+            targets.extend(cmdline_paths(process))
         except OSError:
             blocked = True
     try:
-        tmpdir = environ_tmpdir(process, cwd)
+        tmpdir = environ_tmpdir(process)
     except OSError:
         blocked = True
         tmpdir = None
@@ -105,27 +100,15 @@ def process_handles(
     return links, targets, blocked
 
 
-def read_process_link(link: Path) -> tuple[Path | None, bool]:
-    try:
-        return link.readlink(), False
-    except FileNotFoundError:
-        return None, False
-    except OSError:
-        return None, True
-
-
-def link_targets(links: list[Path]) -> tuple[list[Path], bool]:
+def link_targets(links: list[Path]) -> list[Path]:
     targets: list[Path] = []
-    blocked = False
     for link in links:
-        target, refused = read_process_link(link)
-        blocked = blocked or refused
-        if target is not None:
-            targets.append(target)
-    return targets, blocked
+        with suppress(OSError):
+            targets.append(link.readlink())
+    return targets
 
 
-def process_paths_in_use(skip_own_handles: bool = False, unreadable: list[str] | None = None, *, strict: bool = False) -> set[Path]:
+def process_paths_in_use(skip_own_handles: bool = False, unreadable: list[str] | None = None) -> set[Path]:
     """Take one procfs snapshot of cwd, root, fd, mapped-file, cmdline and TMPDIR paths of the user's processes.
 
     With skip_own_handles, this process's fds and maps are left out so locks it holds do not count.
@@ -134,18 +117,14 @@ def process_paths_in_use(skip_own_handles: bool = False, unreadable: list[str] |
     """
     paths: set[Path] = set()
     if sys.platform != "linux":
-        if strict:
-            raise OSError("process inspection unavailable")
         return paths
     own = str(os.getpid())
     for process in Path("/proc").iterdir():
-        if not process.name.isdecimal() or (not strict and not owned_by_user(process)):
+        if not process.name.isdecimal() or not owned_by_user(process):
             continue
         handles = not (skip_own_handles and process.name == own)
-        links, targets, blocked = process_handles(process, handles=handles, include_cmdline=process.name != own, strict=strict)
-        linked, refused = link_targets(links)
-        targets.extend(linked)
-        blocked = blocked or (strict and refused)
+        links, targets, blocked = process_handles(process, handles=handles, include_cmdline=process.name != own)
+        targets.extend(link_targets(links))
         if blocked and unreadable is not None and process.exists():
             unreadable.append(process.name)
         for target in targets:

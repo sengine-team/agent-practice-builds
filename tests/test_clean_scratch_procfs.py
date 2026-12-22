@@ -35,8 +35,7 @@ class CleanScratchProcfsTests(CleanScratchCase):
         (process / "cwd").symlink_to(self.fast)
         (process / "environ").write_bytes(b"")
         links, _, _ = clean_scratch_procfs.process_handles(process, handles=False, include_cmdline=False)
-        paths, refused = clean_scratch_procfs.link_targets(links)
-        self.assertFalse(refused)
+        paths = clean_scratch_procfs.link_targets(links)
         self.assertIn(root, paths)
 
     def test_manifest_lockfiles_do_not_trigger_active_pid_skip(self) -> None:

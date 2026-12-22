@@ -226,11 +226,11 @@ consumers = ["clean-scratch"]
 [[module]]
 name = "clean-scratch-tmp"
 paths = ["scripts/clean_scratch_tmp.py"]
-tests = ["tests/test_clean_scratch_tmp.py", "tests/test_clean_scratch_tmp_guards.py"]
-budget_lines = 450
-reason = "Named temp eligibility and its fixtures per the clean-scratch policy and installer plan."
-owns = "Classify protected roots and verify named temp candidates and local Git evidence."
-capabilities = ["subprocess"]
+tests = ["tests/test_clean_scratch_tmp.py"]
+budget_lines = 165
+reason = "Temp-root identity and its bind-mount fixtures, measured after the named temp rules were removed, with 15% headroom."
+owns = "Recognise the shared temp root under any name, so cleanup never deletes in it."
+capabilities = []
 may_import = []
 public = ["scripts/clean_scratch_tmp.py"]
 consumers = ["clean-scratch"]

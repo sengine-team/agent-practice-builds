@@ -39,9 +39,8 @@ Options:
   --owner KIND:ID   only this owner's marked build runs, at any age
   -h, --help        show this help text and exit
 
-In /tmp only direct aoci.* and aobase.* directories are checked, and deletion
-is off, so all are kept. Apply requires an explicit allow-list. Disk and owner
-cleanup cannot delete protected temp paths.
+/tmp itself is reported and skipped whole. Roots inside /tmp are refused, and
+no option makes this command delete there.
 """
 
 

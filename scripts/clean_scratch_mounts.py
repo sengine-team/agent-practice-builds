@@ -6,7 +6,7 @@ import os
 import re
 import stat
 import sys
-from contextlib import nullcontext, suppress
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -21,9 +21,6 @@ class Tree:
     writable: bool = True
     sockets: tuple[Path, ...] = ()
     cross_device: bool = False
-    newest_ctime: float = 0.0
-    repositories: tuple[Path, ...] = ()
-    identity: tuple[int, int] | None = None
 
 
 def mount_entry(fields: list[str], seen: set[str]) -> Path:
@@ -53,21 +50,13 @@ def is_mount_boundary(path: Path, info: os.stat_result, expected_dev: int, mount
     return info.st_dev != expected_dev or path in mounts or (is_dir and os.path.ismount(path))
 
 
-def git_metadata(directory: Path, names: set[str]) -> list[Path]:
-    found = [directory / ".git"] if ".git" in names else []
-    if directory.name != ".git" and "HEAD" in names and names & {"objects", "refs", "config", "commondir"}:
-        found.append(directory)
-    return found
-
-
 def is_directory(entry: os.DirEntry[str], info: os.stat_result) -> bool:
     return stat.S_ISDIR(info.st_mode) and not entry.is_junction()
 
 
-def scan(path: Path, mounts: frozenset[Path] = frozenset(), *, strict: bool = False) -> Tree:
+def scan(path: Path, mounts: frozenset[Path] = frozenset()) -> Tree:
     info = path.lstat()
-    newest_ctime = info.st_ctime
-    newest = max(info.st_mtime, newest_ctime)
+    newest = max(info.st_mtime, info.st_ctime)
     if stat.S_ISLNK(info.st_mode):
         return Tree(newest, 0, 0)
     is_root_dir = stat.S_ISDIR(info.st_mode)
@@ -77,18 +66,14 @@ def scan(path: Path, mounts: frozenset[Path] = frozenset(), *, strict: bool = Fa
         return Tree(newest, info.st_size, 1)
     root_dev, size, inodes, writable, cross_device = info.st_dev, 0, 1, True, False
     sockets: list[Path] = []
-    repositories: list[Path] = []
     pending = [str(path)]
-    missing = nullcontext() if strict else suppress(FileNotFoundError)
     while pending:
         current = pending.pop()
-        with missing:
+        with suppress(FileNotFoundError):
             entries = list(os.scandir(current))
-            if strict:
-                repositories.extend(git_metadata(Path(current), {entry.name for entry in entries}))
             writable = writable and os.access(current, os.W_OK | os.X_OK)
             for entry in entries:
-                with missing:
+                with suppress(FileNotFoundError):
                     entry_path = Path(entry.path)
                     if entry_path in mounts:
                         cross_device = True
@@ -99,7 +84,6 @@ def scan(path: Path, mounts: frozenset[Path] = frozenset(), *, strict: bool = Fa
                         cross_device = True
                         continue
                     inodes += 1
-                    newest_ctime = max(newest_ctime, entry_info.st_ctime)
                     newest = max(newest, entry_info.st_mtime, entry_info.st_ctime)
                     if is_dir:
                         pending.append(entry.path)
@@ -107,4 +91,4 @@ def scan(path: Path, mounts: frozenset[Path] = frozenset(), *, strict: bool = Fa
                         sockets.append(entry_path)
                     elif not stat.S_ISLNK(entry_info.st_mode):
                         size += entry_info.st_size
-    return Tree(newest, size, inodes, writable, tuple(sockets), cross_device, newest_ctime, tuple(sorted(repositories)), (info.st_dev, info.st_ino))
+    return Tree(newest, size, inodes, writable, tuple(sockets), cross_device)
