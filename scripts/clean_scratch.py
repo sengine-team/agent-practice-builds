@@ -160,7 +160,14 @@ def list_children(root: Path) -> list[Path]:
         raise _config.CleanError(f"cannot list {root}: {exc}") from exc
 
 
-def candidates(root: Path, layout: Layout, report: Report, mounts: frozenset[Path]) -> list[tuple[Path, Tree]]:
+def candidates(
+    root: Path,
+    layout: Layout,
+    report: Report,
+    mounts: frozenset[Path],
+    recent_after: float,
+) -> list[tuple[Path, Tree]]:
+    """Scan root's children, oldest first. Children newer than recent_after are dropped, partly read."""
     paths: list[Path] = []
     for child in list_children(root):
         if _policy.matches(child.name, layout.skip):
@@ -176,14 +183,20 @@ def candidates(root: Path, layout: Layout, report: Report, mounts: frozenset[Pat
             paths.append(child)
     found: list[tuple[Path, Tree]] = []
     for path in paths:
-        tree = scan_candidate(path, layout, report, mounts)
-        if tree is not None:
+        tree = scan_candidate(path, layout, report, mounts, recent_after)
+        if tree is not None and tree.newest <= recent_after:
             found.append((path, tree))
     found.sort(key=lambda item: item[1].newest)
     return found
 
 
-def scan_candidate(path: Path, layout: Layout, report: Report, mounts: frozenset[Path]) -> Tree | None:
+def scan_candidate(
+    path: Path,
+    layout: Layout,
+    report: Report,
+    mounts: frozenset[Path],
+    recent_after: float,
+) -> Tree | None:
     try:
         reason = None
         if layout.allow and not _policy.matches(path.name, layout.allow):
@@ -193,7 +206,7 @@ def scan_candidate(path: Path, layout: Layout, report: Report, mounts: frozenset
         if reason is None:
             if path.is_symlink():
                 return None
-            return _mounts.scan(path, mounts)
+            return _mounts.scan(path, mounts, recent_after)
     except (OSError, RuntimeError):
         reason = "unreadable"
     report.skipped.append({"path": str(path), "reason": reason})
@@ -274,7 +287,9 @@ def clean_root(
     if _locks.flock_busy(root):
         report.skipped.append({"path": str(root), "reason": "active-lock"})
         return
-    found = candidates(root, layout, report, mounts)
+    # Without a size or watermark limit only age can remove a child, so one recent entry settles it.
+    recent_after = float("inf") if still_over is not None else time.time() - max_age
+    found = candidates(root, layout, report, mounts, recent_after)
     held_bytes = sum(tree.size for _path, tree in found)
     remaining: Held = []
     try:

@@ -54,7 +54,8 @@ def is_directory(entry: os.DirEntry[str], info: os.stat_result) -> bool:
     return stat.S_ISDIR(info.st_mode) and not entry.is_junction()
 
 
-def scan(path: Path, mounts: frozenset[Path] = frozenset()) -> Tree:
+def scan(path: Path, mounts: frozenset[Path] = frozenset(), recent_after: float = float("inf")) -> Tree:
+    """Walk one tree until it is done or newer than recent_after; past that, only newest may be used."""
     info = path.lstat()
     newest = max(info.st_mtime, info.st_ctime)
     if stat.S_ISLNK(info.st_mode):
@@ -67,7 +68,7 @@ def scan(path: Path, mounts: frozenset[Path] = frozenset()) -> Tree:
     root_dev, size, inodes, writable, cross_device = info.st_dev, 0, 1, True, False
     sockets: list[Path] = []
     pending = [str(path)]
-    while pending:
+    while pending and newest <= recent_after:
         current = pending.pop()
         with suppress(FileNotFoundError):
             entries = list(os.scandir(current))

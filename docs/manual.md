@@ -311,7 +311,10 @@ its mtime is old. A child named `agent-ops` is never touched, because
 `agent-ops clean` owns it. Children named `pytest-of-*`, `aoci` and `apd-ci`
 are shared roots: the command keeps them and ages each of their children
 separately. `skip` and `descend` add more glob patterns to those two lists.
-Symlinks are left alone. The command lists each tree once per run.
+Symlinks are left alone. The command lists each tree at most once per run. When
+age is the only trigger, it stops reading a tree once it has seen an entry too
+recent to remove. With a watermark or `max_size_gb` set, it reads every tree in full,
+because it needs their sizes.
 
 The default mode is `--dry-run`. It reports reclaimable bytes and inodes and
 leaves files in place. `--apply` deletes eligible paths. `--json` writes the

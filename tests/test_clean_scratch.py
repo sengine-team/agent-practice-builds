@@ -85,6 +85,31 @@ class CleanScratchTests(CleanScratchCase):
         self.assertFalse(older.exists())
         self.assertTrue(newer.exists())
 
+    def test_age_only_cleanup_does_not_read_recent_children(self) -> None:
+        write_toml(self.config, f'[disk_scratch]\npath = "{self.disk.as_posix()}"\nmax_age_days = 14\n')
+        for index in range(5):
+            fresh = self.disk / f"fresh-{index}"
+            (fresh / "deep/er").mkdir(parents=True)
+        report = clean_scratch.Report(dry_run=True)
+        with mock.patch("scripts.clean_scratch_mounts.os.scandir", wraps=os.scandir) as scandir:
+            clean_scratch.clean_disk(clean_scratch_config.load_settings(self.config).disk_scratch, report)
+        self.assertEqual(scandir.call_count, 1, "only the root itself may be listed")
+        self.assertEqual((report.removed, report.skipped), ([], []))
+
+    def test_age_only_cleanup_still_removes_old_children(self) -> None:
+        write_toml(self.config, f'[disk_scratch]\npath = "{self.disk.as_posix()}"\nmax_age_days = 14\n')
+        old = self.stale_dir(self.disk, "old", b"x" * 64)
+        report = clean_scratch.Report(dry_run=False)
+        later = time.time() + 15 * 86400
+        fresh = self.disk / "fresh"
+        fresh.mkdir()
+        os.utime(fresh, (later, later))
+        with mock.patch.object(clean_scratch.time, "time", return_value=later):
+            clean_scratch.clean_disk(clean_scratch_config.load_settings(self.config).disk_scratch, report)
+        self.assertFalse(old.exists())
+        self.assertTrue(fresh.is_dir())
+        self.assertGreaterEqual(report.reclaimed_bytes, 64)
+
     def test_source_has_no_machine_paths(self) -> None:
         text = SCRIPT.read_text(encoding="utf-8") + WRAPPER.read_text(encoding="utf-8")
         self.assertNotRegex(text, r"/(?:mnt|home|media|srv|Users)/")
