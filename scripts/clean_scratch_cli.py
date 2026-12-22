@@ -39,9 +39,9 @@ Options:
   --owner KIND:ID   only this owner's marked build runs, at any age
   -h, --help        show this help text and exit
 
-/tmp only permits direct aoci.* and aobase.* directories with verified local
-provenance. Apply requires an explicit allow-list. Disk and owner cleanup
-cannot delete protected temp paths.
+In /tmp only direct aoci.* and aobase.* directories are checked, and deletion
+is off, so all are kept. Apply requires an explicit allow-list. Disk and owner
+cleanup cannot delete protected temp paths.
 """
 
 

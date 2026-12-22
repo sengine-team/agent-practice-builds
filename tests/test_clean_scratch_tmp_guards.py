@@ -15,9 +15,9 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 if __package__:
-    from .clean_scratch_fixture import CleanScratchCase
+    from .clean_scratch_fixture import SCRIPT, CleanScratchCase
 else:
-    from clean_scratch_fixture import CleanScratchCase
+    from clean_scratch_fixture import SCRIPT, CleanScratchCase
 
 
 @unittest.skipUnless(sys.platform == "linux", "requires Linux process and mount evidence")
@@ -36,9 +36,13 @@ class NamedTempGuardTests(CleanScratchCase):
         clean_scratch.clean_root(self.fast, 86400 if pressure else 0, (lambda _: True) if pressure else None, report, layout)
         return report
 
-    def test_named_mounts_rejected_before_age_and_under_lock(self) -> None:
+    def assert_passes_in_mount_namespace(self, script: str, *args: str | Path) -> None:
         if subprocess.run(["unshare", "-Urm", "true"], capture_output=True, check=False).returncode:
             self.skipTest("no unprivileged mount namespace")
+        result = subprocess.run(["unshare", "-Urm", "sh", "-c", script, "mount-test", *args], capture_output=True, text=True, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_named_mounts_rejected_before_age_and_under_lock(self) -> None:
         bind = self.named_tree()
         ram = self.fast / "aobase.ram"
         ram.mkdir(mode=0o700)
@@ -77,27 +81,57 @@ for dry in (True, False):
             locks.release_lock(held)
 PY
 """
-        result = subprocess.run(
-            ["unshare", "-Urm", "sh", "-c", script, "mount-test", source, self.fast, sys.executable],
-            capture_output=True, text=True, check=False,
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_passes_in_mount_namespace(script, source, self.fast, sys.executable)
         self.assertEqual(marker.read_text(encoding="utf-8"), "intact")
         self.assertTrue(bind.is_dir() and ram.is_dir())
 
-    def test_provenance_binds_directory_and_is_refreshed(self) -> None:
+    def test_temp_aliases_are_refused_on_every_route(self) -> None:
+        # A tmpfs hides the real /tmp inside this namespace before anything is created there.
+        script = """
+set -eu
+mount --make-rprivate /
+mount -t tmpfs tmpfs /tmp
+mkdir -m 700 /tmp/aoci.box "$1/alias" "$1/inner" "$1/disk/control"
+mount --bind /tmp "$1/alias"
+mount --bind /tmp/aoci.box "$1/inner"
+exec "$2" -B - "$1" "$3" <<'PY'
+import subprocess, sys
+from pathlib import Path
+root, script, kept, failed = Path(sys.argv[1]), sys.argv[2], Path("/tmp/aoci.box/test_x"), []
+def run(fast, disk, *args, **env):
+    (root / "alias.toml").write_text(f"[fast_tmp]\\nmax_age_hours = 0\\n{fast}\\n[disk_scratch]\\nmax_age_days = 0\\n{disk}\\n")
+    subprocess.run([sys.executable, "-B", script, "--config", root / "alias.toml", "--apply", *args], env={"HOME": str(root), **env})
+for path in map(str, (root / "inner", root / "alias/aoci.box", root / "alias", "/proc/self/root/tmp")):
+    for args, env in (
+        (("", ""), {"TMPDIR": path}), (("", "", "--owner", "pane:1"), {"TMPDIR": path}),
+        ((f'path = "{path}"', ""), {}), (("", f'path = "{path}"'), {}), (("", ""), {"BUILD_SCRATCH_ROOT": path}),
+    ):
+        kept.mkdir(parents=True, exist_ok=True)
+        for tree in (kept, kept.parent):
+            (tree / ".build-scratch-owner").write_text("pane:1")
+        run(*args, **env)
+        if not (kept / ".build-scratch-owner").exists():
+            failed.append((args, env))
+run("", f'path = "{root}/disk"')
+if failed or (root / "disk/control").exists():
+    sys.exit(f"DELETED {failed}, or the ordinary control directory was kept")
+PY
+"""
+        self.assert_passes_in_mount_namespace(script, self.root, sys.executable, SCRIPT)
+
+    def test_unreadable_temp_identity_is_refused(self) -> None:
+        self.named_tree()
+        self.assertFalse(any(map(clean_scratch_tmp.overlaps_tmp, (self.disk, self.disk / "missing"))))
+        for owner, name in ((os, "open"), (os.path, "samestat"), (type(self.fast), "stat")):
+            with self.subTest(name=name), mock.patch.object(owner, name, side_effect=PermissionError):
+                self.assertTrue(clean_scratch_tmp.aliases_tmp(self.disk, self.fast, containing=True))
+
+    def test_provenance_is_refreshed(self) -> None:
         path = self.named_tree()
-        info = path.stat()
-        record = clean_scratch_tmp.HostEvidence(socket.gethostname(),path,info.st_dev,info.st_ino,info.st_uid,info.st_ctime_ns)
-        self.assertEqual(clean_scratch_tmp.provenance_reason(path), "missing-host-provenance")
-        with (mock.patch.object(clean_scratch_tmp,"trusted_evidence",side_effect=[record,None]),
-              mock.patch.object(clean_scratch,"process_paths_in_use",return_value=set()),
-              mock.patch.object(time,"time",return_value=time.time()+3700)):
-            self.assertIn({"path":str(path),"reason":"missing-host-provenance"},self.run_named().skipped)
-        path.rename(self.fast/"moved")
-        path.mkdir(mode=0o700)
-        with mock.patch.object(clean_scratch_tmp,"trusted_evidence",return_value=record):
-            self.assertEqual(clean_scratch_tmp.provenance_reason(path),"changed-host-provenance")
+        with (mock.patch.object(clean_scratch_tmp, "provenance_reason", side_effect=[None, "refreshed"]),
+              mock.patch.object(clean_scratch, "process_paths_in_use", return_value=set()),
+              mock.patch.object(time, "time", return_value=time.time() + 3700)):
+            self.assertIn({"path": str(path), "reason": "refreshed"}, self.run_named().skipped)
 
     def test_age_and_pressure_use_exact_ctime_boundary(self) -> None:
         path = self.named_tree("aobase.clock")
@@ -117,15 +151,12 @@ PY
             self.assertEqual(self.run_named(dry_run=False).removed, [str(path)])
         self.assertFalse(path.exists())
 
-    def test_missing_and_foreign_provenance_and_mount_evidence_keep_tree(self) -> None:
+    def test_disabled_deletion_and_mount_evidence_keep_tree(self) -> None:
         path = self.named_tree()
         with mock.patch.object(time, "time", return_value=time.time() + 3700):
             for dry in (True, False):
                 report = self.run_named(dry_run=dry)
-                self.assertIn({"path": str(path), "reason": "missing-host-provenance"}, report.skipped)
-                with mock.patch.object(clean_scratch_tmp, "provenance_reason", return_value="foreign-host-provenance"):
-                    report = self.run_named(dry_run=dry)
-                    self.assertIn({"path": str(path), "reason": "foreign-host-provenance"}, report.skipped)
+                self.assertIn({"path": str(path), "reason": "named-temp-deletion-disabled"}, report.skipped)
                 with mock.patch.object(clean_scratch, "temp_mounts", side_effect=[frozenset(), None]):
                     report = self.run_named(dry_run=dry)
                     self.assertIn({"path": str(path), "reason": "unreadable-mounts"}, report.skipped)
@@ -143,7 +174,7 @@ PY
             report = self.run_named(dry_run=False)
         self.assertIn({"path": str(other), "reason": "not-allowed"}, report.skipped)
         self.assertIn({"path": str(suite), "reason": "not-allowed"}, report.skipped)
-        self.assertIn({"path": str(path), "reason": "missing-host-provenance"}, report.skipped)
+        self.assertIn({"path": str(path), "reason": "named-temp-deletion-disabled"}, report.skipped)
         self.assertTrue(nested.is_dir())
 
     def test_bound_datagram_socket_keeps_tree(self) -> None:

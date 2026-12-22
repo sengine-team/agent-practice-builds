@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import os
-import socket
+import re
 import stat
 import subprocess
-from dataclasses import dataclass
+import sys
 from pathlib import Path
 
 TMP_ROOT = Path("/tmp")
@@ -22,13 +22,47 @@ def invalid_root(path: Path | None, *, disk: bool) -> bool:
     if path is None:
         return False
     canonical, root = path.resolve(), tmp_root()
-    return canonical.is_relative_to(root) and (disk or canonical != root)
+    return disk if canonical == root else canonical.is_relative_to(root) or aliases_tmp(canonical, root, containing=False)
 
 
 def overlaps_tmp(path: Path) -> bool:
     canonical = path.resolve()
     root = tmp_root()
-    return canonical.is_relative_to(root) or root.is_relative_to(canonical)
+    return canonical.is_relative_to(root) or root.is_relative_to(canonical) or aliases_tmp(canonical, root, containing=True)
+
+
+def aliases_tmp(path: Path, root: Path, *, containing: bool) -> bool:
+    """Whether path reaches the temp root's files under another name; unreadable identity counts as yes."""
+    try:
+        anchor, _ = root.stat(), path.stat()
+    except FileNotFoundError:
+        return False  # No temp root to protect, as on Windows, or nothing at path to delete.
+    except OSError:
+        return True
+    try:
+        if any(os.path.samestat(part.stat(), anchor) for part in (path, *path.parents)):
+            return True
+        if sys.platform != "linux":
+            return False
+        (device, place), (tmp_device, tmp_place) = filesystem_place(path), filesystem_place(root)
+    except (OSError, ValueError):
+        return True
+    return device == tmp_device and (place.is_relative_to(tmp_place) or (containing and tmp_place.is_relative_to(place)))
+
+
+def filesystem_place(path: Path) -> tuple[str, Path]:
+    """Return the filesystem and the position inside it, which are the same through every bind mount."""
+    handle = os.open(path, os.O_PATH | os.O_CLOEXEC)
+    try:
+        mount_id = re.findall(r"^mnt_id:\s*(\d+)$", Path(f"/proc/self/fdinfo/{handle}").read_text(encoding="ascii"), re.MULTILINE)
+    finally:
+        os.close(handle)
+    for line in os.fsdecode(Path("/proc/self/mountinfo").read_bytes()).split("\n"):
+        fields = line.split(" ")
+        if fields[:1] == mount_id:
+            source, target = (re.sub(r"\\([0-7]{3})", lambda code: chr(int(code[1], 8)), field) for field in fields[3:5])
+            return fields[2], Path(source) / path.relative_to(target)
+    raise OSError("mount not found")
 
 
 def candidate_reason(path: Path) -> str | None:
@@ -53,36 +87,9 @@ def approved_uid() -> int:
     return os.geteuid()
 
 
-@dataclass(frozen=True)
-class HostEvidence:
-    """Identity supplied by a trusted issuer outside the candidate tree."""
-    host: str
-    path: Path
-    device: int
-    inode: int
-    uid: int
-    ctime_ns: int
-
-
-def trusted_evidence(_path: Path) -> HostEvidence | None:
-    # No approved issuer yet. Never trust an in-tree marker or an environment override.
-    return None
-
-
-def provenance_reason(path: Path) -> str | None:
-    try:
-        record = trusted_evidence(path)
-        if record is None:
-            return "missing-host-provenance"
-        if not record.host or record.host != socket.gethostname():
-            return "foreign-host-provenance"
-        info = path.lstat()
-        expected = HostEvidence(record.host, path, info.st_dev, info.st_ino, info.st_uid, info.st_ctime_ns)
-        if record != expected or not stat.S_ISDIR(info.st_mode):
-            return "changed-host-provenance"
-    except (OSError, ValueError):
-        return "unreadable-host-provenance"
-    return None
+def provenance_reason(_path: Path) -> str | None:
+    # Nothing records who made these directories, so all are kept. Never trust an in-tree marker or an environment override.
+    return "named-temp-deletion-disabled"
 
 
 def local_remote(value: bytes, base: Path, candidate: Path) -> bool:
