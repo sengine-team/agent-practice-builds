@@ -164,15 +164,15 @@ docs:
     agent-practice-docs check --strict
 
 # Compare the current code against the Agent Practice Sprawl baseline.
-agent-practice-sprawl *ARGS:
+sprawl *args:
     @agent-practice-sprawl check --no-update "$@"
 
 # Run read-only Sprawl audit against per-language base standards and integration-point complexity.
-sprawl-audit *ARGS:
+sprawl-audit *args:
     @agent-practice-sprawl audit "$@"
 
 # Run the shell, Python and config checks, tests, feature proofs, test audit and both repository checks.
-check: _wait-cpu format-check-config lint lint-py lint-config typecheck-py test verify-features test-audit docs agent-practice-sprawl
+check: _wait-cpu format-check-config lint lint-py lint-config typecheck-py test verify-features test-audit docs sprawl
 
 # Full local and CI gate.
 ci: _wait-cpu check

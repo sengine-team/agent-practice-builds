@@ -83,7 +83,7 @@ List only the languages the repository has. Every name in a composite must be a 
 
 A single-language repository can name its recipes `lint`, `format-check`, and `typecheck` directly. If a typechecker is too slow for `check`, such as a full `tsc -b` on a large monorepo, leave it out of `typecheck` and add it as `ci: _wait-cpu check typecheck-slow`. It still runs in `ci`.
 
-Add `docs` (`agent-practice-docs check --strict`) and `agent-practice-sprawl` (`agent-practice-sprawl check --no-update "$@"`) to `check` only when the repository has adopted them. When adopting Agent Practice Sprawl, also expose `sprawl-audit` (`agent-practice-sprawl audit "$@"`) alongside `agent-practice-sprawl` (kept outside `check`).
+Add `docs` (`agent-practice-docs check --strict`) and `sprawl` (`agent-practice-sprawl check --no-update "$@"`) to `check` only when the repository has adopted them. When adopting Agent Practice Sprawl, also expose `sprawl-audit` (`agent-practice-sprawl audit "$@"`) alongside `sprawl` (kept outside `check`).
 
 For applicable input, scan, streaming, cache and retention paths, follow the deterministic performance testing guidance in `agent-practice-builds`. After a working pilot has been shown, add the language-appropriate `test-perf` to `just ci` and every CI path that invokes tests directly. Keep seeded work-count and memory assertions required; report environment-sensitive daemon and native diagnostics separately unless calibrated as required checks. A missing required tool fails clearly. Document any inapplicable metric and its substitute.
 
