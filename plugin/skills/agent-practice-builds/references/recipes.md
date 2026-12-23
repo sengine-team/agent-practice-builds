@@ -255,10 +255,14 @@ docs:
 
 agent-practice-sprawl *args:
     agent-practice-sprawl check --no-update "$@"
+
+sprawl-audit *args:
+    agent-practice-sprawl audit "$@"
 ```
 
 Run `just agent-practice-sprawl` for the default check or `just agent-practice-sprawl --format json` when
-another tool needs to read the result.
+another tool needs to read the result. Run `just sprawl-audit` (kept outside `check`) for a read-only
+audit against per-language base standards and integration-point complexity.
 
 ## QML projects with Qt 6 qmllint and qmltestrunner
 

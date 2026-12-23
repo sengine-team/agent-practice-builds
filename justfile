@@ -167,6 +167,10 @@ docs:
 agent-practice-sprawl *ARGS:
     @agent-practice-sprawl check --no-update "$@"
 
+# Run read-only Sprawl audit against per-language base standards and integration-point complexity.
+sprawl-audit *ARGS:
+    @agent-practice-sprawl audit "$@"
+
 # Run the shell, Python and config checks, tests, feature proofs, test audit and both repository checks.
 check: _wait-cpu format-check-config lint lint-py lint-config typecheck-py test verify-features test-audit docs agent-practice-sprawl
 
