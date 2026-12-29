@@ -49,7 +49,7 @@ test-changed base="origin/master":
 
 # Full unittest discovery already includes these deterministic work budgets.
 test-perf:
-    scripts/with-build-scratch python3 -B -m unittest tests.test_perf_support tests.test_perf_collector tests.test_perf_live_links
+    scripts/with-build-scratch python3 -B -m unittest tests.perf.test_perf_support tests.perf.test_perf_collector tests.perf.test_perf_live_links
 
 # Check POSIX shell formatting and static diagnostics.
 lint:

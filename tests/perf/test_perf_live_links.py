@@ -7,8 +7,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from scripts.check_live_links import work_tree
-from tests.perf_support import WorkCounters, measure_allocations
+from scripts.practice_builds.live_links.targets import work_tree
+from tests.perf.support import WorkCounters, measure_allocations
 
 
 class LiveLinkBudgets(unittest.TestCase):

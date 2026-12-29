@@ -7,6 +7,7 @@ surfaces: [cli]
 source_paths:
   - scripts/check-live-links
   - scripts/check_live_links.py
+  - scripts/practice_builds/live_links/**
 ---
 
 # Find runtime paths that point into Git worktrees

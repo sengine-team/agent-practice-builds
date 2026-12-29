@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 from typing import final, override
 
-from tests.perf_support import (
+from tests.perf.support import (
     WorkCounters,
     assert_retained_at_most,
     measure_allocations,
