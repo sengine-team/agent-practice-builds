@@ -43,10 +43,31 @@ class VerifyFeaturesTests(unittest.TestCase):
             plain = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True, check=False)
             self.assertEqual(plain.returncode, 0, plain.stderr)
             self.assertIn("feat.a", plain.stdout)
-            for extra, named in (([*command, "--sidecar", "side"], env), (command, env | {"AGENT_PRACTICE_SIDECAR": "side"})):
-                refused = subprocess.run(extra, cwd=root, env=named, capture_output=True, text=True, check=False)
-                self.assertEqual(refused.returncode, 2, refused.stderr)
-                self.assertIn("error: a sidecar needs plugin/hooks/builds_sidecar.py", refused.stderr)
+            home, side = root / "home", root / "side"
+            side.mkdir()
+            env |= {"HOME": str(home), "XDG_CONFIG_HOME": str(home), "XDG_STATE_HOME": str(home / "state"), "GIT_CEILING_DIRECTORIES": str(root.parent)}
+            subprocess.run(["git", "init", "-q", str(root)], check=True)
+            config, pointer = home / "agent-ops/config.toml", root / ".git/info/agent-practice-sidecar"
+            for label, files, args, extra in (
+                ("--sidecar", {}, ["--sidecar", "side"], {}),
+                ("AGENT_PRACTICE_SIDECAR", {}, [], {"AGENT_PRACTICE_SIDECAR": "side"}),
+                (str(pointer), {pointer: f"# note\n{side}\n"}, [], {}),
+                ("sidecar.toml", {root / "sidecar.toml": 'app_root = "."\n'}, ["--repo-root", "docs"], {}),
+                (str(config), {config: f'[sidecars.x]\nrepo = "{root}"\ndir = "{side}"\n'}, [], {}),
+            ):
+                with self.subTest(label=label):
+                    for path, text in files.items():
+                        write_doc(path.parent, path.name, text)
+                    refused = subprocess.run([*command, *args], cwd=root, env=env | extra, capture_output=True, text=True, check=False)
+                    self.assertEqual((refused.returncode, refused.stdout), (2, ""), refused.stderr)
+                    self.assertIn(label, refused.stderr)
+                    self.assertIn("needs plugin/hooks/builds_sidecar.py", refused.stderr)
+                    for path in files:
+                        path.unlink()
+            for unrelated in (f'[sidecars.x]\nrepo = "/usr"\ndir = "{side}"\n', f'[sidecars.x]\nrepo = "{root}"\n', "[other]\n", "broken ["):
+                with self.subTest(unrelated=unrelated):
+                    write_doc(config.parent, config.name, unrelated)
+                    self.assertEqual(subprocess.run(command, cwd=root, env=env, check=False, capture_output=True).returncode, 0)
 
     def test_automated_proofs_run_isolated_and_manual_blocks_never_execute(self) -> None:
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
