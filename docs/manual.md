@@ -264,6 +264,11 @@ From this checkout, run `scripts/clean-scratch`. `./install.sh` and
 `practice_builds/` package they import into the user command directory `~/.local/bin`. Put that
 directory on `PATH` to run `clean-scratch` and `init-sidecar` by name.
 
+Both installers then delete the helper files that earlier versions copied there and this version
+no longer uses, such as `heavy_lane.py`. They delete a file only when its SHA-256 matches a
+published version in `scripts/dropped-helpers.sha256`. They leave any other file of that name in
+place and print its path.
+
 The command reads optional local settings from
 `${XDG_CONFIG_HOME:-$HOME/.config}/agent-practice/host.toml`. A missing file is
 valid. Paths in that file stay on the machine that owns them. The shared

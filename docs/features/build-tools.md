@@ -10,6 +10,7 @@ source_paths:
   - scripts/clean-*
   - scripts/clean_scratch.py
   - scripts/install-helper-package
+  - scripts/dropped-helpers.sha256
   - scripts/practice_builds/host.py
   - scripts/practice_builds/queue_core/**
   - scripts/practice_builds/scratch_cleanup/**

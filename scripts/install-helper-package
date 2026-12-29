@@ -1,9 +1,43 @@
 #!/bin/sh
 # Copy the practice_builds package beside the installed commands that import it.
 # Usage: install-helper-package DEST
+#        install-helper-package --remove-dropped DEST
+# Run the second form after the commands are replaced: the old ones import the dropped files.
 set -eu
 
 here=$(CDPATH='' cd -P "$(dirname "$0")" && pwd -P)
+
+dropped=$here/dropped-helpers.sha256
+
+# Each line of the list is the SHA-256 and name of a file that an earlier version installed and
+# this one does not. Delete a file only when its content is listed; name any other.
+remove_dropped() {
+	seen=
+	while read -r _ name; do
+		file=$1/$name
+		case " $seen " in *" $name "*) continue ;; esac
+		seen="$seen $name"
+		if [ ! -e "$file" ] && [ ! -L "$file" ]; then continue; fi
+		if [ -f "$file" ] && [ ! -L "$file" ] && is_known_copy "$file" "$name"; then
+			rm -f -- "$file"
+		else
+			printf 'install-helper-package: not a known earlier copy, left in place: %s\n' "$file" >&2
+		fi
+	done <"$dropped"
+}
+
+is_known_copy() {
+	sum=$(python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())' <"$1") || return 1
+	while read -r known name; do
+		if [ "$known $name" = "$sum $2" ]; then return 0; fi
+	done <"$dropped"
+	return 1
+}
+
+if [ "$1" = --remove-dropped ]; then
+	remove_dropped "$2"
+	exit 0
+fi
 dest=$1
 package=$dest/practice_builds
 

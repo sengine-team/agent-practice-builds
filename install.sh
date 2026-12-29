@@ -301,6 +301,7 @@ install_helpers() {
 	python3 -c 'import os, sys
 for path in sys.argv[1:]:
     os.chmod(path, 0o755)' "$@"
+	sh "$root/scripts/install-helper-package" --remove-dropped "$dest" || fail 'Cannot remove dropped helpers'
 }
 
 if "$uninstall" && [ -z "$selected" ]; then exit 0; fi
