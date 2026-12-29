@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -30,6 +31,23 @@ def write_doc(root: Path, rel: str, content: str) -> Path:
 
 
 class VerifyFeaturesTests(unittest.TestCase):
+    def test_a_copy_runs_without_the_plugin_and_refuses_a_sidecar(self) -> None:
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
+            root = Path(tmp)
+            (root / "scripts").mkdir()
+            shutil.copy(SCRIPT, root / "scripts")
+            shutil.copytree(SCRIPT.parent / "feature_proofs", root / "scripts/feature_proofs", ignore=shutil.ignore_patterns("__pycache__"))
+            write_doc(root, "docs/features/a.md", "---\nkind: feature\n---\n- `feat.a` (`cli`) A.\n\n```sh verify feat.a\ntrue\n```\n")
+            command = [sys.executable, "-B", "scripts/verify_features.py", "--strict-coverage"]
+            env = {key: value for key, value in os.environ.items() if key != "AGENT_PRACTICE_SIDECAR"}
+            plain = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(plain.returncode, 0, plain.stderr)
+            self.assertIn("feat.a", plain.stdout)
+            for extra, named in (([*command, "--sidecar", "side"], env), (command, env | {"AGENT_PRACTICE_SIDECAR": "side"})):
+                refused = subprocess.run(extra, cwd=root, env=named, capture_output=True, text=True, check=False)
+                self.assertEqual(refused.returncode, 2, refused.stderr)
+                self.assertIn("error: a sidecar needs plugin/hooks/builds_sidecar.py", refused.stderr)
+
     def test_automated_proofs_run_isolated_and_manual_blocks_never_execute(self) -> None:
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
             root = Path(tmp)
