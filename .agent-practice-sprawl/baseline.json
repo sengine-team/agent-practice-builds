@@ -1,6 +1,8 @@
 {
   "graph_rule": 1,
+  "identity_origin": "ca2ec38f7dd27ce81cf988d0f56ff449b66dce8d",
   "sections": {
+    "adr-trace": {},
     "arch-api-break": {},
     "arch-dead-code": {},
     "arch-dead-shim": {},
@@ -14,16 +16,92 @@
     "boundary-edges": {},
     "boundary-edges-full": {},
     "clones": {},
+    "deprecated-callers": {},
     "edges": {},
     "exceptions": {},
+    "folder-sprawl": {
+      "dir:docs/diagrams": {
+        "value": 27
+      },
+      "dir:tests": {
+        "value": 38
+      }
+    },
     "fork-or-upstream": {},
     "functions": {},
-    "module-capability": {},
+    "module-capability": {
+      "clean-scratch-locks::network": {
+        "value": 1
+      },
+      "live-link-targets::network": {
+        "value": 1
+      }
+    },
     "module-cluster": {
+      "benchmark-core::clusters": {
+        "value": 1
+      },
+      "build-queue::clusters": {
+        "value": 1
+      },
+      "clean-scratch-activity::clusters": {
+        "value": 0
+      },
+      "clean-scratch-cli::clusters": {
+        "value": 0
+      },
+      "clean-scratch-config::clusters": {
+        "value": 0
+      },
+      "clean-scratch-host-toml::clusters": {
+        "value": 0
+      },
+      "clean-scratch-locks::clusters": {
+        "value": 0
+      },
+      "clean-scratch-mount-table::clusters": {
+        "value": 0
+      },
+      "clean-scratch-mounts::clusters": {
+        "value": 0
+      },
+      "clean-scratch-policy::clusters": {
+        "value": 0
+      },
+      "clean-scratch-procfs::clusters": {
+        "value": 0
+      },
+      "clean-scratch-sweep::clusters": {
+        "value": 1
+      },
+      "clean-scratch-tmp::clusters": {
+        "value": 0
+      },
+      "clean-scratch::clusters": {
+        "value": 0
+      },
+      "command-guidance::clusters": {
+        "value": 0
+      },
+      "comment-audit::clusters": {
+        "value": 0
+      },
+      "comment-rules::clusters": {
+        "value": 1
+      },
       "custom-lint-replay::clusters": {
         "value": 0
       },
       "feature-drift::clusters": {
+        "value": 0
+      },
+      "feature-proofs::clusters": {
+        "value": 1
+      },
+      "heavy-lane::clusters": {
+        "value": 0
+      },
+      "host-paths::clusters": {
         "value": 0
       },
       "installer-host-tests::clusters": {
@@ -35,10 +113,64 @@
       "installer-tests::clusters": {
         "value": 0
       },
+      "live-link-targets::clusters": {
+        "value": 0
+      },
+      "live-links::clusters": {
+        "value": 0
+      },
+      "perf-hillclimb::clusters": {
+        "value": 0
+      },
+      "perf-live-links::clusters": {
+        "value": 0
+      },
+      "perf-support-tests::clusters": {
+        "value": 0
+      },
       "plugin::clusters": {
         "value": 0
       },
+      "queue-host::clusters": {
+        "value": 1
+      },
+      "queue-jobs::clusters": {
+        "value": 0
+      },
+      "queue-line::clusters": {
+        "value": 1
+      },
+      "receipt-checks::clusters": {
+        "value": 1
+      },
+      "review-harness::clusters": {
+        "value": 0
+      },
+      "review-state::clusters": {
+        "value": 1
+      },
+      "runtime-expert-review::clusters": {
+        "value": 0
+      },
+      "scripts-package::clusters": {
+        "value": 0
+      },
+      "sidecar-build::clusters": {
+        "value": 0
+      },
+      "sidecar-init::clusters": {
+        "value": 1
+      },
+      "sidecar-resolve::clusters": {
+        "value": 1
+      },
       "test-audit::clusters": {
+        "value": 0
+      },
+      "test-smells::clusters": {
+        "value": 1
+      },
+      "verification-receipt::clusters": {
         "value": 0
       },
       "verify-features::clusters": {
@@ -51,10 +183,39 @@
         "value": 0
       }
     },
+    "module-cohesion": {},
     "module-consumer": {},
+    "module-cycles": {},
+    "module-fan-in": {},
+    "module-fan-out": {
+      "clean-scratch-sweep": {
+        "value": 9
+      }
+    },
     "module-prefixes": {},
-    "module-surface": {},
+    "module-shallow": {},
+    "module-surface": {
+      "live-links::cli": {
+        "value": 1
+      },
+      "perf-hillclimb::cli": {
+        "value": 4
+      },
+      "review-harness::cli": {
+        "value": 4
+      },
+      "runtime-expert-review::cli": {
+        "value": 2
+      },
+      "verification-receipt::cli": {
+        "value": 3
+      }
+    },
+    "module-weight": {},
+    "private-access": {},
     "reimplementation": {},
+    "schema-coexistence": {},
+    "shim-without-deprecation": {},
     "smell-async": {},
     "smell-changelog-comment": {},
     "smell-cognitive-complexity": {},
@@ -65,11 +226,7 @@
     "smell-deep-nesting": {},
     "smell-doc-signature-mismatch": {},
     "smell-file-complexity": {},
-    "smell-furb": {
-      "plugin/hooks/remind.py::<module>": {
-        "value": 1
-      }
-    },
+    "smell-furb": {},
     "smell-hedging-comment": {},
     "smell-narrating-comment": {},
     "smell-numbered-name": {},
@@ -89,7 +246,51 @@
         "value": 1
       }
     },
-    "vendor-or-clean-room": {}
+    "toctou": {
+      "scripts/review_harness.py::toctou-delete::cmd_reset": {
+        "value": 1
+      }
+    },
+    "vendor-or-clean-room": {},
+    "write-capability": {
+      "benchmark-core::fs": {
+        "value": 3
+      },
+      "build-queue::fs": {
+        "value": 5
+      },
+      "clean-scratch-sweep::fs": {
+        "value": 3
+      },
+      "feature-proofs::fs": {
+        "value": 4
+      },
+      "heavy-lane::fs": {
+        "value": 3
+      },
+      "plugin::fs": {
+        "value": 3
+      },
+      "queue-host::fs": {
+        "value": 7
+      },
+      "queue-line::fs": {
+        "value": 3
+      },
+      "receipt-checks::fs": {
+        "value": 8
+      },
+      "review-harness::fs": {
+        "value": 1
+      },
+      "review-state::fs": {
+        "value": 3
+      },
+      "sidecar-init::fs": {
+        "value": 8
+      }
+    },
+    "write-ownership": {}
   },
   "version": 1
 }
