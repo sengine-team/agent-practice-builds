@@ -190,14 +190,19 @@ def save_state(path: Path, state: ReviewState) -> None:
         raise HarnessError(f"cannot write state file {path}: {exc}") from exc
 
 
+def _read_findings(source: str) -> str:
+    try:
+        return sys.stdin.read() if source == "-" else Path(source).read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise HarnessError(f"cannot read findings {source}: {exc}") from exc
+
+
 def load_findings_arg(source: str | None, tier: str) -> tuple[FindingRecord, ...]:
     if not source:
         return ()
+    raw_text = _read_findings(source)
     try:
-        raw_text = sys.stdin.read() if source == "-" else Path(source).read_text(encoding="utf-8")
         parsed: object = json.loads(raw_text)
-    except (OSError, UnicodeDecodeError) as exc:
-        raise HarnessError(f"cannot read findings {source}: {exc}") from exc
     except json.JSONDecodeError as exc:
         raise HarnessError(f"invalid findings JSON: {exc}") from exc
     return tuple(parse_finding(item, tier) for item in _as_list(parsed, "findings JSON"))
