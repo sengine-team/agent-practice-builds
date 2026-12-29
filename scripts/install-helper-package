@@ -14,22 +14,55 @@ dropped=$here/dropped-helpers.sha256
 remove_dropped() {
 	seen=
 	while read -r _ name; do
-		file=$1/$name
 		case " $seen " in *" $name "*) continue ;; esac
 		seen="$seen $name"
-		if [ ! -e "$file" ] && [ ! -L "$file" ]; then continue; fi
-		if [ -f "$file" ] && [ ! -L "$file" ] && is_known_copy "$file" "$name"; then
-			rm -f -- "$file"
-		else
-			printf 'install-helper-package: not a known earlier copy, left in place: %s\n' "$file" >&2
-		fi
+		remove_one "$1/$name" "$1/.$name.removing" "$name"
 	done <"$dropped"
 }
 
+# A listed file is renamed, then checked again, so an edit made meanwhile is kept. A run killed
+# in between leaves the renamed file, and the next run puts it back first.
+remove_one() {
+	if is_known_copy "$2" "$3"; then rm -f -- "$2"; fi
+	if [ -e "$2" ] || [ -L "$2" ]; then put_back "$2" "$1"; fi
+	if [ ! -e "$1" ] && [ ! -L "$1" ]; then return; fi
+	if ! is_known_copy "$1" "$3" || [ -e "$2" ] || [ -L "$2" ]; then
+		say_kept "$1"
+		return
+	fi
+	mv -f -- "$1" "$2"
+	if is_known_copy "$2" "$3"; then
+		rm -f -- "$2"
+	else
+		put_back "$2" "$1"
+		if [ -e "$1" ] || [ -L "$1" ]; then say_kept "$1"; fi
+	fi
+}
+
+# Hard-link the renamed file to its old name, because a link never replaces a newer file there.
+put_back() {
+	if [ ! -e "$2" ] && [ ! -L "$2" ] && ln -- "$1" "$2"; then
+		rm -f -- "$1"
+	elif [ -f "$1" ] && [ -f "$2" ] && sum=$(sum_of "$1") && [ "$sum" = "$(sum_of "$2")" ]; then
+		rm -f -- "$1"
+	else
+		say_kept "$1"
+	fi
+}
+
+say_kept() {
+	printf 'install-helper-package: not a known earlier copy, left in place: %s\n' "$1" >&2
+}
+
+sum_of() {
+	python3 -I -c 'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())' <"$1"
+}
+
 is_known_copy() {
-	sum=$(python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())' <"$1") || return 1
-	while read -r known name; do
-		if [ "$known $name" = "$sum $2" ]; then return 0; fi
+	if [ ! -f "$1" ] || [ -L "$1" ]; then return 1; fi
+	sum=$(sum_of "$1") || return 1
+	while read -r known listed; do
+		if [ "$known $listed" = "$sum $2" ]; then return 0; fi
 	done <"$dropped"
 	return 1
 }
