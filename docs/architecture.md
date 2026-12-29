@@ -50,7 +50,7 @@ The `test` recipe runs every test file inside the scratch wrapper:
 - `tests/test_hook.py` runs `remind.py` with each host's event format.
 - `tests/test_remind_unit.py` exercises the hook in-process to speed up mutation testing.
 - `tests/test_skills.py` checks each skill's name and description, that the router and main skill name every strict-check skill, and that `docs/install.md` gives the right skill count.
-- `tests/test_install_stage.py` and `tests/test_install_hosts.py` drive `install.sh` with host substitutes. `tests/install_fixture.py` supplies those substitutes.
+- `tests/test_install_stage.py` and `tests/test_install_hosts.py` drive `install.sh` with host substitutes. `tests/install_fixture.py` supplies those substitutes. `tests/installer/test_dropped_helpers.py` verifies that an upgrade deletes only the helper files an earlier version installed.
 - `tests/test_custom_lint_replay.py` runs the fail-closed custom-lint fixture.
 - `tests/test_wait_for_cpu.py` checks that the old `wait-for-cpu` flags and exit codes still work on top of the build queue. `tests/test_build_queue.py` checks priority order, aging, crash recovery, corrupt state files, slot anchors and the RAM check. Both use `tests/queue_fixture.py`, which gives each test a private queue state folder.
 - `tests/test_worktree_hook.py` checks that a new worktree receives the scratch setting. `tests/test_worktree_hook_guards.py` checks the cases that copy nothing. Both use `tests/worktree_fixture.py`.
