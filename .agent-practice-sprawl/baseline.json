@@ -1,6 +1,6 @@
 {
   "graph_rule": 1,
-  "identity_origin": "ca2ec38f7dd27ce81cf988d0f56ff449b66dce8d",
+  "identity_origin": "0380f232d461e7d70e6a90853052625e0cc765a5",
   "sections": {
     "adr-trace": {},
     "arch-api-break": {},
@@ -102,6 +102,9 @@
         "value": 0
       },
       "host-paths::clusters": {
+        "value": 0
+      },
+      "installer-dropped-helper-tests::clusters": {
         "value": 0
       },
       "installer-host-tests::clusters": {
@@ -246,11 +249,7 @@
         "value": 1
       }
     },
-    "toctou": {
-      "scripts/review_harness.py::toctou-delete::cmd_reset": {
-        "value": 1
-      }
-    },
+    "toctou": {},
     "vendor-or-clean-room": {},
     "write-capability": {
       "benchmark-core::fs": {
