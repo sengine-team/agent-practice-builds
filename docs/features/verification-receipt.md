@@ -7,6 +7,7 @@ surfaces: [cli]
 source_paths:
   - scripts/verification-receipt
   - scripts/verification_receipt.py
+  - scripts/practice_builds/receipts/**
 ---
 
 # Record and verify installation receipts

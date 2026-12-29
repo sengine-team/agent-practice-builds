@@ -8,6 +8,8 @@ source_paths:
   - plugin/skills/create-verification-skill/**
   - scripts/verification_receipt.py
   - scripts/check_live_links.py
+  - scripts/practice_builds/live_links/**
+  - scripts/practice_builds/receipts/**
 ---
 
 # Verify an isolated install before installing live
