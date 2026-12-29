@@ -9,9 +9,9 @@ import unittest
 from pathlib import Path
 from typing import cast
 
-from scripts import perf_hillclimb as ph
+from scripts.hillclimb import stats as ph
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = REPO_ROOT / "scripts/perf_hillclimb.py"
 
 

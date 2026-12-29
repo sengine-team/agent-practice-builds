@@ -12,8 +12,11 @@ source_paths:
   - plugin/skills/kill-comments/**
   - plugin/skills/local-code-review/**
   - scripts/perf_hillclimb.py
+  - scripts/hillclimb/**
   - scripts/audit_comments.py
+  - scripts/comment_audit/**
   - scripts/review_harness.py
+  - scripts/review_state/**
 ---
 
 # Choose and run a development playbook
