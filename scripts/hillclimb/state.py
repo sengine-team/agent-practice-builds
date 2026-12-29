@@ -82,7 +82,7 @@ def read_state(path: Path) -> dict[str, object]:
         raise PerfError(f"no baseline state at {path}; run 'baseline' first")
     try:
         loaded: object = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise PerfError(f"cannot read state file {path}: {exc}") from exc
     return json_dict(loaded, f"state file {path}")
 

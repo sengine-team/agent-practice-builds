@@ -232,11 +232,12 @@ def cmd_status(args: argparse.Namespace) -> int:
 def cmd_reset(args: argparse.Namespace) -> int:
     repo = Path(args.repo).resolve()
     state_path = Path(args.state_file).resolve() if args.state_file else default_state_path(repo)
-    removed = False
-    if state_path.exists():
+    try:
         state_path.unlink()
-        removed = True
-    print(f"Removed {state_path.as_posix()}" if removed else f"No state file at {state_path.as_posix()}")
+    except FileNotFoundError:
+        print(f"No state file at {state_path.as_posix()}")
+    else:
+        print(f"Removed {state_path.as_posix()}")
     return 0
 
 

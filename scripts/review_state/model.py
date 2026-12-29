@@ -148,7 +148,7 @@ def load_state(path: Path) -> ReviewState | None:
         return None
     try:
         raw: object = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise HarnessError(f"cannot read state file {path}: {exc}") from exc
     data = _as_dict(raw, f"state file {path}")
     tier = _as_str(data, "tier")
@@ -193,9 +193,11 @@ def save_state(path: Path, state: ReviewState) -> None:
 def load_findings_arg(source: str | None, tier: str) -> tuple[FindingRecord, ...]:
     if not source:
         return ()
-    raw_text = sys.stdin.read() if source == "-" else Path(source).read_text(encoding="utf-8")
     try:
+        raw_text = sys.stdin.read() if source == "-" else Path(source).read_text(encoding="utf-8")
         parsed: object = json.loads(raw_text)
+    except (OSError, UnicodeDecodeError) as exc:
+        raise HarnessError(f"cannot read findings {source}: {exc}") from exc
     except json.JSONDecodeError as exc:
         raise HarnessError(f"invalid findings JSON: {exc}") from exc
     return tuple(parse_finding(item, tier) for item in _as_list(parsed, "findings JSON"))

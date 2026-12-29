@@ -46,6 +46,29 @@ def make_repo(root: Path) -> Path:
 
 
 class ReviewHarnessTests(unittest.TestCase):
+    def test_undecodable_state_or_findings_are_named(self) -> None:
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
+            repo = make_repo(Path(tmp) / "repo")
+            (bad := Path(tmp) / "bad.json").write_bytes(b'{"tier": "\xff"}')
+            for args, label in (
+                (("status", "--state-file", str(bad)), "state file"),
+                (("record", "--base", "main", "--model", "m", "--state-file", str(Path(tmp) / "state.json"), "--findings-json", str(bad)), "findings"),
+                (("record", "--base", "main", "--model", "m", "--state-file", str(Path(tmp) / "state.json"), "--findings-json", str(bad) + ".missing"), "findings"),
+            ):
+                with self.subTest(args=args):
+                    proc, _ = run_harness(repo, *args)
+                    self.assertNotIn("Traceback", proc.stderr)
+                    self.assertIn(f"cannot read {label} {bad}", proc.stderr)
+                    self.assertNotEqual(proc.returncode, 0)
+
+    def test_reset_says_whether_a_state_file_was_there(self) -> None:
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
+            repo = make_repo(Path(tmp) / "repo")
+            state = Path(tmp) / "state.json"
+            state.write_text("{}", encoding="utf-8")
+            outputs = [run_harness(repo, "reset", "--state-file", str(state))[0].stdout for _ in range(2)]
+            self.assertEqual(outputs, [f"Removed {state}\n", f"No state file at {state}\n"])
+
     def test_tier_selection_and_base_branch_rule_pinning(self) -> None:
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
             repo = make_repo(Path(tmp))

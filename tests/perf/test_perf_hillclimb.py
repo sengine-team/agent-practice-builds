@@ -42,6 +42,15 @@ def init_perf_repo(root: Path) -> Path:
 
 
 class PerfHillclimbTests(unittest.TestCase):
+    def test_undecodable_state_is_named(self) -> None:
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
+            repo = init_perf_repo(Path(tmp))
+            (bad := repo / "state.json").write_bytes(b'{"metric": "\xff"}')
+            proc, _ = run_perf(repo, "report", "--state-file", str(bad))
+            self.assertNotIn("Traceback", proc.stderr)
+            self.assertIn(f"cannot read state file {bad}", proc.stderr)
+            self.assertNotEqual(proc.returncode, 0)
+
     def test_statistics_and_win_rules(self) -> None:
         base = ph.compute_stats([100.0, 102.0, 101.0, 99.0, 103.0])
         self.assertAlmostEqual(base.median, 101.0)
