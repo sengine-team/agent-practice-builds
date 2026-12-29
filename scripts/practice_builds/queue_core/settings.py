@@ -20,7 +20,9 @@ IDLE_ANCHOR_SECONDS = 300.0
 DEFAULT_SLOTS = 3
 DEFAULT_PEAK_GIB = 11.0
 DEFAULT_MARGIN_GIB = 4.0
-HOST_FALLBACK = f"using the defaults: {DEFAULT_SLOTS} slots, {DEFAULT_PEAK_GIB:g} GiB per job, {DEFAULT_MARGIN_GIB:g} GiB margin, no CPU gate"
+# A damaged host.toml may have asked for fewer slots than the default, so allow only one.
+DAMAGED_HOST: JsonObj = {"build_queue": {"slots": 1}}
+DAMAGED_HOST_TEXT = f"using 1 slot, {DEFAULT_PEAK_GIB:g} GiB per job, {DEFAULT_MARGIN_GIB:g} GiB margin, no CPU gate"
 
 
 class QueueUnavailableError(Exception):
@@ -56,8 +58,8 @@ def xdg(name: str, fallback: str) -> Path:
     return Path(value) if value else Path.home() / fallback
 
 
-def load_toml(path: Path, fallback: str) -> JsonObj:
-    """Read a config file. A damaged one must not stop a build, so say what is used instead."""
+def load_toml(path: Path, fallback: JsonObj, fallback_text: str) -> JsonObj:
+    """Read a config file. A damaged one must not stop a build, so use the fallback and say so."""
     if sys.version_info < (3, 11):
         return {}
     import tomllib
@@ -68,8 +70,8 @@ def load_toml(path: Path, fallback: str) -> JsonObj:
     except FileNotFoundError:
         return {}
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
-        print(f"wait-for-cpu: ignoring unreadable config {path}: {exc}; {fallback}", file=sys.stderr)
-        return {}
+        print(f"wait-for-cpu: ignoring unreadable config {path}: {exc}; {fallback_text}", file=sys.stderr)
+        return fallback
 
 
 def fmt_secs(seconds: float) -> str:
@@ -82,7 +84,7 @@ def fmt_secs(seconds: float) -> str:
 
 
 def load_settings() -> Settings:
-    host = load_toml(env_path("BUILD_QUEUE_CONFIG", xdg("XDG_CONFIG_HOME", ".config") / "agent-practice" / "host.toml"), HOST_FALLBACK)
+    host = load_toml(env_path("BUILD_QUEUE_CONFIG", xdg("XDG_CONFIG_HOME", ".config") / "agent-practice" / "host.toml"), DAMAGED_HOST, DAMAGED_HOST_TEXT)
     table = as_obj(host.get("build_queue")) or {}
     return Settings(
         state=env_path("BUILD_QUEUE_STATE_DIR", xdg("XDG_STATE_HOME", ".local/state") / "build-queue"),

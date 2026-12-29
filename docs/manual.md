@@ -421,6 +421,7 @@ the running work, so release only a lock that no longer needs to limit
 concurrent work.
 Set `slots`, `default_peak_gib`, `margin_gib`, `idle_anchor_seconds` and
 the optional `cpu_gate_pct` in the `[build_queue]` table of `host.toml`.
+If `host.toml` is damaged, `wait-for-cpu` names it, allows one slot and still runs the command.
 Priorities come from the `[priority]` table of the Agent Ops config. The
 section on gating parallel builds in the
 [recipes reference](../plugin/skills/agent-practice-builds/references/recipes.md)
