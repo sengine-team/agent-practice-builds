@@ -7,7 +7,12 @@ import unittest
 from typing import TYPE_CHECKING
 from unittest import mock
 
-from scripts import clean_scratch, clean_scratch_config, clean_scratch_tmp
+from scripts import clean_scratch
+from scripts.practice_builds.scratch_cleanup import config as clean_scratch_config
+from scripts.practice_builds.scratch_cleanup import tmp as clean_scratch_tmp
+from scripts.practice_builds.scratch_cleanup.owner import OWNER_MARKER
+from scripts.practice_builds.scratch_cleanup.policy import Layout
+from scripts.practice_builds.scratch_cleanup.sweep import clean_root
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -39,6 +44,8 @@ exec "$2" -B - "$1" "$3" <<'PY'
 import subprocess, sys
 from pathlib import Path
 root, script, kept, failed = Path(sys.argv[1]), sys.argv[2], Path("/tmp/aoci.box/test_x"), []
+
+
 def run(fast, disk, *args, **env):
     (root / "alias.toml").write_text(f"[fast_tmp]\\nmax_age_hours = 0\\n{fast}\\n[disk_scratch]\\nmax_age_days = 0\\n{disk}\\n")
     subprocess.run([sys.executable, "-B", script, "--config", root / "alias.toml", "--apply", *args], env={"HOME": str(root), **env})
@@ -96,12 +103,12 @@ PY
     def test_ancestor_descent_and_owner_markers_cannot_approve_temp(self) -> None:
         candidate = self.fast / "aoci.owner"
         candidate.mkdir(mode=0o700)
-        (candidate / clean_scratch.OWNER_MARKER).write_text("dispatch:test", encoding="utf-8")
+        (candidate / OWNER_MARKER).write_text("dispatch:test", encoding="utf-8")
         ancestor = clean_scratch_config.DiskScratch(self.root, 0, None)
         settings = clean_scratch_config.Settings(clean_scratch_config.FastTmp(self.fast, None, None, 0), ancestor)
         with mock.patch.object(clean_scratch_tmp, "TMP_ROOT", self.fast):
             report = clean_scratch.Report(False)
             clean_scratch.clean_owner(settings, "dispatch:test", report)
-            clean_scratch.clean_root(self.root, 0, None, report, clean_scratch.Layout(descend=("fast",)))
+            clean_root(self.root, 0, None, report, Layout(descend=("fast",)))
         self.assertTrue(candidate.is_dir())
         self.assertIn({"path": str(self.fast), "reason": "protected-temp-root"}, report.skipped)

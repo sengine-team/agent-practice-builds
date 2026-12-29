@@ -234,7 +234,7 @@ install-cpu-gate:
     install -m 0755 scripts/build_queue.py "$HOME/.local/bin/build_queue.py"
     install -m 0755 scripts/wait-for-cpu "$HOME/.local/bin/wait-for-cpu"
     install -m 0755 scripts/build-queue "$HOME/.local/bin/build-queue"
-    for helper in build-codegraph clean-scratch clean_scratch.py clean_scratch_cli.py clean_scratch_config.py clean_scratch_locks.py clean_scratch_mounts.py clean_scratch_policy.py clean_scratch_procfs.py clean_scratch_tmp.py; do target="$HOME/.local/bin/$helper"; if [ -L "$target" ]; then rm -f "$target"; fi; if [ -e "$target" ] && [ ! -f "$target" ]; then exit 1; fi; install -m 0755 "scripts/$helper" "$target"; if [ ! -f "$target" ] || [ -L "$target" ]; then exit 1; fi; done
+    for helper in build-codegraph clean-scratch clean_scratch.py; do target="$HOME/.local/bin/$helper"; if [ -L "$target" ]; then rm -f "$target"; fi; if [ -e "$target" ] && [ ! -f "$target" ]; then exit 1; fi; install -m 0755 "scripts/$helper" "$target"; if [ ! -f "$target" ] || [ -L "$target" ]; then exit 1; fi; done
     install -m 0755 scripts/init-sidecar "$HOME/.local/bin/init-sidecar"
     install -m 0755 scripts/init_sidecar.py "$HOME/.local/bin/init_sidecar.py"
     for helper in verification-receipt verification_receipt.py check-live-links check_live_links.py; do if [ -L "$HOME/.local/bin/$helper" ]; then rm -f "$HOME/.local/bin/$helper"; fi; done

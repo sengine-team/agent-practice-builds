@@ -3,15 +3,11 @@
 from __future__ import annotations
 
 import os
-import stat
 import sys
 from contextlib import suppress
 from pathlib import Path
 
-if __package__:
-    from . import clean_scratch_locks as _locks
-else:
-    import clean_scratch_locks as _locks
+from ..host import PROC
 
 
 def owned_by_user(path: Path) -> bool:
@@ -119,7 +115,7 @@ def process_paths_in_use(skip_own_handles: bool = False, unreadable: list[str] |
     if sys.platform != "linux":
         return paths
     own = str(os.getpid())
-    for process in Path("/proc").iterdir():
+    for process in PROC.iterdir():
         if not process.name.isdecimal() or not owned_by_user(process):
             continue
         handles = not (skip_own_handles and process.name == own)
@@ -132,40 +128,3 @@ def process_paths_in_use(skip_own_handles: bool = False, unreadable: list[str] |
                 paths.add(target)
                 paths.update(target.parents)
     return paths
-
-
-def dir_socket_reason(path: Path) -> str | None:
-    try:
-        children = list(path.iterdir())
-    except OSError:
-        return "unreadable"
-    for child in children:
-        try:
-            child_mode = child.lstat().st_mode
-        except OSError:
-            continue
-        if stat.S_ISSOCK(child_mode) and _locks.socket_live(child):
-            return "active-socket"
-    return None
-
-
-def dir_active_reason(path: Path) -> str | None:
-    for lock in _locks.lock_files(path):
-        reason = _locks.lock_reason(lock, check_lock=True)
-        if reason is not None:
-            return reason
-    return dir_socket_reason(path)
-
-
-def active_reason(path: Path) -> str | None:
-    try:
-        mode = path.lstat().st_mode
-    except OSError:
-        return "unreadable"
-    if stat.S_ISSOCK(mode):
-        return "active-socket" if _locks.socket_live(path) else None
-    if stat.S_ISDIR(mode):
-        return dir_active_reason(path)
-    if _locks.lock_name(path.name):
-        return _locks.lock_reason(path, check_lock=True)
-    return None

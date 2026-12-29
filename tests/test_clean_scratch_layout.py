@@ -10,7 +10,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from scripts import clean_scratch, clean_scratch_config
+from scripts import clean_scratch
+from scripts.practice_builds.scratch_cleanup import config as clean_scratch_config
 
 if __package__:
     from .clean_scratch_fixture import SCRIPT, CleanScratchCase, age
@@ -175,11 +176,11 @@ class CleanScratchLayoutTests(CleanScratchCase):
         (busy / "out.log").write_text("x", encoding="utf-8")
         age(busy, -7200)
         self.fast_only("max_age_hours = 24", "warn_bytes_pct = 0", "warn_inodes_pct = 0", "spill_to_disk = true")
-        with mock.patch.object(clean_scratch.time, "time", return_value=time.time() + 2 * 3600):
+        with mock.patch.object(time, "time", return_value=time.time() + 2 * 3600):
             clean_scratch.clean_fast(clean_scratch_config.load_settings(self.config).fast_tmp, clean_scratch.Report(dry_run=False))
         self.assertTrue(idle.exists())
         self.fast_only("max_age_hours = 24", "byte_watermark_pct = 0")
-        with mock.patch.object(clean_scratch.time, "time", return_value=time.time() + 2 * 3600):
+        with mock.patch.object(time, "time", return_value=time.time() + 2 * 3600):
             clean_scratch.clean_fast(clean_scratch_config.load_settings(self.config).fast_tmp, clean_scratch.Report(dry_run=False))
         self.assertFalse(idle.exists())
         self.assertTrue(busy.exists())

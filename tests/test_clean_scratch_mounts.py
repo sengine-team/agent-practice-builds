@@ -6,7 +6,8 @@ import time
 import unittest
 from unittest import mock
 
-from scripts import clean_scratch_mounts
+from scripts.practice_builds.scratch_cleanup import mount_table
+from scripts.practice_builds.scratch_cleanup import mounts as clean_scratch_mounts
 
 if __package__:
     from .clean_scratch_fixture import CleanScratchCase
@@ -20,7 +21,7 @@ class CleanScratchMountsTests(CleanScratchCase):
         line = b"1 0 0:1 / / rw - tmpfs none rw\n"
         for data in (line[:-1],line+line,line+b"2 1 0:2 / /tmp/foo\\999 rw - tmpfs none rw\n"):
             with mock.patch("pathlib.Path.read_bytes",return_value=data), self.assertRaises(OSError):
-                clean_scratch_mounts.mount_points()
+                mount_table.mount_points()
 
     def test_scan_flags_declared_mount_boundary(self) -> None:
         tree = self.stale_dir(self.fast, "aoci.declared")
@@ -33,7 +34,7 @@ class CleanScratchMountsTests(CleanScratchCase):
         tree = self.stale_dir(self.disk, "PROJECT.big")
         for name in ("a", "b", "c"):
             (tree / name).mkdir()
-        with mock.patch("scripts.clean_scratch_mounts.os.scandir", wraps=os.scandir) as scandir:
+        with mock.patch("scripts.practice_builds.scratch_cleanup.mounts.os.scandir", wraps=os.scandir) as scandir:
             self.assertGreater(clean_scratch_mounts.scan(tree, recent_after=time.time() - 3600).newest, time.time() - 3600)
             self.assertEqual(scandir.call_count, 0)
             full = clean_scratch_mounts.scan(tree)

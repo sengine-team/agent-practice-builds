@@ -7,7 +7,7 @@ import sys
 import unittest
 from unittest import mock
 
-from scripts import clean_scratch_locks
+from scripts.practice_builds.scratch_cleanup import locks as clean_scratch_locks
 
 if __package__:
     from .clean_scratch_fixture import CleanScratchCase, age, write_toml

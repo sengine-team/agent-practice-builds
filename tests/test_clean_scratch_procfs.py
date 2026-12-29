@@ -7,7 +7,8 @@ import sys
 import unittest
 from typing import TYPE_CHECKING
 
-from scripts import clean_scratch_procfs
+from scripts.practice_builds.scratch_cleanup import activity
+from scripts.practice_builds.scratch_cleanup import procfs as clean_scratch_procfs
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -79,7 +80,7 @@ class CleanScratchProcfsTests(CleanScratchCase):
         if flocked_dir is not None:
             self.assertTrue(flocked_dir.is_dir())
             self.assertIn(reasons[str(flocked_dir)], {"active-lock", "skipped-in-use"})
-            self.assertEqual(clean_scratch_procfs.active_reason(flocked_dir), "active-lock")
+            self.assertEqual(activity.active_reason(flocked_dir), "active-lock")
 
     @unittest.skipUnless(sys.platform == "linux", "needs Linux /proc")
     def test_live_argv_path_blocks(self) -> None:

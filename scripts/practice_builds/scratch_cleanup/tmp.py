@@ -7,23 +7,26 @@ import re
 import sys
 from pathlib import Path
 
+from .mount_table import MOUNT_TABLE
+
 TMP_ROOT = Path("/tmp")
 
 
-def tmp_root() -> Path:
-    return TMP_ROOT.resolve()
+def is_tmp_root(path: Path) -> bool:
+    """Whether a resolved path is the shared temp root itself."""
+    return path == TMP_ROOT.resolve()
 
 
 def invalid_root(path: Path | None, *, disk: bool) -> bool:
     if path is None:
         return False
-    canonical, root = path.resolve(), tmp_root()
+    canonical, root = path.resolve(), TMP_ROOT.resolve()
     return disk if canonical == root else canonical.is_relative_to(root) or aliases_tmp(canonical, root, containing=False)
 
 
 def overlaps_tmp(path: Path) -> bool:
     canonical = path.resolve()
-    root = tmp_root()
+    root = TMP_ROOT.resolve()
     return canonical.is_relative_to(root) or root.is_relative_to(canonical) or aliases_tmp(canonical, root, containing=True)
 
 
@@ -53,7 +56,7 @@ def filesystem_place(path: Path) -> tuple[str, Path]:
         mount_id = re.findall(r"^mnt_id:\s*(\d+)$", Path(f"/proc/self/fdinfo/{handle}").read_text(encoding="ascii"), re.MULTILINE)
     finally:
         os.close(handle)
-    for line in os.fsdecode(Path("/proc/self/mountinfo").read_bytes()).split("\n"):
+    for line in os.fsdecode(MOUNT_TABLE.read_bytes()).split("\n"):
         fields = line.split(" ")
         if fields[:1] == mount_id:
             source, target = (re.sub(r"\\([0-7]{3})", lambda code: chr(int(code[1], 8)), field) for field in fields[3:5])

@@ -8,7 +8,8 @@ import sys
 import unittest
 from typing import TYPE_CHECKING
 
-from scripts import clean_scratch, clean_scratch_config
+from scripts import clean_scratch
+from scripts.practice_builds.scratch_cleanup import config as clean_scratch_config
 
 if TYPE_CHECKING:
     from pathlib import Path

@@ -267,7 +267,7 @@ install_helpers() {
 	root=$(CDPATH='' cd -P "$(dirname "$0")" && pwd -P)
 	dest=${HOME}/.local/bin
 	[ -f "$root/scripts/wait-for-cpu" ] || return 0
-	set -- build-codegraph build_queue.py wait-for-cpu clean-scratch clean_scratch.py clean_scratch_cli.py clean_scratch_config.py clean_scratch_locks.py clean_scratch_mounts.py clean_scratch_policy.py clean_scratch_procfs.py clean_scratch_tmp.py
+	set -- build-codegraph build_queue.py wait-for-cpu clean-scratch clean_scratch.py
 	for helper; do
 		[ -f "$root/scripts/$helper" ] || fail "Missing helper $helper"
 	done

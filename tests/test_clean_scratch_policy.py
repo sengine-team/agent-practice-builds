@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts import clean_scratch_policy
+from scripts.practice_builds.scratch_cleanup import policy as clean_scratch_policy
 
 if __package__:
     from .clean_scratch_fixture import CleanScratchCase

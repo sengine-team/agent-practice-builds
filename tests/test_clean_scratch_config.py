@@ -6,7 +6,8 @@ import sys
 import time
 from unittest import mock
 
-from scripts import clean_scratch, clean_scratch_config
+from scripts import clean_scratch
+from scripts.practice_builds.scratch_cleanup import config as clean_scratch_config
 
 if __package__:
     from .clean_scratch_fixture import (
@@ -38,7 +39,7 @@ class CleanScratchConfigTests(CleanScratchCase):
         age(kept_disk, -10 * 86400)
         with (
             mock.patch.dict(os.environ, self.isolated_env(TMPDIR=str(env_fast), BUILD_SCRATCH_ROOT=str(env_disk)), clear=True),
-            mock.patch.object(clean_scratch.time, "time", return_value=time.time() + 15 * 86400),
+            mock.patch.object(time, "time", return_value=time.time() + 15 * 86400),
         ):
             settings = clean_scratch_config.load_settings(missing)
             report = clean_scratch.Report(dry_run=False)
@@ -105,4 +106,3 @@ class CleanScratchConfigTests(CleanScratchCase):
             self.assertIn("invalid host.toml line", bad.stderr)
         write_toml(self.config, '[[offload]]\nname = "peer"\n[[\tdisk_scratch ]]\npath = "/unused"\n')
         self.assertIn("only one [disk_scratch] table is supported", self.run_cli().stderr)
-

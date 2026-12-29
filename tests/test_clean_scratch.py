@@ -6,7 +6,9 @@ import time
 import unittest
 from unittest import mock
 
-from scripts import clean_scratch, clean_scratch_config
+from scripts import clean_scratch
+from scripts.practice_builds.scratch_cleanup import config as clean_scratch_config
+from scripts.practice_builds.scratch_cleanup import removal
 
 if __package__:
     from .clean_scratch_fixture import (
@@ -33,7 +35,7 @@ class CleanScratchTests(CleanScratchCase):
         stale = self.stale_dir(self.disk, "newly-busy")
         age(stale, 30 * 86400)
         report = clean_scratch.Report(dry_run=False)
-        with mock.patch.object(clean_scratch, "process_paths_in_use", return_value={stale}):
+        with mock.patch.object(removal, "process_paths_in_use", return_value={stale}):
             clean_scratch.clean_disk(clean_scratch_config.load_settings(self.config).disk_scratch, report)
         self.assertTrue(stale.is_dir())
         self.assertIn({"path": str(stale), "reason": "skipped-in-use"}, report.skipped)
@@ -80,7 +82,7 @@ class CleanScratchTests(CleanScratchCase):
         )
         settings = clean_scratch_config.load_settings(self.config)
         report = clean_scratch.Report(dry_run=False)
-        with mock.patch.object(clean_scratch.time, "time", return_value=time.time() + 4 * 86400):
+        with mock.patch.object(time, "time", return_value=time.time() + 4 * 86400):
             clean_scratch.clean_disk(settings.disk_scratch, report)
         self.assertFalse(older.exists())
         self.assertTrue(newer.exists())
@@ -91,7 +93,7 @@ class CleanScratchTests(CleanScratchCase):
             fresh = self.disk / f"fresh-{index}"
             (fresh / "deep/er").mkdir(parents=True)
         report = clean_scratch.Report(dry_run=True)
-        with mock.patch("scripts.clean_scratch_mounts.os.scandir", wraps=os.scandir) as scandir:
+        with mock.patch("scripts.practice_builds.scratch_cleanup.mounts.os.scandir", wraps=os.scandir) as scandir:
             clean_scratch.clean_disk(clean_scratch_config.load_settings(self.config).disk_scratch, report)
         listed = [call.args[0] for call in scandir.call_args_list if str(call.args[0]) != str(self.disk)]
         self.assertEqual(listed, [], "only the root itself may be listed")
@@ -105,8 +107,8 @@ class CleanScratchTests(CleanScratchCase):
         os.utime(child / "a/b", (later, later))
         report = clean_scratch.Report(dry_run=False)
         with (
-            mock.patch.object(clean_scratch.time, "time", return_value=later),
-            mock.patch("scripts.clean_scratch_mounts.os.scandir", wraps=os.scandir) as scandir,
+            mock.patch.object(time, "time", return_value=later),
+            mock.patch("scripts.practice_builds.scratch_cleanup.mounts.os.scandir", wraps=os.scandir) as scandir,
         ):
             clean_scratch.clean_disk(clean_scratch_config.load_settings(self.config).disk_scratch, report)
         listed = [str(call.args[0]) for call in scandir.call_args_list if str(call.args[0]) != str(self.disk)]
@@ -122,7 +124,7 @@ class CleanScratchTests(CleanScratchCase):
         fresh = self.disk / "fresh"
         fresh.mkdir()
         os.utime(fresh, (later, later))
-        with mock.patch.object(clean_scratch.time, "time", return_value=later):
+        with mock.patch.object(time, "time", return_value=later):
             clean_scratch.clean_disk(clean_scratch_config.load_settings(self.config).disk_scratch, report)
         self.assertFalse(old.exists())
         self.assertTrue(fresh.is_dir())
