@@ -5,10 +5,19 @@ import os
 import shutil
 import signal
 import subprocess
-from typing import cast
+from typing import TYPE_CHECKING, cast
 from unittest import mock
 
-from scripts import build_queue as bq
+from scripts.practice_builds.queue_core import (
+    anchors,
+    priority,
+    processes,
+)
+from scripts.practice_builds.queue_core.holder import Holder
+from scripts.practice_builds.queue_core.settings import Settings
+
+if TYPE_CHECKING:
+    from scripts.practice_builds.queue_core.state_files import JsonObj
 
 if __package__:
     from .queue_fixture import SCRIPTS, QueueFixture, meminfo
@@ -16,46 +25,46 @@ else:
     from queue_fixture import SCRIPTS, QueueFixture, meminfo
 
 
-def ticket(seq: int, rank: int, arrived: float) -> bq.TicketInfo:
-    return bq.TicketInfo(seq, 0, rank, arrived, "r", "ci", 1.0)
+def ticket(seq: int, rank: int, arrived: float) -> priority.TicketInfo:
+    return priority.TicketInfo(seq, 0, rank, arrived, "r", "ci", 1.0)
 
 
 class OrderingUnitTests(QueueFixture):
     def test_priority_then_arrival_with_aging(self) -> None:
         now = 10_000.0
         fresh = [ticket(1, 2, now), ticket(2, 1, now), ticket(3, 0, now), ticket(4, 1, now)]
-        self.assertEqual([t.seq for t in bq.queue_order(fresh, now)], [3, 2, 4, 1])
+        self.assertEqual([t.seq for t in priority.queue_order(fresh, now)], [3, 2, 4, 1])
         aged = [ticket(1, 2, now - 1800), ticket(2, 1, now)]
-        self.assertEqual([t.seq for t in bq.queue_order(aged, now)], [1, 2])
-        self.assertEqual([bq.effective_rank(2, w) for w in (0, 1799, 1800, 3600, 99_999)], [2, 2, 1, 0, 0])
+        self.assertEqual([t.seq for t in priority.queue_order(aged, now)], [1, 2])
+        self.assertEqual([priority.effective_rank(2, w) for w in (0, 1799, 1800, 3600, 99_999)], [2, 2, 1, 0, 0])
 
     def test_priority_lookup_repo_then_division_chain(self) -> None:
         config: dict[str, object] = {"priority": {"books": "low", "fast-repo": "high", "mid": 0}, "divisions": {"std": {"parent": "pub"}, "pub": {"parent": "books"}, "loop": {"parent": "loop"}}}
-        self.assertEqual(bq.priority_rank(config, "fast-repo", "std"), 0)
-        self.assertEqual(bq.priority_rank(config, "other", "std"), 2)
-        self.assertEqual(bq.priority_rank(config, "mid", None), 0)
-        self.assertEqual(bq.priority_rank(config, "other", "loop"), 1)
-        self.assertEqual(bq.priority_rank({}, "other", None), 1)
+        self.assertEqual(priority.priority_rank(config, "fast-repo", "std"), 0)
+        self.assertEqual(priority.priority_rank(config, "other", "std"), 2)
+        self.assertEqual(priority.priority_rank(config, "mid", None), 0)
+        self.assertEqual(priority.priority_rank(config, "other", "loop"), 1)
+        self.assertEqual(priority.priority_rank({}, "other", None), 1)
 
     def test_anchor_plans_for_recipe_shell_and_bare_calls(self) -> None:
-        me = bq.Proc(10, 9, 1, ("python3", "build_queue.py"))
-        agent = bq.Proc(2, 1, 1, ("claude",))
-        just = bq.Proc(4, 2, 1, ("just", "--justfile", "x/justfile", "ci"))
-        recipe = bq.Proc(9, 4, 1, ("sh", "-eu", "-c", "if command -v wait-for-cpu >/dev/null 2>&1; then wait-for-cpu; fi"))
-        plan = bq.plan_anchor(me, [recipe, just, agent], ())
+        me = processes.Proc(10, 9, 1, ("python3", "build_queue.py"))
+        agent = processes.Proc(2, 1, 1, ("claude",))
+        just = processes.Proc(4, 2, 1, ("just", "--justfile", "x/justfile", "ci"))
+        recipe = processes.Proc(9, 4, 1, ("sh", "-eu", "-c", "if command -v wait-for-cpu >/dev/null 2>&1; then wait-for-cpu; fi"))
+        plan = anchors.plan_anchor(me, [recipe, just, agent], ())
         self.assertEqual((plan.mode, plan.anchor, plan.cls), ("anchored", just, "ci"))
-        shell = bq.Proc(9, 2, 1, ("bash", "-c", "wait-for-cpu && uv run pytest -q"))
-        plan = bq.plan_anchor(me, [shell, agent], ())
+        shell = processes.Proc(9, 2, 1, ("bash", "-c", "wait-for-cpu && uv run pytest -q"))
+        plan = anchors.plan_anchor(me, [shell, agent], ())
         self.assertEqual((plan.mode, plan.anchor, plan.cls), ("anchored", shell, "pytest"))
-        lone = bq.Proc(9, 2, 1, ("bash", "-lc", "wait-for-cpu --threshold 50"))
-        self.assertEqual((bq.plan_anchor(me, [lone, agent], ()).mode, bq.plan_anchor(me, [lone, agent], ()).claim_owner), ("bare", agent))
-        interactive = bq.Proc(9, 3, 1, ("-bash",))
-        self.assertEqual(bq.plan_anchor(me, [interactive, just], ()).claim_owner, interactive)
-        self.assertEqual(bq.plan_anchor(me, [agent], ("just", "test")).cls, "test")
-        strict = bq.Proc(9, 2, 1, ("bash", "-euo", "pipefail", "-c", "wait-for-cpu && cd app && FOO=1 env just ci"))
-        self.assertEqual((bq.plan_anchor(me, [strict, agent], ()).anchor, bq.plan_anchor(me, [strict, agent], ()).cls), (strict, "ci"))
-        script = bq.Proc(9, 2, 1, ("bash", "-e", "tools/build.sh"))
-        self.assertEqual((bq.plan_anchor(me, [script, agent], ()).anchor, bq.plan_anchor(me, [script, agent], ()).cls), (script, "build.sh"))
+        lone = processes.Proc(9, 2, 1, ("bash", "-lc", "wait-for-cpu --threshold 50"))
+        self.assertEqual((anchors.plan_anchor(me, [lone, agent], ()).mode, anchors.plan_anchor(me, [lone, agent], ()).claim_owner), ("bare", agent))
+        interactive = processes.Proc(9, 3, 1, ("-bash",))
+        self.assertEqual(anchors.plan_anchor(me, [interactive, just], ()).claim_owner, interactive)
+        self.assertEqual(anchors.plan_anchor(me, [agent], ("just", "test")).cls, "test")
+        strict = processes.Proc(9, 2, 1, ("bash", "-euo", "pipefail", "-c", "wait-for-cpu && cd app && FOO=1 env just ci"))
+        self.assertEqual((anchors.plan_anchor(me, [strict, agent], ()).anchor, anchors.plan_anchor(me, [strict, agent], ()).cls), (strict, "ci"))
+        script = processes.Proc(9, 2, 1, ("bash", "-e", "tools/build.sh"))
+        self.assertEqual((anchors.plan_anchor(me, [script, agent], ()).anchor, anchors.plan_anchor(me, [script, agent], ()).cls), (script, "build.sh"))
 
 
 class QueueBehaviourTests(QueueFixture):
@@ -63,8 +72,8 @@ class QueueBehaviourTests(QueueFixture):
         anchor = subprocess.Popen(["sleep", "5"])
         child = subprocess.Popen(["sleep", "5"])
         try:
-            with mock.patch.object(bq, "child_pids", return_value=None), mock.patch.object(bq, "all_children", return_value={anchor.pid: [child.pid]}):
-                self.assertEqual(bq.descendants(anchor.pid, -1), [child.pid])
+            with mock.patch.object(processes, "child_pids", return_value=None), mock.patch.object(processes, "all_children", return_value={anchor.pid: [child.pid]}):
+                self.assertEqual(processes.descendants(anchor.pid, -1), [child.pid])
         finally:
             anchor.kill()
             anchor.wait(timeout=10)
@@ -74,11 +83,11 @@ class QueueBehaviourTests(QueueFixture):
     def test_idle_anchor_reaping_leaves_a_persistent_anchor_running(self) -> None:
         anchor = subprocess.Popen(["sleep", "5"])
         try:
-            proc = bq.read_proc(anchor.pid)
+            proc = processes.read_proc(anchor.pid)
             self.assertIsNotNone(proc)
             assert proc is not None
             self.state.mkdir()
-            settings = bq.Settings(
+            settings = Settings(
                 state=self.state,
                 slots=1,
                 default_peak_gib=11.0,
@@ -91,8 +100,8 @@ class QueueBehaviourTests(QueueFixture):
                 loadavg=self.tmp / "loadavg",
                 priority_config=self.tmp / "agent-ops.toml",
             )
-            record: bq.JsonObj = {"mode": "anchored", "anchor_pid": proc.pid, "anchor_start": proc.start, "rss_gib": 0.0, "key": "testrepo|build"}
-            holder = bq.Holder(settings, 0, record)
+            record: JsonObj = {"mode": "anchored", "anchor_pid": proc.pid, "anchor_start": proc.start, "rss_gib": 0.0, "key": "testrepo|build"}
+            holder = Holder(settings, 0, record)
             holder.run()
             self.assertIsNone(anchor.poll())
         finally:
@@ -166,7 +175,7 @@ class QueueBehaviourTests(QueueFixture):
     def test_reentry_and_stale_slot_record(self) -> None:
         nested = self.run_queue("--", "sh", "-c", "wait-for-cpu --max-wait 2 --fail-on-timeout -- echo inner-ok")
         self.assertEqual((nested.returncode, nested.stdout), (0, "inner-ok\n"))
-        me = bq.read_proc(os.getpid())
+        me = processes.read_proc(os.getpid())
         assert me is not None
         self.state.mkdir(parents=True, exist_ok=True)
         (self.state / "slot-0.json").write_text(json.dumps({"mode": "anchored", "anchor_pid": me.pid, "anchor_start": me.start}), encoding="utf-8")

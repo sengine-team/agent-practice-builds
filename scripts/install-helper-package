@@ -1,0 +1,25 @@
+#!/bin/sh
+# Copy the practice_builds package beside the installed commands that import it.
+# Usage: install-helper-package DEST
+set -eu
+
+here=$(CDPATH='' cd -P "$(dirname "$0")" && pwd -P)
+dest=$1
+package=$dest/practice_builds
+
+if [ -L "$package" ]; then rm -f "$package"; fi
+if [ -e "$package" ] && [ ! -d "$package" ]; then
+	printf 'install-helper-package: not a directory: %s\n' "$package" >&2
+	exit 1
+fi
+mkdir -p "$package"
+cd "$here/practice_builds"
+find . -name __pycache__ -prune -o -type d -print | while IFS= read -r folder; do
+	if [ -L "$package/$folder" ]; then rm -f "$package/$folder"; fi
+	mkdir -p "$package/$folder"
+done
+# Each file is renamed into place, so a command that starts meanwhile reads a whole file.
+find . -name __pycache__ -prune -o -type f -name '*.py' -print | while IFS= read -r file; do
+	install -m 0644 "$file" "$package/$file.new"
+	mv -f "$package/$file.new" "$package/$file"
+done

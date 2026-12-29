@@ -25,7 +25,7 @@ class HeavyLaneTests(QueueFixture):
 
     def hold_heavy(self, release: str = "release", extra: dict[str, str] | None = None) -> subprocess.Popen[str]:
         proc = self.start("--lane", "heavy", "--", "sh", "-c", HOLD, "_", str(self.tmp / release), extra=extra)
-        self.wait_until(lambda: self.heavy_held() is not None, what="heavy lane to be held")
+        self.wait_until(lambda: (held := self.heavy_held()) is not None and bool(held["holder_pid"]), what="heavy lane to be held")
         return proc
 
     def test_serialization_non_overlapping(self) -> None:

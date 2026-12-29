@@ -38,7 +38,7 @@ test-changed base="origin/master":
     selection=$(jq -ers '
         select(length == 1) | .[0] |
         select(.mode == "selected" and (.tests | type == "array" and length > 0)) |
-        select(all(.tests[]; type == "string" and test("^tests/test_[a-zA-Z0-9_]+[.]py\\z"))) |
+        select(all(.tests[]; type == "string" and test("^tests/([a-z0-9_]+/)?test_[a-zA-Z0-9_]+[.]py\\z"))) |
         .tests | unique[]' <<<"$report") || full selection
     mapfile -t files <<<"$selection"
     for file in "${files[@]}"; do
@@ -55,8 +55,8 @@ test-perf:
 lint:
     shfmt -d scripts/build-codegraph tests/codegraph-smoke
     shellcheck scripts/build-codegraph tests/codegraph-smoke
-    shfmt -ln posix -d install.sh scripts/clean-build-scratch scripts/clean-scratch scripts/copy-build-scratch-env scripts/init-sidecar scripts/with-build-scratch scripts/wait-for-cpu scripts/build-queue scripts/check-live-links scripts/verification-receipt
-    shellcheck -s sh install.sh scripts/clean-build-scratch scripts/clean-scratch scripts/copy-build-scratch-env scripts/init-sidecar scripts/with-build-scratch scripts/wait-for-cpu scripts/build-queue scripts/check-live-links scripts/verification-receipt
+    shfmt -ln posix -d install.sh scripts/clean-build-scratch scripts/clean-scratch scripts/copy-build-scratch-env scripts/init-sidecar scripts/with-build-scratch scripts/wait-for-cpu scripts/build-queue scripts/check-live-links scripts/verification-receipt scripts/install-helper-package
+    shellcheck -s sh install.sh scripts/clean-build-scratch scripts/clean-scratch scripts/copy-build-scratch-env scripts/init-sidecar scripts/with-build-scratch scripts/wait-for-cpu scripts/build-queue scripts/check-live-links scripts/verification-receipt scripts/install-helper-package
 
 # Install the locked Python lint and type tools into .venv.
 setup-py:
@@ -230,8 +230,8 @@ install-worktree-hook:
 # Install build, scratch and verification helpers to ~/.local/bin.
 install-cpu-gate:
     install -d "$HOME/.local/bin"
+    sh scripts/install-helper-package "$HOME/.local/bin"
     install -m 0755 scripts/build_queue.py "$HOME/.local/bin/build_queue.py"
-    install -m 0755 scripts/heavy_lane.py "$HOME/.local/bin/heavy_lane.py"
     install -m 0755 scripts/wait-for-cpu "$HOME/.local/bin/wait-for-cpu"
     install -m 0755 scripts/build-queue "$HOME/.local/bin/build-queue"
     for helper in build-codegraph clean-scratch clean_scratch.py clean_scratch_cli.py clean_scratch_config.py clean_scratch_locks.py clean_scratch_mounts.py clean_scratch_policy.py clean_scratch_procfs.py clean_scratch_tmp.py; do target="$HOME/.local/bin/$helper"; if [ -L "$target" ]; then rm -f "$target"; fi; if [ -e "$target" ] && [ ! -f "$target" ]; then exit 1; fi; install -m 0755 "scripts/$helper" "$target"; if [ ! -f "$target" ] || [ -L "$target" ]; then exit 1; fi; done

@@ -35,16 +35,15 @@ class InstallStageTests(InstallFixture):
     def test_both_installers_replace_helper_links_with_copies(self) -> None:
         (dest := self.root / "home/.local/bin").mkdir(parents=True)
         scripts = INSTALL.parent / "scripts"
-        names = ("verification-receipt", "verification_receipt.py", "check-live-links", "check_live_links.py", "heavy_lane.py", "clean-scratch", "wait-for-cpu")
-        sources = [*(scripts / name for name in names), *sorted(scripts.glob("clean_scratch*.py"))]
+        sources = [scripts / name for name in ("verification-receipt", "verification_receipt.py", "check-live-links", "check_live_links.py", "clean-scratch", "clean_scratch.py", "wait-for-cpu")]
+        package = sorted((scripts / "practice_builds").rglob("*.py"))
         sentinel, missing = self.root / "sentinel", self.root / "missing"
         sentinel.write_bytes(b"preserve this target")
         for command in (["./install.sh", "--host", "none"], ["just", "install-cpu-gate"]):
             for target in (sentinel, missing):
                 for source in sources:
-                    artifact = dest / source.name
-                    artifact.unlink(missing_ok=True)
-                    artifact.symlink_to(target)
+                    (dest / source.name).unlink(missing_ok=True)
+                    (dest / source.name).symlink_to(target)
                 result = self.run_installer(command)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(sentinel.read_bytes(), b"preserve this target")
@@ -53,6 +52,7 @@ class InstallStageTests(InstallFixture):
                     artifact = dest / source.name
                     self.assertFalse(artifact.is_symlink(), source.name)
                     self.assertEqual(artifact.read_bytes(), source.read_bytes())
+                self.assertEqual([(dest / module.relative_to(scripts)).read_bytes() for module in package], [module.read_bytes() for module in package])
                 help_result = subprocess.run([str(dest / "clean-scratch"), "--help"], cwd=self.root, capture_output=True, text=True, check=False)
                 self.assertIn("Usage: clean-scratch", help_result.stdout, help_result.stderr)
 

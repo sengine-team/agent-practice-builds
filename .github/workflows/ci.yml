@@ -117,6 +117,7 @@ jobs:
             scripts/clean-scratch \
             scripts/copy-build-scratch-env \
             scripts/init-sidecar \
+            scripts/install-helper-package \
             scripts/with-build-scratch \
             scripts/wait-for-cpu \
             scripts/build-queue \
@@ -127,6 +128,7 @@ jobs:
             scripts/clean-scratch \
             scripts/copy-build-scratch-env \
             scripts/init-sidecar \
+            scripts/install-helper-package \
             scripts/with-build-scratch \
             scripts/wait-for-cpu \
             scripts/build-queue \

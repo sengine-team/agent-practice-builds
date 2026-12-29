@@ -267,12 +267,14 @@ install_helpers() {
 	root=$(CDPATH='' cd -P "$(dirname "$0")" && pwd -P)
 	dest=${HOME}/.local/bin
 	[ -f "$root/scripts/wait-for-cpu" ] || return 0
-	set -- build-codegraph build_queue.py heavy_lane.py wait-for-cpu clean-scratch clean_scratch.py clean_scratch_cli.py clean_scratch_config.py clean_scratch_locks.py clean_scratch_mounts.py clean_scratch_policy.py clean_scratch_procfs.py clean_scratch_tmp.py
+	set -- build-codegraph build_queue.py wait-for-cpu clean-scratch clean_scratch.py clean_scratch_cli.py clean_scratch_config.py clean_scratch_locks.py clean_scratch_mounts.py clean_scratch_policy.py clean_scratch_procfs.py clean_scratch_tmp.py
 	for helper; do
 		[ -f "$root/scripts/$helper" ] || fail "Missing helper $helper"
 	done
 	command -v python3 >/dev/null || fail 'Missing python3'
 	mkdir -p "$dest"
+	# The commands import this package, so it goes in before any of them.
+	sh "$root/scripts/install-helper-package" "$dest" || fail 'Cannot install the practice_builds package'
 	for helper; do
 		shift
 		target=$dest/$helper
