@@ -62,7 +62,7 @@ For Codex, `install.sh` then runs `agent-ops trust-codex-hooks --plugin agent-pr
 
 Start a fresh agent session after installing. The plugin contains an executable Python hook. Choosing `grok` trusts it. For the other hosts, use the host's own hook trust and enablement controls if you want the reminder.
 
-Unless you pass `--uninstall`, the installer also copies `wait-for-cpu`, `build-queue`, `build_queue.py`, `heavy_lane.py`, `clean-scratch`, `clean_scratch.py`, `init-sidecar`, `init_sidecar.py`, `verification-receipt`, `verification_receipt.py`, `check-live-links`, and `check_live_links.py` into `~/.local/bin`. A dry run prints that plan and writes nothing. To install only these helpers, run `just install-cpu-gate`.
+Unless you pass `--uninstall`, the installer also copies `wait-for-cpu`, `build-queue`, `build_queue.py`, `clean-scratch`, `clean_scratch.py`, `init-sidecar`, `init_sidecar.py`, `verification-receipt`, `verification_receipt.py`, `check-live-links`, and `check_live_links.py` into `~/.local/bin`, with the `practice_builds/` package they import. A dry run prints that plan and writes nothing. To install only these helpers, run `just install-cpu-gate`.
 
 Older setups linked `verification-receipt`, `verification_receipt.py`, `check-live-links`, and `check_live_links.py` from `~/.local/bin` into a checkout. Both the installer and `just install-cpu-gate` remove such a symbolic link and copy the file in its place, so a later checkout or merge no longer changes the installed helper. They leave a regular file at that path in place and overwrite it with the new copy.
 

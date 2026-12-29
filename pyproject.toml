@@ -42,7 +42,7 @@ norecursedirs = [".*", "build", "dist", "mutants", "node_modules", "venv"]
 tmp_path_retention_policy = "none"
 
 [tool.mutmut]
-source_paths = ["plugin/hooks/remind.py"]
+source_paths = ["plugin/hooks/guidance.py", "plugin/hooks/raw_commands.py", "plugin/hooks/remind.py"]
 pytest_add_cli_args_test_selection = ["tests/test_remind_unit.py"]
 also_copy = ["plugin", "tests"]
 

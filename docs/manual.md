@@ -260,7 +260,8 @@ project. The recipe remains available when the hook is off.
 `clean-scratch` reclaims stale temporary and scratch files and directories.
 From this checkout, run `scripts/clean-scratch`. `./install.sh` and
 `just install-cpu-gate` copy `wait-for-cpu`, `build-queue`, `build_queue.py`,
-`heavy_lane.py`, `clean-scratch`, `clean_scratch.py`, `init-sidecar`, and `init_sidecar.py` into the user command directory `~/.local/bin`. Put that
+`clean-scratch`, `clean_scratch.py`, `init-sidecar`, `init_sidecar.py`, and the
+`practice_builds/` package they import into the user command directory `~/.local/bin`. Put that
 directory on `PATH` to run `clean-scratch` and `init-sidecar` by name.
 
 The command reads optional local settings from
@@ -388,7 +389,7 @@ language-suffixed public typecheck recipe, such as `typecheck-py`, depends on
 it too. The recipe runs [wait-for-cpu](../scripts/wait-for-cpu) when that
 command is on `PATH`, and it does nothing when the command is missing.
 From this checkout, `just install-cpu-gate` copies `wait-for-cpu`,
-`build-queue`, `build_queue.py`, and `heavy_lane.py` into `~/.local/bin`. Put
+`build-queue`, `build_queue.py`, and the `practice_builds/` package into `~/.local/bin`. Put
 `~/.local/bin` on `PATH` so `_wait-cpu` can run it.
 
 `wait-for-cpu` is a host-wide build queue. At most three heavy runs share the

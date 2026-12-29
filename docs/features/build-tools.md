@@ -9,12 +9,18 @@ source_paths:
   - scripts/with-build-scratch
   - scripts/clean-*
   - scripts/clean_scratch.py
+  - scripts/install-helper-package
+  - scripts/practice_builds/host.py
+  - scripts/practice_builds/queue_core/**
+  - scripts/practice_builds/scratch_cleanup/**
   - scripts/copy-build-scratch-env
   - scripts/wait-for-cpu
   - scripts/build-queue
   - scripts/build_queue.py
   - scripts/verify_features.py
+  - scripts/feature_proofs/**
   - scripts/audit_tests.py
+  - scripts/smell_audit/**
   - justfile
 ---
 

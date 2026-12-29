@@ -17,68 +17,146 @@ max_root_source_files = 1
 name = "comment-audit"
 paths = ["scripts/audit_comments.py"]
 tests = ["tests/test_audit_comments.py"]
-budget_lines = 637
+budget_lines = 350
 reason = "Budget matches the 637 measured lines."
 owns = "Scan git diffs and target files for comment slop and emit exact file:line targets."
+capabilities = []
+may_import = ["comment-rules"]
+consumers = []
+
+[[module]]
+name = "comment-rules"
+paths = ["scripts/comment_audit/**"]
+budget_lines = 460
+reason = "Split from comment-audit; the measured lines plus 20% headroom."
+owns = "Find comments in source text, choose the lines to audit and judge which comments add nothing."
 capabilities = ["subprocess"]
 may_import = []
-consumers = []
+public = ["scripts/comment_audit/classify.py", "scripts/comment_audit/extract.py", "scripts/comment_audit/targets.py"]
+consumers = ["comment-audit"]
 
 [[module]]
 name = "review-harness"
 paths = ["scripts/review_harness.py"]
 tests = ["tests/test_review_harness.py"]
-budget_lines = 781
+budget_lines = 520
 reason = "Budget matches the 781 measured lines."
 owns = "Compute diff stats, select review tier, pin base-branch rules, and track HEAD review state."
+capabilities = []
+may_import = ["review-state"]
+consumers = []
+
+[[module]]
+name = "review-state"
+paths = ["scripts/review_state/**"]
+budget_lines = 525
+reason = "Split from review-harness; the measured lines plus 20% headroom."
+owns = "Measure a branch diff, pin its rules, and store and advance the review state."
 capabilities = ["subprocess"]
 may_import = []
-consumers = []
+public = ["scripts/review_state/diff.py", "scripts/review_state/model.py", "scripts/review_state/rules.py", "scripts/review_state/transition.py"]
+consumers = ["review-harness"]
 
 [[module]]
 name = "perf-hillclimb"
 paths = ["scripts/perf_hillclimb.py"]
-tests = ["tests/test_perf_hillclimb.py"]
-budget_lines = 753
+tests = ["tests/perf/test_perf_hillclimb.py"]
+budget_lines = 490
 reason = "Budget matches the 753 measured lines."
 owns = "Run N-iteration baseline/candidate benchmarks, compute median/p95/delta, and auto-revert non-winners via git."
-capabilities = ["subprocess"]
-may_import = []
+capabilities = []
+may_import = ["benchmark-core"]
 consumers = []
 
 [[module]]
-name = "sidecar-build"
-paths = ["plugin/hooks/builds_sidecar.py", "scripts/init_sidecar.py"]
-tests = ["tests/test_sidecar_build.py", "tests/test_sidecar_hook.py", "tests/test_build_scratch_owner.py"]
-budget_lines = 1559
-reason = "Budget is the 1356 measured lines plus 15% after the build-scratch owner marker and its tests."
-owns = "Resolve and initialize sidecar build directories for unowned upstream repositories without modifying upstream trees."
+name = "benchmark-core"
+paths = ["scripts/hillclimb/**"]
+budget_lines = 515
+reason = "Split from perf-hillclimb; the measured lines plus 20% headroom."
+owns = "Measure benchmark commands, compare their statistics, and keep or revert a candidate."
 capabilities = ["subprocess"]
 may_import = []
+public = ["scripts/hillclimb/evaluate.py", "scripts/hillclimb/measure.py", "scripts/hillclimb/state.py", "scripts/hillclimb/stats.py"]
+consumers = ["perf-hillclimb"]
+
+[[module]]
+name = "sidecar-build"
+paths = ["plugin/hooks/builds_sidecar.py"]
+tests = ["tests/test_sidecar_build.py"]
+budget_lines = 345
+reason = "Budget is the 1356 measured lines plus 15% after the build-scratch owner marker and its tests."
+owns = "Give the feature and audit scripts the app and sidecar roots, and keep their paths inside them."
+capabilities = []
+may_import = ["sidecar-resolve"]
 public = ["plugin/hooks/builds_sidecar.py"]
-consumers = ["plugin", "verify-features", "feature-drift", "test-audit"]
+consumers = ["feature-drift", "feature-proofs", "test-audit"]
+
+[[module]]
+name = "sidecar-resolve"
+paths = ["plugin/hooks/sidecar/**"]
+tests = ["tests/test_sidecar_hook.py"]
+budget_lines = 770
+reason = "Split from sidecar-build; the measured lines plus 20% headroom."
+owns = "Find the sidecar and the justfile that own a folder, without running git."
+capabilities = []
+may_import = []
+public = ["plugin/hooks/sidecar/errors.py", "plugin/hooks/sidecar/justfiles.py", "plugin/hooks/sidecar/resolve.py"]
+consumers = ["command-guidance", "feature-drift", "sidecar-build"]
+
+[[module]]
+name = "sidecar-init"
+paths = ["scripts/init_sidecar.py", "scripts/practice_builds/sidecar_init/**"]
+tests = ["tests/test_build_scratch_owner.py"]
+budget_lines = 625
+reason = "Split from sidecar-build; the measured lines plus 20% headroom."
+owns = "Write a new sidecar directory: settings, justfile, scratch helpers, docs stubs and the Git pointer."
+capabilities = ["subprocess"]
+may_import = []
+consumers = []
 
 [[module]]
 name = "verify-features"
 paths = ["scripts/verify_features.py"]
 tests = ["tests/test_verify_features.py", "tests/test_sidecar_build.py"]
-budget_lines = 557
+budget_lines = 300
 reason = "Budget matches the 557 measured lines."
 owns = "Parse docs/features/*.md and run deterministic fenced shell proof blocks in isolated scratch directories."
+capabilities = []
+may_import = ["feature-proofs"]
+consumers = []
+
+[[module]]
+name = "feature-proofs"
+paths = ["scripts/feature_proofs/**"]
+budget_lines = 445
+reason = "Split from verify-features; the measured lines plus 20% headroom."
+owns = "Read proof blocks from feature docs, run each in a private scratch directory, and combine the results."
 capabilities = ["subprocess"]
 may_import = ["sidecar-build"]
-consumers = []
+public = ["scripts/feature_proofs/discovery.py", "scripts/feature_proofs/execution.py", "scripts/feature_proofs/parsing.py", "scripts/feature_proofs/reporting.py"]
+consumers = ["verify-features"]
 
 [[module]]
 name = "test-audit"
 paths = ["scripts/audit_tests.py"]
 tests = ["tests/test_audit_tests.py", "tests/test_sidecar_build.py"]
-budget_lines = 606
+budget_lines = 325
 reason = "Budget matches the 606 measured lines."
 owns = "Scan Python, Bash, TypeScript, and Rust test files statically for structural smells before LLM cleanup."
 capabilities = []
-may_import = ["sidecar-build"]
+may_import = ["sidecar-build", "test-smells"]
 consumers = []
+
+[[module]]
+name = "test-smells"
+paths = ["scripts/smell_audit/**"]
+budget_lines = 470
+reason = "Split from test-audit; the measured lines plus 20% headroom."
+owns = "Find test files and the structural smells in them, one checker per language."
+capabilities = []
+may_import = []
+public = ["scripts/smell_audit/files.py", "scripts/smell_audit/python_checks.py", "scripts/smell_audit/rust_checks.py", "scripts/smell_audit/script_checks.py", "scripts/smell_audit/source_text.py"]
+consumers = ["test-audit"]
 
 [[module]]
 name = "worktree-hook-tests"
@@ -148,152 +226,262 @@ budget_lines = 576
 reason = "Budget matches the 576 measured lines because the shared tests budget and unassigned budget are full."
 owns = "Compare CLI help and just recipes with feature docs."
 capabilities = ["subprocess"]
-may_import = ["sidecar-build"]
+may_import = ["sidecar-build", "sidecar-resolve"]
 consumers = []
 
 [[module]]
 name = "clean-scratch-policy"
-paths = ["scripts/clean_scratch_policy.py"]
+paths = ["scripts/practice_builds/scratch_cleanup/policy.py"]
 tests = ["tests/test_clean_scratch_policy.py"]
 budget_lines = 101
 reason = "Budget matches measured lines after split."
 owns = "Layout rules, allow-list validation, name matching, and shared roots."
 capabilities = []
 may_import = []
-public = ["scripts/clean_scratch_policy.py"]
-consumers = ["clean-scratch-config", "clean-scratch"]
+public = ["scripts/practice_builds/scratch_cleanup/policy.py"]
+consumers = ["clean-scratch", "clean-scratch-config", "clean-scratch-host-toml", "clean-scratch-sweep"]
 
 [[module]]
 name = "clean-scratch-mounts"
-paths = ["scripts/clean_scratch_mounts.py"]
+paths = ["scripts/practice_builds/scratch_cleanup/mounts.py"]
 tests = ["tests/test_clean_scratch_mounts.py"]
 budget_lines = 117
 reason = "Budget matches measured lines after split."
 owns = "Tree scanning, mtime/ctime age tracking, and mount-boundary guards."
 capabilities = []
 may_import = []
-public = ["scripts/clean_scratch_mounts.py"]
-consumers = ["clean-scratch"]
+public = ["scripts/practice_builds/scratch_cleanup/mounts.py"]
+consumers = ["clean-scratch-sweep"]
+
+[[module]]
+name = "clean-scratch-mount-table"
+paths = ["scripts/practice_builds/scratch_cleanup/mount_table.py"]
+budget_lines = 40
+reason = "Split from clean-scratch-mounts; the measured lines plus 20% headroom."
+owns = "Read the kernel's mount table, refusing one that is cut short or malformed."
+capabilities = []
+may_import = []
+public = ["scripts/practice_builds/scratch_cleanup/mount_table.py"]
+consumers = ["clean-scratch-sweep", "clean-scratch-tmp"]
 
 [[module]]
 name = "clean-scratch-config"
-paths = ["scripts/clean_scratch_config.py"]
+paths = ["scripts/practice_builds/scratch_cleanup/config.py"]
 tests = ["tests/test_clean_scratch_config.py"]
-budget_lines = 234
+budget_lines = 220
 reason = "Budget is the measured value after the split from clean-scratch."
 owns = "Read clean-scratch settings from optional host.toml and environment fallbacks; touches the filesystem only to read host.toml and resolve directories."
 capabilities = []
+may_import = ["clean-scratch-host-toml", "clean-scratch-policy", "host-paths"]
+public = ["scripts/practice_builds/scratch_cleanup/config.py"]
+consumers = ["clean-scratch", "clean-scratch-sweep"]
+
+[[module]]
+name = "clean-scratch-host-toml"
+paths = ["scripts/practice_builds/scratch_cleanup/host_toml.py"]
+budget_lines = 80
+reason = "Split from clean-scratch-config; the measured lines plus 20% headroom."
+owns = "Parse host.toml text and check the numbers and folders in it."
+capabilities = []
 may_import = ["clean-scratch-policy"]
-public = ["scripts/clean_scratch_config.py"]
-consumers = ["clean-scratch"]
+public = ["scripts/practice_builds/scratch_cleanup/host_toml.py"]
+consumers = ["clean-scratch-config"]
 
 [[module]]
 name = "clean-scratch-locks"
-paths = ["scripts/clean_scratch_locks.py"]
+paths = ["scripts/practice_builds/scratch_cleanup/locks.py"]
 tests = ["tests/test_clean_scratch_locks.py"]
 budget_lines = 186
 reason = "Budget matches measured lines after split."
 owns = "PID file, flock, and Unix socket liveness checks; never deletes."
 capabilities = []
 may_import = []
-public = ["scripts/clean_scratch_locks.py"]
-consumers = ["clean-scratch-procfs", "clean-scratch"]
+public = ["scripts/practice_builds/scratch_cleanup/locks.py"]
+consumers = ["clean-scratch-activity", "clean-scratch-sweep"]
 
 [[module]]
 name = "clean-scratch-procfs"
-paths = ["scripts/clean_scratch_procfs.py"]
+paths = ["scripts/practice_builds/scratch_cleanup/procfs.py"]
 tests = ["tests/test_clean_scratch_procfs.py"]
-budget_lines = 330
+budget_lines = 245
 reason = "Budget is the measured value after the split from clean-scratch."
-owns = "Answer whether a scratch path is in use or locked: PID files, flocks, sockets, and procfs cwd, fd, maps and TMPDIR. Never deletes."
+owns = "Answer whether a live process uses a scratch path, from procfs cwd, fd, maps and TMPDIR. Never deletes."
+capabilities = []
+may_import = ["host-paths"]
+public = ["scripts/practice_builds/scratch_cleanup/procfs.py"]
+consumers = ["clean-scratch", "clean-scratch-sweep"]
+
+[[module]]
+name = "clean-scratch-activity"
+paths = ["scripts/practice_builds/scratch_cleanup/activity.py"]
+budget_lines = 50
+reason = "Split from clean-scratch-procfs; the measured lines plus 20% headroom."
+owns = "Answer whether a lock, PID file or socket shows that a scratch path is still active; never deletes."
 capabilities = []
 may_import = ["clean-scratch-locks"]
-public = ["scripts/clean_scratch_procfs.py"]
-consumers = ["clean-scratch"]
+public = ["scripts/practice_builds/scratch_cleanup/activity.py"]
+consumers = ["clean-scratch-sweep"]
 
 [[module]]
 name = "clean-scratch-cli"
-paths = ["scripts/clean_scratch_cli.py"]
+paths = ["scripts/practice_builds/scratch_cleanup/cli.py"]
 tests = ["tests/test_clean_scratch_cli.py"]
 budget_lines = 150
 reason = "CLI and report extraction per the clean-scratch policy and installer plan."
 owns = "Parse cleanup arguments and report cleanup results."
 capabilities = []
 may_import = []
-public = ["scripts/clean_scratch_cli.py"]
-consumers = ["clean-scratch"]
+public = ["scripts/practice_builds/scratch_cleanup/cli.py"]
+consumers = ["clean-scratch", "clean-scratch-sweep"]
 
 [[module]]
 name = "clean-scratch-tmp"
-paths = ["scripts/clean_scratch_tmp.py"]
+paths = ["scripts/practice_builds/scratch_cleanup/tmp.py"]
 tests = ["tests/test_clean_scratch_tmp.py"]
 budget_lines = 165
 reason = "Temp-root identity and its bind-mount fixtures, measured after the named temp rules were removed, with 15% headroom."
 owns = "Recognise the shared temp root under any name, so cleanup never deletes in it."
 capabilities = []
-may_import = []
-public = ["scripts/clean_scratch_tmp.py"]
-consumers = ["clean-scratch"]
+may_import = ["clean-scratch-mount-table"]
+public = ["scripts/practice_builds/scratch_cleanup/tmp.py"]
+consumers = ["clean-scratch-sweep"]
 
 [[module]]
 name = "clean-scratch"
 paths = ["scripts/clean_scratch.py"]
 tests = ["tests/test_clean_scratch.py", "tests/test_clean_scratch_layout.py", "tests/test_clean_scratch_owner.py", "tests/clean_scratch_fixture.py"]
-budget_lines = 980
+budget_lines = 775
 reason = "Budget is the measured value after the split into config, procfs and walker modules."
-owns = "Walk scratch roots and remove stale children by age, pressure or owner; the only clean-scratch module that deletes."
+owns = "Read the clean-scratch options, run the requested cleanup and print its report."
 capabilities = []
-may_import = ["clean-scratch-cli", "clean-scratch-config", "clean-scratch-locks", "clean-scratch-mounts", "clean-scratch-policy", "clean-scratch-procfs", "clean-scratch-tmp"]
+may_import = ["clean-scratch-cli", "clean-scratch-config", "clean-scratch-policy", "clean-scratch-procfs", "clean-scratch-sweep"]
 consumers = []
 
 [[module]]
+name = "clean-scratch-sweep"
+paths = ["scripts/practice_builds/scratch_cleanup/__init__.py", "scripts/practice_builds/scratch_cleanup/candidates.py", "scripts/practice_builds/scratch_cleanup/eligibility.py", "scripts/practice_builds/scratch_cleanup/owner.py", "scripts/practice_builds/scratch_cleanup/pressure.py", "scripts/practice_builds/scratch_cleanup/removal.py", "scripts/practice_builds/scratch_cleanup/sweep.py"]
+budget_lines = 500
+reason = "Split from clean-scratch; the measured lines plus 20% headroom."
+owns = "Walk scratch roots and remove stale children by age, pressure or owner; the only clean-scratch module that deletes."
+capabilities = []
+may_import = ["clean-scratch-activity", "clean-scratch-cli", "clean-scratch-config", "clean-scratch-locks", "clean-scratch-mount-table", "clean-scratch-mounts", "clean-scratch-policy", "clean-scratch-procfs", "clean-scratch-tmp"]
+public = ["scripts/practice_builds/scratch_cleanup/owner.py", "scripts/practice_builds/scratch_cleanup/sweep.py"]
+consumers = ["clean-scratch"]
+
+[[module]]
 name = "heavy-lane"
-paths = ["scripts/heavy_lane.py"]
+paths = ["scripts/practice_builds/queue_core/heavy_lane.py", "scripts/practice_builds/queue_core/heavy_status.py"]
 tests = ["tests/test_heavy_lane.py"]
-budget_lines = 400
+budget_lines = 360
 reason = "Budget covers the heavy-check lane module and its tests."
 owns = "Host-wide single-holder heavy-check lane lock, ticket queue, status, and safe release."
 capabilities = []
-may_import = []
-public = ["scripts/heavy_lane.py"]
+may_import = ["queue-host", "queue-line"]
+public = ["scripts/practice_builds/queue_core/heavy_lane.py", "scripts/practice_builds/queue_core/heavy_status.py"]
 consumers = ["build-queue"]
 
 [[module]]
 name = "build-queue"
-paths = ["scripts/build_queue.py"]
+paths = ["scripts/build_queue.py", "scripts/practice_builds/queue_core/holder.py", "scripts/practice_builds/queue_core/jobs.py", "scripts/practice_builds/queue_core/lease.py", "scripts/practice_builds/queue_core/status.py"]
 tests = ["tests/test_build_queue.py", "tests/test_wait_for_cpu.py", "tests/queue_fixture.py", "tests/test_heavy_lane.py"]
-budget_lines = 1478
+budget_lines = 1050
 reason = "Budget matches the 1478 measured lines for the queue module and its tests, added 2026-12-13 to replace the wait-for-cpu poll."
 owns = "Host-wide build queue behind wait-for-cpu and build-queue: flock slots, priority and arrival order, RAM estimates, and status."
 capabilities = ["subprocess"]
-may_import = ["heavy-lane"]
+may_import = ["heavy-lane", "queue-host", "queue-jobs", "queue-line"]
 consumers = []
+
+[[module]]
+name = "queue-jobs"
+paths = ["scripts/practice_builds/queue_core/anchors.py", "scripts/practice_builds/queue_core/job_class.py"]
+budget_lines = 160
+reason = "Split from build-queue; the measured lines plus 20% headroom."
+owns = "Name a job's class and choose the process its slot follows."
+capabilities = []
+may_import = ["queue-host"]
+public = ["scripts/practice_builds/queue_core/anchors.py"]
+consumers = ["build-queue"]
+
+[[module]]
+name = "queue-host"
+paths = ["scripts/practice_builds/queue_core/processes.py", "scripts/practice_builds/queue_core/settings.py", "scripts/practice_builds/queue_core/state_files.py"]
+budget_lines = 375
+reason = "Split from build-queue; the measured lines plus 20% headroom."
+owns = "Read queue settings and process facts from the host, and read, write and lock the queue's state files."
+capabilities = []
+may_import = ["host-paths"]
+public = ["scripts/practice_builds/queue_core/processes.py", "scripts/practice_builds/queue_core/settings.py", "scripts/practice_builds/queue_core/state_files.py"]
+consumers = ["build-queue", "heavy-lane", "queue-jobs", "queue-line"]
+
+[[module]]
+name = "queue-line"
+paths = ["scripts/practice_builds/queue_core/__init__.py", "scripts/practice_builds/queue_core/estimates.py", "scripts/practice_builds/queue_core/line.py", "scripts/practice_builds/queue_core/options.py", "scripts/practice_builds/queue_core/priority.py", "scripts/practice_builds/queue_core/slots.py", "scripts/practice_builds/queue_core/waiting.py"]
+budget_lines = 520
+reason = "Split from build-queue; the measured lines plus 20% headroom."
+owns = "Keep the queue's locks, tickets, slots and order, and wait in it."
+capabilities = ["subprocess"]
+may_import = ["queue-host"]
+public = ["scripts/practice_builds/queue_core/estimates.py", "scripts/practice_builds/queue_core/line.py", "scripts/practice_builds/queue_core/options.py", "scripts/practice_builds/queue_core/priority.py", "scripts/practice_builds/queue_core/slots.py", "scripts/practice_builds/queue_core/waiting.py"]
+consumers = ["build-queue", "heavy-lane"]
 
 [[module]]
 name = "live-links"
 paths = ["scripts/check_live_links.py"]
 tests = ["tests/test_check_live_links.py"]
-budget_lines = 300
+budget_lines = 240
 reason = "Budget is the plan's 170 + 130 line estimate for check-live-links, under the 272 measured lines plus 15%."
 owns = "Report symlinks, unit ExecStart paths, editable uv tools, PATH entries and quickshell -p paths that point into a git work tree."
 capabilities = []
+may_import = ["host-paths", "live-link-targets"]
+consumers = []
+
+[[module]]
+name = "host-paths"
+paths = ["scripts/practice_builds/__init__.py", "scripts/practice_builds/host.py"]
+budget_lines = 20
+reason = "New shared constants: the measured lines plus headroom for one more location."
+owns = "Name the home, config and /proc locations that several installed helpers read."
+capabilities = []
 may_import = []
-consumers = ["perf-live-links"]
+public = ["scripts/practice_builds/host.py"]
+consumers = ["clean-scratch-config", "clean-scratch-procfs", "live-link-targets", "live-links", "queue-host"]
+
+[[module]]
+name = "live-link-targets"
+paths = ["scripts/practice_builds/live_links/**"]
+budget_lines = 120
+reason = "Split from live-links; the measured lines plus 20% headroom."
+owns = "List runtime paths under a home directory and where each one points."
+capabilities = []
+may_import = ["host-paths"]
+public = ["scripts/practice_builds/live_links/targets.py"]
+consumers = ["live-links", "perf-live-links"]
 
 [[module]]
 name = "verification-receipt"
 paths = ["scripts/verification_receipt.py"]
 tests = ["tests/test_verification_receipt.py"]
-budget_lines = 600
+budget_lines = 350
 reason = "Budget is the 545 measured lines plus 10%, capped at the plan estimate of 330 source and 270 test lines."
 owns = "Write verification-receipt/v1 receipts and decide whether a change has the sandbox-install receipts its live surfaces need."
 capabilities = ["subprocess"]
-may_import = []
+may_import = ["receipt-checks"]
 consumers = []
 
 [[module]]
+name = "receipt-checks"
+paths = ["scripts/practice_builds/receipts/**"]
+budget_lines = 395
+reason = "Split from verification-receipt; the measured lines plus 20% headroom."
+owns = "Record commands in receipts and check that a receipt proves an isolated install."
+capabilities = ["subprocess"]
+may_import = []
+public = ["scripts/practice_builds/receipts/checking.py", "scripts/practice_builds/receipts/recording.py", "scripts/practice_builds/receipts/store.py", "scripts/practice_builds/receipts/surfaces.py"]
+consumers = ["verification-receipt"]
+
+[[module]]
 name = "runtime-expert-review"
-paths = ["plugin/skills/local-code-review/scripts/runtime_review.py"]
+paths = ["plugin/skills/local-code-review/scripts/runtime_evidence.py", "plugin/skills/local-code-review/scripts/runtime_review.py"]
 tests = ["tests/test_runtime_review.py"]
 budget_lines = 590
 reason = "Separate budget for the expert-review helper and its tests, including modest headroom."
@@ -321,17 +509,17 @@ reason = "Reduced the approved 465-line budget by 135 lines for worktree hook te
 [[module]]
 name = "perf-live-links"
 paths = []
-tests = ["tests/test_perf_live_links.py"]
+tests = ["tests/perf/test_perf_live_links.py"]
 budget_lines = 55
 reason = "Bound repeated Git probes and Python allocations at two fixture scales."
 owns = "Performance regression tests for live link target discovery."
-may_import = ["live-links"]
+may_import = ["live-link-targets"]
 consumers = []
 
 [[module]]
 name = "perf-support-tests"
 paths = []
-tests = ["tests/perf_support.py", "tests/test_perf_collector.py", "tests/test_perf_support.py"]
+tests = ["tests/perf/__init__.py", "tests/perf/support.py", "tests/perf/test_perf_collector.py", "tests/perf/test_perf_support.py"]
 budget_lines = 680
 reason = "Budget covers the 671 measured lines of the perf support and collector pilot tests."
 owns = "Deterministic performance measurement helpers and collector pilot tests."
@@ -342,12 +530,23 @@ consumers = []
 name = "plugin"
 tests = ["tests/test_skills.py", "tests/test_hook.py", "tests/test_remind_unit.py", "tests/test_sidecar_hook.py"]
 paths = ["plugin/hooks/__init__.py", "plugin/hooks/remind.py", "plugin/skills/**"]
-budget_lines = 100
+budget_lines = 85
 reason = "Raised 2026-12-06 from 84 to 100 (~15% headroom above current 84 lines in plugin/hooks/remind.py). Accepted 2026-12-06."
 owns = "Read the justfile mapping and deliver a test recipe reminder to the calling agent."
 capabilities = []
-may_import = ["sidecar-build"]
+may_import = ["command-guidance"]
 consumers = []
+
+[[module]]
+name = "command-guidance"
+paths = ["plugin/hooks/guidance.py", "plugin/hooks/raw_commands.py"]
+budget_lines = 135
+reason = "Split from plugin; the measured lines plus 20% headroom."
+owns = "Recognise test and build commands that bypass a project's own recipes, and word the advice."
+capabilities = []
+may_import = ["sidecar-resolve"]
+public = ["plugin/hooks/guidance.py"]
+consumers = ["plugin"]
 
 [[module]]
 name = "unassigned"
