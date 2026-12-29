@@ -7,7 +7,9 @@ surfaces: [cli, hook]
 source_paths:
   - scripts/init-sidecar
   - scripts/init_sidecar.py
+  - scripts/practice_builds/sidecar_init/**
   - plugin/hooks/builds_sidecar.py
+  - plugin/hooks/sidecar/**
 ---
 
 # Build and verify an unowned app from a sidecar

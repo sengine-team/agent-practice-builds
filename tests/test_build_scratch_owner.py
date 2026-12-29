@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from typing import final, override
 
-from scripts import init_sidecar
+from scripts.practice_builds.sidecar_init import scratch_scripts
 
 
 def _clean_env() -> dict[str, str]:
@@ -26,7 +26,7 @@ class BuildScratchOwnerMarkerTests(unittest.TestCase):
         self.scratch = self.tmp / "scratch"
         self.scratch.mkdir()
         self.wrapper = self.tmp / "with-build-scratch"
-        self.wrapper.write_text(init_sidecar.WITH_BUILD_SCRATCH_TEMPLATE.format(project="demo"), encoding="utf-8")
+        self.wrapper.write_text(scratch_scripts.WITH_BUILD_SCRATCH_TEMPLATE.format(project="demo"), encoding="utf-8")
         self.wrapper.chmod(0o755)
 
     def _marker(self, **owner_env: str) -> tuple[subprocess.CompletedProcess[str], str | None]:
@@ -61,7 +61,6 @@ class BuildScratchOwnerMarkerTests(unittest.TestCase):
                 self.assertIn("invalid owner id", proc.stderr)
         proc, marker = self._marker(HERDR_PANE_ID="a" * 128)
         self.assertEqual(marker, "pane:" + "a" * 128, proc.stderr)
-
 
 
 if __name__ == "__main__":
