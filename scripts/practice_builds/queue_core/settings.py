@@ -17,6 +17,10 @@ if TYPE_CHECKING:
 KIB_PER_GIB = 1024 * 1024
 MIN_ESTIMATE_GIB = 0.25
 IDLE_ANCHOR_SECONDS = 300.0
+DEFAULT_SLOTS = 3
+DEFAULT_PEAK_GIB = 11.0
+DEFAULT_MARGIN_GIB = 4.0
+HOST_FALLBACK = f"using the defaults: {DEFAULT_SLOTS} slots, {DEFAULT_PEAK_GIB:g} GiB per job, {DEFAULT_MARGIN_GIB:g} GiB margin, no CPU gate"
 
 
 class QueueUnavailableError(Exception):
@@ -52,7 +56,8 @@ def xdg(name: str, fallback: str) -> Path:
     return Path(value) if value else Path.home() / fallback
 
 
-def load_toml(path: Path) -> JsonObj:
+def load_toml(path: Path, fallback: str) -> JsonObj:
+    """Read a config file. A damaged one must not stop a build, so say what is used instead."""
     if sys.version_info < (3, 11):
         return {}
     import tomllib
@@ -62,8 +67,8 @@ def load_toml(path: Path) -> JsonObj:
             return tomllib.load(fh)
     except FileNotFoundError:
         return {}
-    except (OSError, tomllib.TOMLDecodeError) as exc:
-        print(f"wait-for-cpu: ignoring unreadable config {path}: {exc}", file=sys.stderr)
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
+        print(f"wait-for-cpu: ignoring unreadable config {path}: {exc}; {fallback}", file=sys.stderr)
         return {}
 
 
@@ -77,13 +82,13 @@ def fmt_secs(seconds: float) -> str:
 
 
 def load_settings() -> Settings:
-    host = load_toml(env_path("BUILD_QUEUE_CONFIG", xdg("XDG_CONFIG_HOME", ".config") / "agent-practice" / "host.toml"))
+    host = load_toml(env_path("BUILD_QUEUE_CONFIG", xdg("XDG_CONFIG_HOME", ".config") / "agent-practice" / "host.toml"), HOST_FALLBACK)
     table = as_obj(host.get("build_queue")) or {}
     return Settings(
         state=env_path("BUILD_QUEUE_STATE_DIR", xdg("XDG_STATE_HOME", ".local/state") / "build-queue"),
-        slots=max(1, get_int(table, "slots", 3)),
-        default_peak_gib=max(MIN_ESTIMATE_GIB, get_num(table, "default_peak_gib", 11.0)),
-        margin_gib=max(0.0, get_num(table, "margin_gib", 4.0)),
+        slots=max(1, get_int(table, "slots", DEFAULT_SLOTS)),
+        default_peak_gib=max(MIN_ESTIMATE_GIB, get_num(table, "default_peak_gib", DEFAULT_PEAK_GIB)),
+        margin_gib=max(0.0, get_num(table, "margin_gib", DEFAULT_MARGIN_GIB)),
         cpu_gate_pct=min(100.0, max(0.0, get_num(table, "cpu_gate_pct", 0.0))),
         poll=max(0.01, float(os.environ.get("BUILD_QUEUE_POLL", "2"))),
         claim_seconds=max(0.0, float(os.environ.get("BUILD_QUEUE_CLAIM_SECONDS", "60"))),

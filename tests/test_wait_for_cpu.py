@@ -26,6 +26,20 @@ class WaitForCpuCliTests(QueueFixture):
         self.assertEqual((bare_command.returncode, bare_command.stdout), (0, "first-word\n"))
         self.assertEqual(self.held(), [])
 
+    def test_damaged_config_names_the_fallback_and_still_runs(self) -> None:
+        for name, fallback in (
+            ("host.toml", "using the defaults: 3 slots, 11 GiB per job, 4 GiB margin, no CPU gate"),
+            ("agent-ops.toml", "using no project priorities"),
+        ):
+            for damage in (b"slots = \xff\n", b"slots = [\n"):
+                with self.subTest(name=name, damage=damage):
+                    (self.tmp / name).write_bytes(damage)
+                    proc = self.run_queue("--", "echo", "ran")
+                    self.assertEqual((proc.returncode, proc.stdout), (0, "ran\n"), proc.stderr)
+                    self.assertIn(f"wait-for-cpu: ignoring unreadable config {self.tmp / name}: ", proc.stderr)
+                    self.assertIn(f"; {fallback}\n", proc.stderr)
+                    (self.tmp / name).unlink()
+
     def test_fail_on_timeout_exits_124_without_running(self) -> None:
         holder = self.hold()
         for args in (("--max-wait", "0.3"), ("--max-wait=0",)):

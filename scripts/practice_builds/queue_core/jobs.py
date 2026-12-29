@@ -106,7 +106,7 @@ def _acquire_slot(job: Job) -> tuple[int, int] | str | None:
 def _prepare_record(settings: Settings, plan: Plan) -> tuple[JsonObj, float, int]:
     repo = repo_name()
     division = os.environ.get("AGENT_OPS_DIVISION") or None
-    rank = priority_rank(load_toml(settings.priority_config), repo, division)
+    rank = priority_rank(load_toml(settings.priority_config, "using no project priorities"), repo, division)
     mem = meminfo_gib(settings.meminfo)
     key = f"{repo}|{plan.cls}"
     need = estimate_gib(settings, key, mem[1] if mem else None)
