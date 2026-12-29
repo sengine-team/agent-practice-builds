@@ -128,7 +128,8 @@ def _resolve_roots(repo: Path, sidecar: Path | None) -> tuple[Path, Path]:
     plugin_dir = str(Path(__file__).resolve().parents[1] / "plugin")
     if plugin_dir not in sys.path:
         sys.path.insert(0, plugin_dir)
-    from hooks.builds_sidecar import SidecarError, resolve_drift_roots
+    from hooks.builds_sidecar import resolve_drift_roots
+    from hooks.sidecar.errors import SidecarError
 
     try:
         return resolve_drift_roots(repo, sidecar)

@@ -6,6 +6,8 @@ actors: [human, llm]
 surfaces: [hook]
 source_paths:
   - plugin/hooks/remind.py
+  - plugin/hooks/guidance.py
+  - plugin/hooks/raw_commands.py
   - plugin/hooks/*.json
 ---
 

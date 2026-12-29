@@ -8,7 +8,7 @@ import unittest
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, final, override
 
-from plugin.hooks import builds_sidecar
+from plugin.hooks.sidecar.resolve import resolve_sidecar
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -16,6 +16,8 @@ if TYPE_CHECKING:
 ROOT = Path(__file__).resolve().parents[1]
 HOOK = ROOT / "plugin/hooks/remind.py"
 INIT_SCRIPT = ROOT / "scripts/init_sidecar.py"
+
+
 def _toml(path: Path) -> str:
     return json.dumps(str(path))
 
@@ -76,7 +78,7 @@ class SidecarHookTests(unittest.TestCase):
         base_env = {"XDG_CONFIG_HOME": str(self.tmp / "xdg-cfg"), "XDG_STATE_HOME": str(self.tmp / "xdg-state")}
 
         # Tier 4: agent-ops config fallback
-        ctx4 = builds_sidecar.resolve_sidecar(self.upstream, environ=base_env)
+        ctx4 = resolve_sidecar(self.upstream, environ=base_env)
         self.assertIsNotNone(ctx4)
         assert ctx4 is not None
         self.assertEqual((ctx4.sidecar_root, ctx4.source), (s_cfg, "agent-ops-config"))
@@ -84,7 +86,7 @@ class SidecarHookTests(unittest.TestCase):
         # Tier 3: sidecar.toml from inside sidecar directory
         sub_sc = s_cfg / "docs"
         sub_sc.mkdir()
-        ctx3 = builds_sidecar.resolve_sidecar(sub_sc, environ=base_env)
+        ctx3 = resolve_sidecar(sub_sc, environ=base_env)
         self.assertIsNotNone(ctx3)
         assert ctx3 is not None
         self.assertEqual((ctx3.sidecar_root, ctx3.app_root, ctx3.source), (s_cfg, self.upstream, "sidecar-toml"))
@@ -93,19 +95,19 @@ class SidecarHookTests(unittest.TestCase):
         ptr = self.upstream / ".git/info/agent-practice-sidecar"
         ptr.parent.mkdir(parents=True, exist_ok=True)
         ptr.write_text(f"{s_ptr}\n", encoding="utf-8")
-        ctx2 = builds_sidecar.resolve_sidecar(self.upstream, environ=base_env)
+        ctx2 = resolve_sidecar(self.upstream, environ=base_env)
         self.assertIsNotNone(ctx2)
         assert ctx2 is not None
         self.assertEqual((ctx2.sidecar_root, ctx2.source), (s_ptr, "git-pointer"))
 
         # Tier 1b: AGENT_PRACTICE_SIDECAR env var beats tier 2
-        ctx1b = builds_sidecar.resolve_sidecar(self.upstream, environ=base_env | {"AGENT_PRACTICE_SIDECAR": str(s_env)})
+        ctx1b = resolve_sidecar(self.upstream, environ=base_env | {"AGENT_PRACTICE_SIDECAR": str(s_env)})
         self.assertIsNotNone(ctx1b)
         assert ctx1b is not None
         self.assertEqual((ctx1b.sidecar_root, ctx1b.source), (s_env, "env"))
 
         # Tier 1a: explicit --sidecar flag beats env var
-        ctx1a = builds_sidecar.resolve_sidecar(self.upstream, explicit=s_flag, environ=base_env | {"AGENT_PRACTICE_SIDECAR": str(s_env)})
+        ctx1a = resolve_sidecar(self.upstream, explicit=s_flag, environ=base_env | {"AGENT_PRACTICE_SIDECAR": str(s_env)})
         self.assertIsNotNone(ctx1a)
         assert ctx1a is not None
         self.assertEqual((ctx1a.sidecar_root, ctx1a.source), (s_flag, "flag"))
