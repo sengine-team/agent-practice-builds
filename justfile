@@ -167,6 +167,10 @@ docs:
 sprawl *args:
     @agent-practice-sprawl check --no-update "$@"
 
+# Time three full CI runs after one warmup. Keep this out of ci.
+sprawl-perf *args:
+    @agent-practice-sprawl perf --no-update "$@"
+
 # Run read-only Sprawl audit against per-language base standards and integration-point complexity.
 sprawl-audit *args:
     @agent-practice-sprawl audit "$@"
