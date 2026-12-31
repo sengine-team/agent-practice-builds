@@ -19,6 +19,8 @@ class Finding:
 class AuditConfig:
     max_lines: int = 300
     max_tests: int = 20
+    profile: str = "gate"
+    include_helpers: bool = False
 
 
 def normalize_expr(text: str) -> str:
@@ -33,11 +35,7 @@ BRACE_TOKEN_RE = re.compile(r'"(?:\\.|[^"\\])*"|\'[^\']*\'|`(?:\\.|[^`\\])*`|([{
 
 def _replace_c_token(match: re.Match[str]) -> str:
     token = match.group(0)
-    if token.startswith("//"):
-        return ""
-    if token.startswith("/*"):
-        return re.sub(r"[^\n]", " ", token)
-    return token
+    return "" if token.startswith("//") else (re.sub(r"[^\n]", " ", token) if token.startswith("/*") else token)
 
 
 def strip_c_comments(text: str) -> list[str]:
@@ -45,8 +43,7 @@ def strip_c_comments(text: str) -> list[str]:
 
 
 def strip_bash_comment(line: str) -> str:
-    quote = ""
-    idx = 0
+    quote, idx = "", 0
     while idx < len(line):
         ch = line[idx]
         if quote:
@@ -65,11 +62,9 @@ def strip_bash_comment(line: str) -> str:
 
 def _scan_line_braces(line: str, depth: int, started: bool) -> tuple[int, bool, bool]:
     for match in BRACE_TOKEN_RE.finditer(line):
-        brace = match.group(1)
-        if brace == "{":
-            depth += 1
-            started = True
-        elif brace == "}" and started:
+        if match.group(1) == "{":
+            depth, started = depth + 1, True
+        elif match.group(1) == "}" and started:
             depth -= 1
             if depth == 0:
                 return depth, started, True
@@ -77,9 +72,8 @@ def _scan_line_braces(line: str, depth: int, started: bool) -> tuple[int, bool, 
 
 
 def extract_braced_block(lines: list[str], start_idx: int) -> tuple[list[str], int]:
-    depth, started = 0, False
+    depth, started, idx = 0, False, start_idx
     collected: list[str] = []
-    idx = start_idx
     while idx < len(lines):
         collected.append(lines[idx])
         depth, started, closed = _scan_line_braces(lines[idx], depth, started)
@@ -94,5 +88,5 @@ def self_eq_findings(rel_path: str, line_no: int, lang: str, line: str, regexes:
         Finding(rel_path, line_no, lang, "tautological-assertion", f"self-equality ({m.group(1).strip()})")
         for regex in regexes
         for m in regex.finditer(line)
-        if normalize_expr(m.group(1)) == normalize_expr(m.group(2))
+        if "(" not in m.group(1) and normalize_expr(m.group(1)) == normalize_expr(m.group(2))
     ]

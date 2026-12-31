@@ -22,6 +22,8 @@ source_paths:
   - scripts/feature_proofs/**
   - scripts/audit_tests.py
   - scripts/smell_audit/**
+  - scripts/test_roi.py
+  - scripts/test_roi/**
   - justfile
 ---
 
@@ -42,7 +44,7 @@ source_paths:
 - `feat.cpu-wait` (`llm` / `cli`) Wait for a slot in the host-wide build queue before running a heavy command, and show who holds and who waits with `build-queue status`.
 - `feat.clean-scratch` (`human` / `cli`) Reclaim stale temp and scratch directories from optional `host.toml` settings.
 - `feat.verify-features` (`human` / `cli`) Run deterministic fenced shell proof blocks from `docs/features/*.md` in isolated scratch directories while separating manual/judgment checks.
-- `feat.test-audit` (`llm` / `cli`) Scan Python, Bash, TypeScript/JavaScript, and Rust test files statically for monolithic files, assertionless tests, sleep flakiness, and tautological assertions.
+- `feat.test-audit` (`llm` / `cli`) Scan Python, Bash, TypeScript/JavaScript, and Rust test files statically (`--profile gate|audit`, `--metrics`, `--include-helpers`) and build Test ROI timing/probe/triage reports via `scripts/test_roi.py`.
 
 ## How to get to it
 
@@ -140,6 +142,9 @@ python3 -B "$REPO_ROOT/scripts/verify_features.py" --repo-root "$REPO_ROOT" --li
 python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); assert d["summary"]["errors"] == 0 and d["summary"]["uncovered"] == 0' "$EVIDENCE_DIR/features.json"
 python3 -B "$REPO_ROOT/scripts/audit_tests.py" --json "$REPO_ROOT/tests" > "$EVIDENCE_DIR/audit.json"
 python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); assert d["summary"]["total"] == 0 and d["files_scanned"] >= 1' "$EVIDENCE_DIR/audit.json"
+python3 -B "$REPO_ROOT/scripts/audit_tests.py" --profile audit --metrics --exit-zero --json "$REPO_ROOT/tests/test_skills.py" > "$EVIDENCE_DIR/audit-metrics.json"
+python3 -B "$REPO_ROOT/scripts/test_roi.py" report --audit "$EVIDENCE_DIR/audit-metrics.json" --json > "$EVIDENCE_DIR/roi.json"
+python3 -c 'import json, sys; d = json.load(open(sys.argv[1])); assert d["schema"] == "test-roi-report/v1" and d["vital_signs"]["files_evaluated"] == 1' "$EVIDENCE_DIR/roi.json"
 ```
 
 ## Gotchas

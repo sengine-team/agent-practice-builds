@@ -10,10 +10,13 @@ source_paths:
   - plugin/skills/investigate/**
   - plugin/skills/kill-comments/**
   - plugin/skills/local-code-review/**
+  - plugin/skills/test-audit/**
   - scripts/audit_comments.py
   - scripts/comment_audit/**
   - scripts/review_harness.py
   - scripts/review_state/**
+  - scripts/test_roi.py
+  - scripts/test_roi/**
 ---
 
 # Choose and run a development playbook
@@ -31,6 +34,7 @@ source_paths:
 - `feat.investigate` (`llm` / `skill`) Trace existing behavior.
 - `feat.kill-comments` (`llm` / `skill`) Remove comments that restate the code.
 - `feat.local-code-review` (`llm` / `skill`) Review a branch before opening a pull request.
+- `feat.test-audit-skill` (`llm` / `skill`) Audit a test suite for usefulness, speed, and ROI via a read-only 4-phase workflow and 2×2 Q1–Q4 triage table.
 
 ## How to get to it
 
@@ -43,6 +47,7 @@ Open the target checkout in an agent host with the plugin installed. Name the sk
 - `investigate` — Ask where a setting takes effect. Expect file and line references with the working tree untouched.
 - `kill-comments` — Supply a diff. Expect a public API's requires and effects, and explanations of non-obvious constraints, to survive cleanup. An input precondition becomes a type, a raised or returned error, or a test, never an assert.
 - `local-code-review` — Supply the base ref and checked commit. Expect findings tied to the reviewed revision. A bug fix with no new or updated fail-before and pass-after test is Important, as is a check-then-write race, a dropped unknown field, a missing outbound deadline, or an unbounded queue.
+- `test-audit` — Ask to audit a repository's test suite for usefulness and speed. Expect a read-only run using `scripts/test_roi.py` and `scripts/audit_tests.py --profile audit --metrics --include-helpers`, Vital Signs, and a 2×2 Q1–Q4 ROI Triage Table with handoffs to `test-cleanup`, `mutation-testing`, `design-test-boundaries`, and `agent-practice-perf`.
 
 For a new feature or a UI or CLI change, ask for expert review of the changed flow.
 For example, ask how a renamed CLI option affects a first run and recovery from invalid input.
@@ -52,7 +57,7 @@ The reviewer may consult an unchanged sibling command for comparison. Its own be
 outside the review scope. Keep this judgment pass outside deterministic CI.
 [Runtime behavior and design workflow](../../plugin/skills/local-code-review/references/runtime-expert-review.md)
 
-<!-- judgment: feat.route-task feat.bug-fix feat.investigate feat.kill-comments feat.local-code-review - interactive LLM skill prompts require a live host session -->
+<!-- judgment: feat.route-task feat.bug-fix feat.investigate feat.kill-comments feat.local-code-review feat.test-audit-skill - interactive LLM skill prompts require a live host session -->
 
 ## Gotchas
 

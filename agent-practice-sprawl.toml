@@ -127,22 +127,57 @@ name = "test-audit"
 paths = ["scripts/audit_tests.py"]
 tests = ["tests/test_audit_tests.py", "tests/test_sidecar_build.py"]
 budget_lines = 325
-reason = "Covers the 270 lines left after the split, with 20% headroom."
-owns = "Scan Python, Bash, TypeScript, and Rust test files statically for structural smells before LLM cleanup."
+reason = "Covers audit_tests.py and its core tests without raising the existing budget."
+owns = "Scan Python, Bash, TypeScript, and Rust test files statically for structural, quality, and speed smells."
 capabilities = []
-may_import = ["sidecar-build", "test-smells"]
+may_import = ["sidecar-build", "test-smells", "test-smells-quality", "test-smells-speed"]
 consumers = []
 
 [[module]]
 name = "test-smells"
-paths = ["scripts/smell_audit/**"]
+paths = ["scripts/smell_audit/__init__.py", "scripts/smell_audit/files.py", "scripts/smell_audit/python_checks.py", "scripts/smell_audit/python_tautology.py", "scripts/smell_audit/rust_checks.py", "scripts/smell_audit/script_checks.py", "scripts/smell_audit/source_text.py"]
 budget_lines = 470
-reason = "Split from test-audit; the measured lines plus 20% headroom."
-owns = "Find test files and the structural smells in them, one checker per language."
+reason = "Covers the four language gate checkers, false-positive fixes, and helper discovery within the original budget."
+owns = "Find test files and the gate structural smells in them, one checker per language."
 capabilities = []
 may_import = []
-public = ["scripts/smell_audit/files.py", "scripts/smell_audit/python_checks.py", "scripts/smell_audit/rust_checks.py", "scripts/smell_audit/script_checks.py", "scripts/smell_audit/source_text.py"]
+public = ["scripts/smell_audit/files.py", "scripts/smell_audit/python_checks.py", "scripts/smell_audit/python_tautology.py", "scripts/smell_audit/rust_checks.py", "scripts/smell_audit/script_checks.py", "scripts/smell_audit/source_text.py"]
+consumers = ["test-audit", "test-smells-quality", "test-smells-speed"]
+
+[[module]]
+name = "test-smells-quality"
+paths = ["scripts/smell_audit/quality_checks.py"]
+tests = ["tests/test_audit_quality.py"]
+budget_lines = 360
+reason = "Audit-profile usefulness smells, per-file metrics, and tests with headroom."
+owns = "Detect usefulness smells (weak/mock-only/over-mocked/internal-mock/conditional/broad-exception/unreasoned-skip/happy-path-only) and compute per-file test metrics."
+capabilities = []
+may_import = ["test-smells"]
+public = ["scripts/smell_audit/quality_checks.py"]
 consumers = ["test-audit"]
+
+[[module]]
+name = "test-smells-speed"
+paths = ["scripts/smell_audit/speed_checks.py"]
+tests = ["tests/test_audit_speed.py"]
+budget_lines = 260
+reason = "Audit-profile speed-hazard and parallel-safety smells and tests with 20% headroom."
+owns = "Detect static speed hazards (subprocess-spam, git-init-spam, fixture-scope-waste) and parallel-execution blockers."
+capabilities = []
+may_import = ["test-smells"]
+public = ["scripts/smell_audit/speed_checks.py"]
+consumers = ["test-audit"]
+
+[[module]]
+name = "test-roi"
+paths = ["scripts/test_roi.py", "scripts/test_roi/**"]
+tests = ["scripts/test_roi.py", "tests/test_test_roi.py"]
+budget_lines = 780
+reason = "On-demand timing capture, Pareto probe selection, and 2x2 ROI triage CLI and tests with headroom."
+owns = "Capture per-test timings across runners or reports, select Pareto mutation probes, and build Vital Signs plus 2x2 Q1-Q4 ROI triage reports."
+capabilities = ["subprocess"]
+may_import = []
+consumers = []
 
 [[module]]
 name = "worktree-hook-tests"

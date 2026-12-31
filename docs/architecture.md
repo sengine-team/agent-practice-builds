@@ -6,7 +6,7 @@ last_verified: 2026-12-13
 
 # Agent Practice Builds architecture
 
-Agent Practice Builds helps coding agents find, configure and run a project's verification commands through `just` recipes. It ships 25 skills and an optional hook that suggests the annotated pytest recipe and redirects raw test or build commands to local or sidecar justfiles. The repository also provides six POSIX shell scripts. Two manage scratch directories, one copies scratch settings into new Git worktrees, one waits for CPU load to drop before a build, one reclaims stale temp and scratch directories, and one initializes sidecar build directories for unowned upstream repositories.
+Agent Practice Builds helps coding agents find, configure and run a project's verification commands through `just` recipes. It ships 26 skills and an optional hook that suggests the annotated pytest recipe and redirects raw test or build commands to local or sidecar justfiles. The repository also provides six POSIX shell scripts. Two manage scratch directories, one copies scratch settings into new Git worktrees, one waits for CPU load to drop before a build, one reclaims stale temp and scratch directories, and one initializes sidecar build directories for unowned upstream repositories.
 
 The skills live under `plugin/skills/`:
 
@@ -17,6 +17,7 @@ The skills live under `plugin/skills/`:
 - `mutation-testing` guides diff-scoped mutation testing when writing or changing tests, with optional `mutate-*` recipes kept outside `just check`.
 - `fuzz-testing` guides bounded fuzzing of parsers, decoders, CLIs, MCP/stdio servers, OpenAPI, GraphQL, and gRPC APIs, and unsafe boundaries, with a `just fuzz` recipe kept outside `just check` and `just test`. Each minimized crash seed is committed, then replayed by the normal test recipe.
 - `property-ui-testing` explores random valid UI action sequences against core invariants on web, desktop, and terminal UIs, including TUI PTY runs and desktop accessibility checks, with a bounded `just test-ui-properties` recipe kept outside `just check` and `just test`. Desktop Qt runs use offscreen plus accessibility, or `gui-sandbox` when a compositor is required. `gui-sandbox` also covers GTK and TUI runs that need a compositor. Each shrunk failure is committed, then replayed by the normal test recipe.
+- `test-audit` runs a read-only 4-phase diagnostic over a test suite (timing capture, static usefulness and speed-hazard audit, Pareto mutation probe, and Q1–Q4 ROI triage) and hands off each quadrant to `test-cleanup`, `mutation-testing`, `design-test-boundaries`, or `agent-practice-perf`.
 - `test-cleanup` groups tests by behavior, compares collected cases and checks that retained tests still detect faults caught before cleanup.
 - `local-code-review` runs a two-stage, repo-aware pre-PR code review with base-branch rule pinning and a bounded incremental fix-and-re-review loop.
 - `upgrade-deps` wires on-demand `just upgrade-deps` recipes (kept outside `just check`) for previewing outdated packages and upgrading lockfiles and pinned tools safely.
@@ -43,7 +44,7 @@ The justfile is the entry point. Its `install` recipe calls `install.sh`, which 
 
 `remind.py` reads the event and words the reply. `guidance.py` decides what to say, `raw_commands.py` recognises raw test and build commands, and `sidecar/` finds the justfile that owns the folder.
 
-Each command under `scripts/` is a short entry script that parses its options and calls a package. The commands that `install.sh` copies to `~/.local/bin` share `scripts/practice_builds/`, which `scripts/install-helper-package` copies beside them. The commands that run only from a checkout have their own packages: `comment_audit/`, `feature_proofs/`, `review_state/` and `smell_audit/`.
+Each command under `scripts/` is a short entry script that parses its options and calls a package. The commands that `install.sh` copies to `~/.local/bin` share `scripts/practice_builds/`, which `scripts/install-helper-package` copies beside them. The commands that run only from a checkout have their own packages: `comment_audit/`, `feature_proofs/`, `review_state/`, `smell_audit/` and `test_roi/`.
 
 The `test` recipe runs every test file inside the scratch wrapper:
 
