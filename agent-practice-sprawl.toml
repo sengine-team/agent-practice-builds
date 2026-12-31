@@ -66,28 +66,6 @@ public = ["scripts/review_state/diff.py", "scripts/review_state/model.py", "scri
 consumers = ["review-harness"]
 
 [[module]]
-name = "perf-hillclimb"
-paths = ["scripts/perf_hillclimb.py"]
-tests = ["tests/perf/test_perf_hillclimb.py"]
-budget_lines = 490
-reason = "Covers the 415 lines left after the split, with 18% headroom."
-owns = "Run N-iteration baseline/candidate benchmarks, compute median/p95/delta, and auto-revert non-winners via git."
-capabilities = []
-may_import = ["benchmark-core"]
-consumers = []
-
-[[module]]
-name = "benchmark-core"
-paths = ["scripts/hillclimb/**"]
-budget_lines = 515
-reason = "Split from perf-hillclimb; the measured lines plus 20% headroom."
-owns = "Measure benchmark commands, compare their statistics, and keep or revert a candidate."
-capabilities = ["subprocess"]
-may_import = []
-public = ["scripts/hillclimb/evaluate.py", "scripts/hillclimb/measure.py", "scripts/hillclimb/state.py", "scripts/hillclimb/stats.py"]
-consumers = ["perf-hillclimb"]
-
-[[module]]
 name = "sidecar-build"
 paths = ["plugin/hooks/builds_sidecar.py"]
 tests = ["tests/test_sidecar_build.py"]
