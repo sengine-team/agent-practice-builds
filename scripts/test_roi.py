@@ -26,7 +26,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_time = sub.add_parser("timing", help="Capture per-test and per-file timings from a runner or existing report.")
-    p_time.add_argument("--runner", choices=("pytest", "unittest", "vitest", "jest", "cargo", "bats"), default="pytest", help="Test runner to invoke when --from-report is omitted")
+    p_time.add_argument("--runner", choices=("pytest", "unittest", "vitest", "jest", "cargo", "bats", "bash"), default="pytest", help="Test runner to invoke when --from-report is omitted")
     p_time.add_argument("--from-report", type=Path, default=None, help="Parse an existing JUnit XML, pytest-json, Vitest/Jest JSON, cargo, or bats report")
     p_time.add_argument("--format", dest="fmt", choices=("auto", "junit", "pytest-json", "vitest", "jest", "cargo", "bats"), default="auto", help="Input report format for --from-report")
     p_time.add_argument("--repo", type=Path, default=Path(), help="Target repository directory (default: .)")
@@ -78,7 +78,8 @@ def _cmd_select_probe(args: argparse.Namespace) -> int:
     if args.text:
         for item in cast("list[dict[str, object]]", result["targets"]):
             reasons = ",".join(cast("list[str]", item["reasons"]))
-            print(f"{item['file']} [{reasons}] time={item['total_s']}s smells={item['smell_count']}")
+            time_s = f"{item['total_s']}s" if item["total_s"] is not None else "unmeasured"
+            print(f"{item['file']} [{reasons}] time={time_s} smells={item['smell_count']}")
     else:
         print(json.dumps(result, indent=2))
     return 0

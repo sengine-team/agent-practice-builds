@@ -86,39 +86,11 @@ class TestRoiCliTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
             root = Path(tmp)
             timing_path = root / "timing.json"
-            timing_path.write_text(
-                json.dumps({
-                    "schema": "test-roi-timing/v1",
-                    "runner": "pytest",
-                    "total_seconds": 8.4,
-                    "tests": [],
-                    "by_file": [
-                        {"file": "tests/test_q4.py", "test_count": 4, "total_s": 5.0, "max_s": 2.0, "p95_s": 2.0},
-                        {"file": "tests/test_q2.py", "test_count": 6, "total_s": 3.0, "max_s": 1.0, "p95_s": 1.0},
-                        {"file": "tests/test_q3.py", "test_count": 5, "total_s": 0.2, "max_s": 0.1, "p95_s": 0.1},
-                        {"file": "tests/test_q1.py", "test_count": 8, "total_s": 0.2, "max_s": 0.05, "p95_s": 0.05},
-                    ],
-                }),
-                encoding="utf-8",
-            )
+            timing_path.write_text(json.dumps({"schema": "test-roi-timing/v1", "runner": "pytest", "total_seconds": 8.4, "tests": [], "by_file": [{"file": "tests/test_q4.py", "test_count": 4, "total_s": 5.0, "max_s": 2.0, "p95_s": 2.0}, {"file": "tests/test_q2.py", "test_count": 6, "total_s": 3.0, "max_s": 1.0, "p95_s": 1.0}, {"file": "tests/test_q3.py", "test_count": 5, "total_s": 0.2, "max_s": 0.1, "p95_s": 0.1}, {"file": "tests/test_q1.py", "test_count": 8, "total_s": 0.2, "max_s": 0.05, "p95_s": 0.05}]}), encoding="utf-8")
             audit_path = root / "audit.json"
-            audit_path.write_text(
-                json.dumps({
-                    "files_scanned": 4,
-                    "findings": [
-                        {"path": "tests/test_q4.py", "line": 3, "lang": "python", "kind": "weak-assertion-only", "detail": "weak"},
-                        {"path": "tests/test_q4.py", "line": 8, "lang": "python", "kind": "over-mocked", "detail": "mocks"},
-                        {"path": "tests/test_q3.py", "line": 2, "lang": "python", "kind": "mock-only-assertion", "detail": "mock"},
-                    ],
-                    "summary": {"total": 3, "by_kind": {}},
-                }),
-                encoding="utf-8",
-            )
+            audit_path.write_text(json.dumps({"files_scanned": 4, "findings": [{"path": "tests/test_q4.py", "line": 3, "lang": "python", "kind": "weak-assertion-only", "detail": "weak"}, {"path": "tests/test_q4.py", "line": 8, "lang": "python", "kind": "over-mocked", "detail": "mocks"}, {"path": "tests/test_q3.py", "line": 2, "lang": "python", "kind": "mock-only-assertion", "detail": "mock"}], "summary": {"total": 3, "by_kind": {}}}), encoding="utf-8")
             mutation_path = root / "mutation.json"
-            mutation_path.write_text(
-                json.dumps({"files": {"tests/test_q4.py": {"killed": 1, "total": 5}, "tests/test_q2.py": {"killed": 9, "total": 10}}}),
-                encoding="utf-8",
-            )
+            mutation_path.write_text(json.dumps({"files": {"tests/test_q4.py": {"killed": 1, "total": 5}, "tests/test_q2.py": {"killed": 9, "total": 10}}}), encoding="utf-8")
 
             probe = run_roi("select-probe", "--timing", str(timing_path), "--audit", str(audit_path), "--top-slow", "2", "--top-smelly", "2", "--budget", "3")
             self.assertEqual(probe.returncode, 0, probe.stderr)
@@ -141,6 +113,62 @@ class TestRoiCliTests(unittest.TestCase):
 
             bad = run_roi("report")
             self.assertEqual(bad.returncode, 2)
+
+    def test_percentile_nearest_rank_small_and_large_n(self) -> None:
+        from scripts.test_roi.model import percentile
+
+        self.assertEqual(percentile([], 0.95), 0.0)
+        self.assertEqual(percentile([7.0], 0.95), 7.0)
+        self.assertEqual(percentile([1.0, 10.0], 0.95), 10.0)
+        self.assertEqual(percentile([1.0, 10.0], 0.50), 1.0)
+        self.assertEqual(percentile([1.0, 2.0, 3.0, 4.0, 5.0], 0.95), 5.0)
+        self.assertEqual(percentile([float(i) for i in range(1, 21)], 0.95), 19.0)
+        self.assertEqual(percentile([float(i) for i in range(1, 101)], 0.95), 95.0)
+        self.assertEqual(percentile([float(i) for i in range(1, 101)], 0.50), 50.0)
+
+    def test_untimed_and_sleep_flakiness_never_land_in_q1(self) -> None:
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
+            root = Path(tmp)
+            audit_path = root / "audit.json"
+            audit_path.write_text(json.dumps({"files_scanned": 3, "findings": [{"path": "tests/test-flaky.bash", "line": 4, "lang": "bash", "kind": "sleep-flakiness", "detail": "sleep"}, {"path": "tests/test_timed_sleep.py", "line": 3, "lang": "python", "kind": "sleep-flakiness", "detail": "sleep"}], "metrics": {"files": [{"path": "tests/test-flaky.bash"}, {"path": "tests/test-clean.bash"}, {"path": "tests/test_timed_sleep.py"}]}}), encoding="utf-8")
+            timing_path = root / "timing.json"
+            timing_path.write_text(json.dumps({"schema": "test-roi-timing/v1", "runner": "pytest", "total_seconds": 0.1, "tests": [], "by_file": [{"file": "tests/test_timed_sleep.py", "test_count": 1, "total_s": 0.1, "max_s": 0.1, "p95_s": 0.1}]}), encoding="utf-8")
+
+            untimed_json = cast("dict[str, object]", json.loads(run_roi("report", "--audit", str(audit_path), "--json").stdout))
+            by_file = {str(r["file"]): r for r in cast("list[dict[str, object]]", untimed_json["files"])}
+            self.assertIsNone(by_file["tests/test-flaky.bash"]["wall_s"])
+            self.assertEqual(by_file["tests/test-flaky.bash"]["quadrant"], "Unmeasured")
+            self.assertEqual(by_file["tests/test-flaky.bash"]["label"], "Smelly")
+            self.assertEqual(by_file["tests/test-clean.bash"]["quadrant"], "Unmeasured")
+            self.assertEqual(by_file["tests/test-clean.bash"]["label"], "Needs timing")
+
+            untimed_md = run_roi("report", "--audit", str(audit_path)).stdout
+            self.assertIn("unmeasured", untimed_md)
+            self.assertIn("| — |", untimed_md)
+            self.assertNotIn("0.00", untimed_md)
+
+            mixed_json = cast("dict[str, object]", json.loads(run_roi("report", "--audit", str(audit_path), "--timing", str(timing_path), "--json").stdout))
+            mixed = {str(r["file"]): r for r in cast("list[dict[str, object]]", mixed_json["files"])}
+            self.assertEqual(mixed["tests/test_timed_sleep.py"]["quadrant"], "Q2")
+            self.assertEqual(mixed["tests/test_timed_sleep.py"]["label"], "Flakiness/Speed Hazard")
+            self.assertIsNone(mixed["tests/test-flaky.bash"]["wall_s"])
+            self.assertNotEqual(mixed["tests/test-flaky.bash"]["quadrant"], "Q1")
+
+    def test_timing_live_bash_runner(self) -> None:
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
+            repo = Path(tmp)
+            (repo / "tests").mkdir()
+            (repo / "tests/test-ok.bash").write_text("#!/usr/bin/env bash\nexit 0\n", encoding="utf-8")
+            (repo / "tests/test-fail.bash").write_text("#!/usr/bin/env bash\nexit 1\n", encoding="utf-8")
+            (repo / "tests/helper.bash").write_text("#!/usr/bin/env bash\nexit 99\n", encoding="utf-8")
+            proc = run_roi("timing", "--runner", "bash", "--repo", str(repo))
+            self.assertEqual(proc.returncode, 0, proc.stderr)
+            data = cast("dict[str, object]", json.loads(proc.stdout))
+            self.assertEqual(data["runner"], "bash")
+            outcomes = {str(t["file"]): str(t["outcome"]) for t in cast("list[dict[str, object]]", data["tests"])}
+            self.assertEqual(outcomes, {"tests/test-ok.bash": "passed", "tests/test-fail.bash": "failed"})
+            for row in cast("list[dict[str, object]]", data["by_file"]):
+                self.assertGreaterEqual(float(cast("float", row["total_s"])), 0.0)
 
 
 if __name__ == "__main__":

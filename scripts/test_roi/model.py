@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import math
 from typing import TYPE_CHECKING, cast
 
 if TYPE_CHECKING:
@@ -54,7 +55,7 @@ def percentile(values: list[float], pct: float) -> float:
     if not values:
         return 0.0
     ordered = sorted(values)
-    idx = min(len(ordered) - 1, max(0, int((len(ordered) - 1) * pct)))
+    idx = max(0, min(len(ordered) - 1, math.ceil(pct * len(ordered)) - 1))
     return ordered[idx]
 
 
@@ -62,16 +63,7 @@ def aggregate_by_file(tests: list[TestTiming]) -> list[FileTiming]:
     grouped: dict[str, list[float]] = {}
     for item in tests:
         grouped.setdefault(item.file, []).append(item.duration_s)
-    rows = [
-        FileTiming(
-            file=path,
-            test_count=len(durs),
-            total_s=round(sum(durs), 6),
-            max_s=round(max(durs), 6),
-            p95_s=round(percentile(durs, 0.95), 6),
-        )
-        for path, durs in grouped.items()
-    ]
+    rows = [FileTiming(file=path, test_count=len(durs), total_s=round(sum(durs), 6), max_s=round(max(durs), 6), p95_s=round(percentile(durs, 0.95), 6)) for path, durs in grouped.items()]
     rows.sort(key=lambda r: (-r.total_s, r.file))
     return rows
 

@@ -9,18 +9,13 @@ from .model import percentile
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-LOW_SIGNAL_KINDS = frozenset({
-    "assertionless-test",
-    "tautological-assertion",
-    "weak-assertion-only",
-    "mock-only-assertion",
-    "over-mocked",
-    "happy-path-only",
-})
+LOW_SIGNAL_KINDS = frozenset({"assertionless-test", "tautological-assertion", "weak-assertion-only", "mock-only-assertion", "over-mocked", "happy-path-only"})
+SPEED_HAZARD_KINDS = frozenset({"sleep-flakiness", "subprocess-spam", "git-init-spam", "fixture-scope-waste", "parallel-blocker"})
 QUADRANT_HANDOFF = {
     "Q4": "test-cleanup (delete/rewrite slow low-signal tests first)",
-    "Q2": "perf-analysis / perf-hillclimb in agent-practice-perf (optimize slow useful tests)",
+    "Q2": "perf-analysis / perf-hillclimb in agent-practice-perf (optimize slow or flaky tests)",
     "Q3": "mutation-testing / design-test-boundaries (strengthen fast low-signal tests)",
+    "Unmeasured": "test_roi timing (measure wall time; fix flagged smells before marking Q1)",
     "Q1": "Keep (fast and useful)",
 }
 
@@ -109,29 +104,24 @@ def select_probe(timing: Mapping[str, object] | None, audit: Mapping[str, object
         if path not in ordered:
             ordered.append(path)
     selected = ordered[:budget]
-    targets = [
-        {
-            "file": path,
-            "reasons": reasons[path],
-            "total_s": round(timing_idx.get(path, {}).get("total_s", 0.0), 4),
-            "smell_count": len(findings_idx.get(path, [])),
-            "test_count": int(timing_idx.get(path, {}).get("test_count") or cast("int", metrics_idx.get(path, {}).get("test_count", 0))),
-        }
-        for path in selected
-    ]
+    targets = [{"file": p, "reasons": reasons[p], "total_s": round(timing_idx[p]["total_s"], 4) if p in timing_idx else None, "smell_count": len(findings_idx.get(p, [])), "test_count": int(timing_idx.get(p, {}).get("test_count") or cast("int", metrics_idx.get(p, {}).get("test_count", 0)))} for p in selected]
     return {"schema": "test-roi-probe/v1", "budget": budget, "selected_count": len(targets), "targets": targets}
 
 
-def _classify_quadrant(total_s: float, slow_cut: float, smells: list[str], kill_rate: float | None, min_kill_rate: float) -> tuple[str, str]:
-    is_slow = total_s >= slow_cut and total_s > 0.0
-    low_signal_smells = [s for s in smells if s in LOW_SIGNAL_KINDS]
-    low_signal = (kill_rate is not None and kill_rate < min_kill_rate) or bool(low_signal_smells)
+def _classify_quadrant(wall_s: float | None, slow_cut: float, smells: list[str], kill_rate: float | None, min_kill_rate: float) -> tuple[str, str]:
+    low_signal = (kill_rate is not None and kill_rate < min_kill_rate) or any(s in LOW_SIGNAL_KINDS for s in smells)
+    has_speed_hazard = any(s in SPEED_HAZARD_KINDS for s in smells)
+    if wall_s is None:
+        return ("Unmeasured", "Smelly") if (low_signal or has_speed_hazard or smells) else ("Unmeasured", "Needs timing")
+    is_slow = wall_s >= slow_cut and wall_s > 0.0
     if is_slow and low_signal:
         return "Q4", "Slow & Low-Signal"
     if is_slow:
         return "Q2", "Slow & Useful"
     if low_signal:
         return "Q3", "Fast & Low-Signal"
+    if has_speed_hazard:
+        return "Q2", "Flakiness/Speed Hazard"
     return "Q1", "Fast & Useful"
 
 
@@ -152,31 +142,23 @@ def build_roi_report(
     top_20_n = max(1, len(durations) // 5) if durations else 0
     pareto_share = round(sum(sorted(durations, reverse=True)[:top_20_n]) / total_s * 100.0, 1) if total_s > 0 else 0.0
     rows: list[dict[str, object]] = []
-    counts = {"Q4": 0, "Q2": 0, "Q3": 0, "Q1": 0}
+    counts = {"Q4": 0, "Q2": 0, "Q3": 0, "Unmeasured": 0, "Q1": 0}
     for path in all_files:
-        file_s = timing_idx.get(path, {}).get("total_s", 0.0)
+        wall_s = round(timing_idx[path]["total_s"], 4) if path in timing_idx else None
         smells = findings_idx.get(path, [])
         kill_rate = mut_idx.get(path)
-        quad, label = _classify_quadrant(file_s, slow_threshold_s, smells, kill_rate, min_kill_rate)
+        quad, label = _classify_quadrant(wall_s, slow_threshold_s, smells, kill_rate, min_kill_rate)
         counts[quad] += 1
-        rows.append({
-            "file": path,
-            "quadrant": quad,
-            "label": label,
-            "total_s": round(file_s, 4),
-            "smells": len(smells),
-            "smell_kinds": sorted(set(smells)),
-            "kill_rate": round(kill_rate, 3) if kill_rate is not None else None,
-            "handoff": QUADRANT_HANDOFF[quad],
-        })
-    order = {"Q4": 0, "Q2": 1, "Q3": 2, "Q1": 3}
-    rows.sort(key=lambda r: (order[str(r["quadrant"])], -float(cast("float", r["total_s"])), -int(cast("int", r["smells"])), str(r["file"])))
+        rows.append({"file": path, "quadrant": quad, "label": label, "wall_s": wall_s, "total_s": wall_s, "smells": len(smells), "smell_kinds": sorted(set(smells)), "kill_rate": round(kill_rate, 3) if kill_rate is not None else None, "handoff": QUADRANT_HANDOFF[quad]})
+    order = {"Q4": 0, "Q2": 1, "Q3": 2, "Unmeasured": 3, "Q1": 4}
+    rows.sort(key=lambda r: (order[str(r["quadrant"])], -(float(cast("float", r["wall_s"])) if r["wall_s"] is not None else -1.0), -int(cast("int", r["smells"])), str(r["file"])))
     vital_signs = {
         "files_evaluated": len(all_files),
-        "total_duration_s": round(total_s, 3),
-        "p50_file_s": round(percentile(durations, 0.50), 3),
-        "p95_file_s": round(percentile(durations, 0.95), 3),
-        "pareto_top_20pct_time_share_pct": pareto_share,
+        "timed_files": len(durations),
+        "total_duration_s": round(total_s, 3) if durations else None,
+        "p50_file_s": round(percentile(durations, 0.50), 3) if durations else None,
+        "p95_file_s": round(percentile(durations, 0.95), 3) if durations else None,
+        "pareto_top_20pct_time_share_pct": pareto_share if durations else None,
         "total_findings": sum(len(v) for v in findings_idx.values()),
         "mutation_probed_files": len(mut_idx),
         "quadrant_counts": counts,
@@ -187,17 +169,20 @@ def build_roi_report(
 def format_roi_markdown(report: Mapping[str, object]) -> str:
     vs = cast("Mapping[str, object]", report["vital_signs"])
     q = cast("Mapping[str, int]", vs["quadrant_counts"])
+    has_timing = bool(vs.get("timed_files"))
+    duration_line = f"- Total timed duration: {vs['total_duration_s']}s (p50={vs['p50_file_s']}s, p95={vs['p95_file_s']}s)" if has_timing else "- Total timed duration: unmeasured (no timing data)"
+    pareto_line = f"- Pareto concentration: top 20% of files hold {vs['pareto_top_20pct_time_share_pct']}% of runtime" if has_timing else "- Pareto concentration: unmeasured"
     lines = [
         "# Test Audit ROI Report",
         "",
         "## Vital Signs",
         "",
         f"- Files evaluated: {vs['files_evaluated']}",
-        f"- Total timed duration: {vs['total_duration_s']}s (p50={vs['p50_file_s']}s, p95={vs['p95_file_s']}s)",
-        f"- Pareto concentration: top 20% of files hold {vs['pareto_top_20pct_time_share_pct']}% of runtime",
+        duration_line,
+        pareto_line,
         f"- Static audit findings: {vs['total_findings']}",
         f"- Mutation-probed files: {vs['mutation_probed_files']}",
-        f"- Quadrants: Q4={q['Q4']} (Slow & Low-Signal), Q2={q['Q2']} (Slow & Useful), Q3={q['Q3']} (Fast & Low-Signal), Q1={q['Q1']} (Fast & Useful)",
+        f"- Quadrants: Q4={q['Q4']} (Slow & Low-Signal), Q2={q['Q2']} (Slow / Speed-Hazard), Q3={q['Q3']} (Fast & Low-Signal), Unmeasured={q.get('Unmeasured', 0)}, Q1={q['Q1']} (Fast & Useful)",
         "",
         "## 2x2 ROI Triage Table",
         "",
@@ -205,6 +190,8 @@ def format_roi_markdown(report: Mapping[str, object]) -> str:
         "| --- | --- | ---: | ---: | ---: | --- |",
     ]
     for item in cast("list[Mapping[str, object]]", report["files"]):
+        wall = item.get("wall_s")
+        time_cell = f"{float(cast('float', wall)):.2f}" if wall is not None else "—"
         kr = f"{float(cast('float', item['kill_rate'])) * 100:.0f}%" if item["kill_rate"] is not None else "n/a"
-        lines.append(f"| {item['quadrant']} ({item['label']}) | `{item['file']}` | {item['total_s']} | {item['smells']} | {kr} | {item['handoff']} |")
+        lines.append(f"| {item['quadrant']} ({item['label']}) | `{item['file']}` | {time_cell} | {item['smells']} | {kr} | {item['handoff']} |")
     return "\n".join(lines)

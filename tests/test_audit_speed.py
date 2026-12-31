@@ -96,6 +96,28 @@ class AuditSpeedTests(unittest.TestCase):
             self.assertIn("git-init-spam", found)
             self.assertIn("parallel-blocker", found)
 
+    def test_bash_metrics_sleep_count_matches_sleep_flakiness(self) -> None:
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
+            script = Path(tmp) / "test-wait.bash"
+            script.write_text(
+                "#!/usr/bin/env bash\n"
+                "# sleep 5 in comment must not count\n"
+                "test_wait() {\n"
+                "  sleep 0.1\n"
+                "  sleep 1\n"
+                '  [ "a" = "b" ]\n'
+                "}\n",
+                encoding="utf-8",
+            )
+            proc, payload = run_audit("--profile", "audit", "--metrics", str(script))
+            self.assertEqual(proc.returncode, 1)
+            self.assertEqual(kinds(payload).count("sleep-flakiness"), 2)
+            metrics = cast("dict[str, object]", payload["metrics"])
+            file_row = cast("list[dict[str, object]]", metrics["files"])[0]
+            totals = cast("dict[str, int]", metrics["totals"])
+            self.assertEqual(file_row["sleep_count"], 2)
+            self.assertEqual(totals["sleep_count"], 2)
+
 
 if __name__ == "__main__":
     unittest.main()

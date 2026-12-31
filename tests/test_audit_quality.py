@@ -52,15 +52,7 @@ class AuditQualityTests(unittest.TestCase):
             audit_proc, audit_payload = run_audit("--profile", "audit", "--metrics", str(sample))
             self.assertEqual(audit_proc.returncode, 1)
             found = set(kinds(audit_payload))
-            for expected in (
-                "weak-assertion-only",
-                "mock-only-assertion",
-                "over-mocked",
-                "internal-mock",
-                "conditional-assertion",
-                "broad-exception-check",
-                "unreasoned-skip",
-            ):
+            for expected in ("weak-assertion-only", "mock-only-assertion", "over-mocked", "internal-mock", "conditional-assertion", "broad-exception-check", "unreasoned-skip"):
                 self.assertIn(expected, found)
             metrics = cast("dict[str, object]", audit_payload["metrics"])
             totals = cast("dict[str, int]", metrics["totals"])
@@ -70,21 +62,13 @@ class AuditQualityTests(unittest.TestCase):
     def test_happy_path_only_and_clean_error_checks(self) -> None:
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
             happy = Path(tmp) / "test_happy.py"
-            happy.write_text(
-                "\n".join(f"def test_case_{i}():\n    assert run({i}) == {i}\n" for i in range(5)),
-                encoding="utf-8",
-            )
+            happy.write_text("\n".join(f"def test_case_{i}():\n    assert run({i}) == {i}\n" for i in range(5)), encoding="utf-8")
             proc, payload = run_audit("--profile", "audit", str(happy))
             self.assertEqual(proc.returncode, 1)
             self.assertIn("happy-path-only", kinds(payload))
 
             balanced = Path(tmp) / "test_balanced.py"
-            balanced.write_text(
-                "import pytest\n"
-                + "\n".join(f"def test_case_{i}():\n    assert run({i}) == {i}\n" for i in range(4))
-                + "\ndef test_rejects_bad():\n    with pytest.raises(ValueError, match='bad'):\n        run(-1)\n",
-                encoding="utf-8",
-            )
+            balanced.write_text("import pytest\n" + "\n".join(f"def test_case_{i}():\n    assert run({i}) == {i}\n" for i in range(4)) + "\ndef test_rejects_bad():\n    with pytest.raises(ValueError, match='bad'):\n        run(-1)\n", encoding="utf-8")
             ok_proc, ok_payload = run_audit("--profile", "audit", str(balanced))
             self.assertEqual(ok_proc.returncode, 0, ok_payload)
             self.assertEqual(kinds(ok_payload), [])
@@ -102,36 +86,51 @@ class AuditQualityTests(unittest.TestCase):
             self.assertEqual(txt.returncode, 0)
             self.assertIn("Metrics:", txt.stdout)
 
+    def test_is_none_is_exact_while_is_not_none_is_weak_and_broad_negative_paths(self) -> None:
+        with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
+            root = Path(tmp)
+            exact_none = root / "test_none.py"
+            exact_none.write_text("def test_missing():\n    assert lookup('x') is None\n\ndef test_weak():\n    assert lookup('y') is not None\n", encoding="utf-8")
+            proc, payload = run_audit("--profile", "audit", str(exact_none))
+            self.assertEqual(proc.returncode, 1)
+            weak = [f for f in cast("list[dict[str, object]]", payload["findings"]) if f["kind"] == "weak-assertion-only"]
+            self.assertEqual([f["line"] for f in weak], [4])
+
+            happy_rc0 = root / "test_rc0.py"
+            happy_rc0.write_text("\n".join(f"def test_ok_{i}():\n    assert run({i}).returncode == 0\n" for i in range(5)), encoding="utf-8")
+            rc0_proc, rc0_payload = run_audit("--profile", "audit", str(happy_rc0))
+            self.assertEqual(rc0_proc.returncode, 1)
+            self.assertIn("happy-path-only", kinds(rc0_payload))
+
+            neg_cases = [
+                "assert check() == Result(ok=False)",
+                "assert not check()",
+                "assert run().returncode != 0",
+                "assert run().exit_code == 2",
+                "assert fetch().status == 'unavailable'",
+                "assert 'timeout' in fetch().detail",
+                "assert parse().error == 'invalid'",
+                "assert submit().state == 'rejected'",
+                "assert check_fail_case() == 1",
+            ]
+            base = "\n".join(f"def test_ok_{i}():\n    assert run({i}) == {i}\n" for i in range(4)) + "\n"
+            for idx, line in enumerate(neg_cases):
+                path = root / f"test_neg_{idx}.py"
+                path.write_text(f"{base}def test_neg():\n    {line}\n", encoding="utf-8")
+                n_proc, n_payload = run_audit("--profile", "audit", str(path))
+                self.assertNotIn("happy-path-only", kinds(n_payload), f"case {idx}: {line!r} (rc={n_proc.returncode})")
+
     def test_python_false_positive_fixes_and_constant_tautologies(self) -> None:
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:
             root = Path(tmp)
             clean = root / "test_clean_edges.py"
-            clean.write_text(
-                "def _assert_positive(val):\n    assert val > 0\n\n"
-                "def test_delegated_helper():\n    _assert_positive(5)\n\n"
-                "def test_nested_closure_not_counted():\n"
-                "    def test_inner():\n        return 1\n"
-                "    assert test_inner() == 1\n\n"
-                "def test_determinism_call_and_fake_clock(clock):\n"
-                "    clock.sleep(1)\n"
-                "    assert boot_id() == boot_id()\n",
-                encoding="utf-8",
-            )
+            clean.write_text("def _assert_positive(val):\n    assert val > 0\n\ndef test_delegated_helper():\n    _assert_positive(5)\n\ndef test_nested_closure_not_counted():\n    def test_inner():\n        return 1\n    assert test_inner() == 1\n\ndef test_determinism_call_and_fake_clock(clock):\n    clock.sleep(1)\n    assert boot_id() == boot_id()\n", encoding="utf-8")
             clean_proc, clean_payload = run_audit(str(clean))
             self.assertEqual(clean_proc.returncode, 0, clean_payload)
             self.assertEqual(kinds(clean_payload), [])
 
             taut = root / "test_const_taut.py"
-            taut.write_text(
-                "from time import sleep\n\n"
-                "def _assert_empty():\n    return None\n\n"
-                "def test_const_and_direct_sleep():\n"
-                "    sleep(0.1)\n"
-                "    assert not False\n"
-                "    assert 1 < 2\n\n"
-                "def test_calls_empty_helper():\n    _assert_empty()\n",
-                encoding="utf-8",
-            )
+            taut.write_text("from time import sleep\n\ndef _assert_empty():\n    return None\n\ndef test_const_and_direct_sleep():\n    sleep(0.1)\n    assert not False\n    assert 1 < 2\n\ndef test_calls_empty_helper():\n    _assert_empty()\n", encoding="utf-8")
             taut_proc, taut_payload = run_audit(str(taut))
             self.assertEqual(taut_proc.returncode, 1)
             found = kinds(taut_payload)

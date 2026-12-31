@@ -19,7 +19,7 @@ Capture per-test and per-file wall time with `scripts/test_roi.py timing` (or pa
 
 ```sh
 python3 -B scripts/test_roi.py timing --runner pytest --repo . --out "$TMPDIR/timing.json"
-# Supported runners: pytest, unittest, vitest, jest, cargo, bats
+# Supported runners: pytest, unittest, vitest, jest, cargo, bats, bash
 # Or parse an existing JUnit XML / pytest-json / Vitest / Cargo / Bats report:
 python3 -B scripts/test_roi.py timing --from-report "$TMPDIR/junit.xml" --out "$TMPDIR/timing.json"
 ```

@@ -1,4 +1,4 @@
-"""Live test-runner timing adapters for pytest, unittest, vitest/jest, cargo, and bats."""
+"""Live test-runner timing adapters for pytest, unittest, vitest/jest, cargo, bats, and bash."""
 
 from __future__ import annotations
 
@@ -8,16 +8,14 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 from typing import cast
 
+from . import parsers
 from .model import TestTiming, TimingReport, build_timing_report
-from .parsers import (
-    parse_bats_output,
-    parse_cargo_output,
-    parse_junit_xml,
-    parse_vitest_json,
-)
+
+_BASH_SKIP_DIRS = frozenset({".git", ".hg", ".venv", "venv", "node_modules", "target", "dist", "build", "__pycache__", ".worktrees"})
 
 _UNITTEST_HARNESS = """
 import inspect, json, os, sys, time, unittest
@@ -66,16 +64,7 @@ def _run_unittest(repo: Path, extra_args: list[str], timeout: float) -> TimingRe
     if not lines:
         raise RuntimeError(f"unittest timing produced no output (rc={proc.returncode}): {proc.stderr.strip()}")
     raw = cast("list[dict[str, object]]", json.loads(lines[-1]))
-    tests = [
-        TestTiming(
-            file=str(r.get("file", "<unknown>")),
-            name=str(r.get("name", "<unnamed>")),
-            duration_s=float(cast("float | int", r.get("duration_s", 0.0))),
-            outcome=str(r.get("outcome", "passed")),
-            call_s=float(cast("float | int", r.get("duration_s", 0.0))),
-        )
-        for r in raw
-    ]
+    tests = [TestTiming(file=str(r.get("file", "<unknown>")), name=str(r.get("name", "<unnamed>")), duration_s=float(cast("float | int", r.get("duration_s", 0.0))), outcome=str(r.get("outcome", "passed")), call_s=float(cast("float | int", r.get("duration_s", 0.0)))) for r in raw]
     return build_timing_report("unittest", tests)
 
 
@@ -87,7 +76,7 @@ def _run_pytest(repo: Path, extra_args: list[str], cmd_override: str | None, tim
         proc = subprocess.run(cmd, cwd=repo, capture_output=True, text=True, timeout=timeout, check=False)
         if not xml_path.is_file():
             raise RuntimeError(f"pytest did not write JUnit XML (rc={proc.returncode}): {proc.stderr.strip()}")
-        return parse_junit_xml(xml_path.read_text(encoding="utf-8", errors="replace"), runner="pytest")
+        return parsers.parse_junit_xml(xml_path.read_text(encoding="utf-8", errors="replace"), runner="pytest")
 
 
 def _run_js(runner: str, repo: Path, extra_args: list[str], cmd_override: str | None, timeout: float) -> TimingReport:
@@ -103,7 +92,7 @@ def _run_js(runner: str, repo: Path, extra_args: list[str], cmd_override: str | 
         raw_text = out_path.read_text(encoding="utf-8", errors="replace") if out_path.is_file() else proc.stdout
         if not raw_text.strip().startswith("{"):
             raise RuntimeError(f"{runner} did not emit JSON (rc={proc.returncode}): {proc.stderr.strip()}")
-        return parse_vitest_json(cast("dict[str, object]", json.loads(raw_text)), runner=runner)
+        return parsers.parse_vitest_json(cast("dict[str, object]", json.loads(raw_text)), runner=runner)
 
 
 def _run_cargo(repo: Path, extra_args: list[str], cmd_override: str | None, timeout: float) -> TimingReport:
@@ -111,13 +100,58 @@ def _run_cargo(repo: Path, extra_args: list[str], cmd_override: str | None, time
     proc = subprocess.run(cmd, cwd=repo, capture_output=True, text=True, timeout=timeout, check=False)
     if proc.returncode != 0 and not cmd_override and "unstable" in proc.stderr:
         proc = subprocess.run(["cargo", "test", *extra_args], cwd=repo, capture_output=True, text=True, timeout=timeout, check=False)
-    return parse_cargo_output(proc.stdout)
+    return parsers.parse_cargo_output(proc.stdout)
 
 
 def _run_bats(repo: Path, extra_args: list[str], cmd_override: str | None, timeout: float) -> TimingReport:
     cmd = [*shlex.split(cmd_override), *extra_args] if cmd_override else ["bats", "--timing", *(extra_args or ["tests"])]
     proc = subprocess.run(cmd, cwd=repo, capture_output=True, text=True, timeout=timeout, check=False)
-    return parse_bats_output(proc.stdout)
+    return parsers.parse_bats_output(proc.stdout)
+
+
+def _is_bash_test_script(path: Path) -> bool:
+    stem = path.stem.lower()
+    return path.suffix.lower() in {".bash", ".sh"} and (stem.startswith(("test-", "test_")) or stem.endswith(("-test", "_test")))
+
+
+def _expand_bash_target(target: Path) -> list[Path]:
+    if not target.exists():
+        raise RuntimeError(f"bash test path not found: {target}")
+    if target.is_file():
+        return [target]
+    return sorted(p for p in target.rglob("*") if p.is_file() and not (set(p.parts) & _BASH_SKIP_DIRS) and _is_bash_test_script(p))
+
+
+def _discover_bash_scripts(repo: Path, extra_args: list[str]) -> list[Path]:
+    roots = [Path(arg) if Path(arg).is_absolute() else repo / arg for arg in extra_args] if extra_args else [repo / "tests" if (repo / "tests").is_dir() else repo]
+    scripts: list[Path] = []
+    seen: set[Path] = set()
+    for target in roots:
+        for script in _expand_bash_target(target):
+            resolved = script.resolve()
+            if resolved not in seen:
+                seen.add(resolved)
+                scripts.append(resolved)
+    if not scripts:
+        raise RuntimeError(f"bash timing found no test scripts under {', '.join(str(r) for r in roots)}")
+    return scripts
+
+
+def _run_bash(repo: Path, extra_args: list[str], cmd_override: str | None, timeout: float) -> TimingReport:
+    repo_root = repo.resolve()
+    prefix = shlex.split(cmd_override) if cmd_override else ["bash"]
+    deadline = time.perf_counter() + timeout
+    tests: list[TestTiming] = []
+    for script in _discover_bash_scripts(repo_root, extra_args):
+        remaining = deadline - time.perf_counter()
+        if remaining <= 0:
+            raise RuntimeError(f"bash timing exceeded timeout ({timeout}s) before {script.name}")
+        t0 = time.perf_counter()
+        proc = subprocess.run([*prefix, str(script)], cwd=repo_root, capture_output=True, text=True, timeout=remaining, check=False)
+        dt = round(time.perf_counter() - t0, 6)
+        rel = script.relative_to(repo_root).as_posix() if script.is_relative_to(repo_root) else script.as_posix()
+        tests.append(TestTiming(file=rel, name=script.name, duration_s=dt, outcome="passed" if proc.returncode == 0 else "failed", call_s=dt))
+    return build_timing_report("bash", tests)
 
 
 def run_timing(runner: str, repo: Path, extra_args: list[str], cmd_override: str | None = None, timeout: float = 600.0) -> TimingReport:
@@ -131,4 +165,6 @@ def run_timing(runner: str, repo: Path, extra_args: list[str], cmd_override: str
         return _run_cargo(repo, extra_args, cmd_override, timeout)
     if runner == "bats":
         return _run_bats(repo, extra_args, cmd_override, timeout)
+    if runner == "bash":
+        return _run_bash(repo, extra_args, cmd_override, timeout)
     raise ValueError(f"unsupported runner: {runner}")

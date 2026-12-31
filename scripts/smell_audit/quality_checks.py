@@ -8,20 +8,22 @@ import re
 
 from .python_checks import collect_sleep_bindings, is_real_sleep_call, iter_python_tests
 from .python_tautology import callee_name
-from .source_text import Finding, strip_c_comments
+from .rust_checks import RUST_SLEEP_RE
+from .script_checks import BASH_SLEEP_RE, TS_SLEEP_RE
+from .source_text import Finding, strip_bash_comment, strip_c_comments
 
 MOCK_FACTORIES = frozenset({"Mock", "MagicMock", "AsyncMock", "create_autospec", "patch", "setattr"})
-MOCK_ASSERT_METHODS = frozenset({
-    "assert_called", "assert_called_once", "assert_called_with", "assert_called_once_with",
-    "assert_any_call", "assert_has_calls", "assert_not_called",
-})
+MOCK_ASSERT_METHODS = frozenset({"assert_called", "assert_called_once", "assert_called_with", "assert_called_once_with", "assert_any_call", "assert_has_calls", "assert_not_called"})
 MOCK_ATTR_NAMES = frozenset({"called", "call_count", "call_args", "call_args_list"})
 WEAK_UNITTEST_ASSERTS = frozenset({"assertIsNotNone", "assertIsInstance", "assertTrue", "assertFalse"})
 BROAD_EXC_NAMES = frozenset({"Exception", "BaseException"})
 ERROR_CALL_NAMES = frozenset({"raises", "assertRaises", "assertRaisesRegex", "warns"})
-ERROR_WORD_RE = re.compile(r"\b(?:error|invalid|bad|fail|reject|deny|missing|corrupt|timeout|refuse|empty|unreadable|broken|boom)\b", re.IGNORECASE)
-TS_SKIP_RE = re.compile(r"\b(?:it|test|describe)\.skip\s*\(")
-RUST_IGNORE_RE = re.compile(r"#\[\s*ignore\s*\]")
+ERROR_WORD_RE = re.compile(r"(?:^|[^a-zA-Z])(?:error|invalid|bad|fail(?:ed|ure|ing)?|reject(?:ed|ing)?|deny|denied|missing|corrupt(?:ed)?|timeout|refuse[ds]?|empty|unreadable|broken|boom|unavailable)s?(?:$|[^a-zA-Z])", re.IGNORECASE)
+EXIT_CODE_NAMES = frozenset({"returncode", "exit_code"})
+OK_FLAG_NAMES = frozenset({"ok", "success", "valid"})
+_NON_PY_SLEEP = {"bash": BASH_SLEEP_RE, "ts": TS_SLEEP_RE, "rust": RUST_SLEEP_RE}
+_NON_PY_SKIP = {"ts": (re.compile(r"\b(?:it|test|describe)\.skip\s*\("), "skipped test without reason"), "rust": (re.compile(r"#\[\s*ignore\s*\]"), "#[ignore] without reason")}
+_NON_PY_TEST = {"ts": r"\b(?:it|test|Deno\.test)\s*\(", "rust": r"#\[\s*(?:[\w:]+::)?test\b", "bash": r"^\s*(?:@test\b|(?:function\s+)?test_\w+)"}
 SUBPROCESS_NAMES = frozenset({"run", "Popen", "check_output", "check_call", "call", "system"})
 
 
@@ -44,8 +46,8 @@ def _is_weak_assert(node: ast.Assert) -> bool:
     test = node.test
     if isinstance(test, (ast.Name, ast.Attribute)):
         return True
-    if isinstance(test, ast.Compare) and len(test.ops) == 1 and isinstance(test.ops[0], (ast.IsNot, ast.Is)) and isinstance(test.comparators[0], ast.Constant) and test.comparators[0].value is None:
-        return True
+    if isinstance(test, ast.Compare) and len(test.ops) == 1 and isinstance(test.ops[0], ast.IsNot):
+        return isinstance(test.comparators[0], ast.Constant) and test.comparators[0].value is None
     return isinstance(test, ast.Call) and callee_name(test.func) == "isinstance"
 
 
@@ -54,13 +56,7 @@ def _is_mock_assert_expr(node: ast.expr) -> bool:
 
 
 def _is_mock_setup(node: ast.expr) -> bool:
-    if isinstance(node, ast.Call):
-        name = callee_name(node.func)
-        if name in MOCK_FACTORIES:
-            return True
-        if isinstance(node.func, ast.Attribute) and node.func.attr in {"object", "dict", "multiple"} and callee_name(node.func.value) == "patch":
-            return True
-    return False
+    return isinstance(node, ast.Call) and (callee_name(node.func) in MOCK_FACTORIES or (isinstance(node.func, ast.Attribute) and node.func.attr in {"object", "dict", "multiple"} and callee_name(node.func.value) == "patch"))
 
 
 def _internal_mock_target(node: ast.Call) -> str | None:
@@ -96,13 +92,7 @@ def _is_unreasoned_skip_call(node: ast.Call) -> bool:
 
 
 def _has_assert_in_stmts(stmts: list[ast.stmt]) -> bool:
-    for stmt in stmts:
-        for node in ast.walk(stmt):
-            if isinstance(node, ast.Assert):
-                return True
-            if isinstance(node, ast.Call) and (callee_name(node.func).startswith(("assert", "expect")) or callee_name(node.func) in {"fail", "skipTest"}):
-                return True
-    return False
+    return any(isinstance(n, ast.Assert) or (isinstance(n, ast.Call) and (callee_name(n.func).startswith(("assert", "expect")) or callee_name(n.func) in {"fail", "skipTest"})) for s in stmts for n in ast.walk(s))
 
 
 def _conditional_assert_lines(func: ast.FunctionDef | ast.AsyncFunctionDef) -> list[int]:
@@ -143,6 +133,71 @@ def _audit_decorators(rel_path: str, func: ast.FunctionDef | ast.AsyncFunctionDe
     return mocks
 
 
+def _mentions_name(node: ast.AST, names: frozenset[str]) -> bool:
+    return any((isinstance(n, ast.Name) and n.id in names) or (isinstance(n, ast.Attribute) and n.attr in names) for n in ast.walk(node))
+
+
+def _is_nonzero_int(node: ast.AST) -> bool:
+    return isinstance(node, ast.Constant) and type(node.value) is int and node.value != 0
+
+
+def _is_empty_or_none(node: ast.AST) -> bool:
+    return (isinstance(node, ast.Constant) and node.value in {None, ""}) or (isinstance(node, (ast.List, ast.Tuple, ast.Set)) and not node.elts) or (isinstance(node, ast.Dict) and not node.keys)
+
+
+def _is_false_flag(node: ast.AST) -> bool:
+    if isinstance(node, ast.keyword):
+        return node.arg in OK_FLAG_NAMES and isinstance(node.value, ast.Constant) and node.value.value is False
+    return isinstance(node, ast.Dict) and any(isinstance(k, ast.Constant) and k.value in OK_FLAG_NAMES and isinstance(v, ast.Constant) and v.value is False for k, v in zip(node.keys, node.values, strict=False))
+
+
+def _has_error_token(node: ast.AST) -> bool:
+    for sub in ast.walk(node):
+        if (isinstance(sub, ast.Constant) and isinstance(sub.value, str) and ERROR_WORD_RE.search(sub.value)) or (isinstance(sub, (ast.Name, ast.Attribute)) and ERROR_WORD_RE.search(sub.id if isinstance(sub, ast.Name) else sub.attr)) or _is_false_flag(sub):
+            return True
+    return False
+
+
+def _is_nonzero_exit_compare(op: ast.cmpop, left: ast.expr, comp: ast.expr) -> bool:
+    if isinstance(op, (ast.NotEq, ast.Gt)) or (isinstance(op, ast.In) and isinstance(comp, (ast.Tuple, ast.List, ast.Set)) and any(_is_nonzero_int(e) for e in comp.elts)):
+        return True
+    return isinstance(op, (ast.Eq, ast.GtE)) and (_is_nonzero_int(comp) or _is_nonzero_int(left))
+
+
+def _is_negative_compare(node: ast.Compare) -> bool:
+    if len(node.ops) != 1:
+        return _has_error_token(node)
+    op, comp = node.ops[0], node.comparators[0]
+    if _mentions_name(node.left, EXIT_CODE_NAMES) or _mentions_name(comp, EXIT_CODE_NAMES):
+        return _is_nonzero_exit_compare(op, node.left, comp)
+    if isinstance(op, (ast.Eq, ast.Is)) and any(isinstance(side, ast.Constant) and side.value is False for side in (node.left, comp)):
+        return True
+    return not (isinstance(op, (ast.Is, ast.Eq)) and _is_empty_or_none(comp)) and _has_error_token(node)
+
+
+def _is_negative_exit_call(name: str, args: list[ast.expr]) -> bool:
+    return name in {"assertNotEqual", "assertGreater", "assertGreaterEqual"} or (name == "assertEqual" and any(_is_nonzero_int(arg) for arg in args))
+
+
+def _is_negative_assert_call(node: ast.Call) -> bool:
+    name = callee_name(node.func)
+    if name in ERROR_CALL_NAMES or name == "assertFalse":
+        return True
+    if not name.startswith(("assert", "expect")) or name == "assertIsNone":
+        return False
+    args = node.args[:2]
+    if any(_mentions_name(arg, EXIT_CODE_NAMES) for arg in args):
+        return _is_negative_exit_call(name, args)
+    if name in {"assertEqual", "assertIs"} and any(isinstance(arg, ast.Constant) and arg.value is False for arg in args):
+        return True
+    return not (name == "assertEqual" and len(args) == 2 and _is_empty_or_none(args[1])) and any(_has_error_token(arg) for arg in args)
+
+
+def _is_negative_assert(node: ast.Assert) -> bool:
+    t = node.test
+    return (isinstance(t, ast.UnaryOp) and isinstance(t.op, ast.Not)) or (_is_negative_compare(t) if isinstance(t, ast.Compare) else (_has_error_token(t) or _mentions_name(t, EXIT_CODE_NAMES)))
+
+
 def _audit_body_node(rel_path: str, node: ast.AST, findings: list[Finding]) -> tuple[int, bool]:
     if isinstance(node, ast.Call):
         mocks = int(_is_mock_setup(node))
@@ -152,7 +207,10 @@ def _audit_body_node(rel_path: str, node: ast.AST, findings: list[Finding]) -> t
             findings.append(Finding(rel_path, node.lineno, "python", "broad-exception-check", f"broad exception check ({ast.unparse(node)}) without match="))
         if _is_unreasoned_skip_call(node):
             findings.append(Finding(rel_path, node.lineno, "python", "unreasoned-skip", "skip call without reason"))
-        return mocks, callee_name(node.func) in ERROR_CALL_NAMES
+        has_false_ok = any(kw.arg in OK_FLAG_NAMES and isinstance(kw.value, ast.Constant) and kw.value.value is False for kw in node.keywords)
+        return mocks, _is_negative_assert_call(node) or has_false_ok
+    if isinstance(node, ast.Assert):
+        return 0, _is_negative_assert(node)
     if isinstance(node, ast.ExceptHandler) and (node.type is None or (isinstance(node.type, ast.Name) and node.type.id in BROAD_EXC_NAMES)):
         findings.append(Finding(rel_path, node.lineno, "python", "broad-exception-check", "broad except handler in test"))
     return 0, False
@@ -200,17 +258,13 @@ def audit_python_quality(rel_path: str, text: str, *, is_helper: bool = False) -
 
 def audit_non_python_quality(rel_path: str, lang: str, text: str) -> tuple[list[Finding], FileMetrics]:
     lines = text.splitlines()
-    findings: list[Finding] = []
-    clean = strip_c_comments(text) if lang in {"ts", "rust"} else lines
-    for line_no, line in enumerate(clean, start=1):
-        if lang == "ts" and TS_SKIP_RE.search(line):
-            findings.append(Finding(rel_path, line_no, lang, "unreasoned-skip", "skipped test without reason"))
-        elif lang == "rust" and RUST_IGNORE_RE.search(line):
-            findings.append(Finding(rel_path, line_no, lang, "unreasoned-skip", "#[ignore] without reason"))
+    clean = [strip_bash_comment(line) for line in lines] if lang == "bash" else strip_c_comments(text)
+    sleeps = sum(1 for line in clean if _NON_PY_SLEEP[lang].search(line))
+    skip_spec = _NON_PY_SKIP.get(lang)
+    findings = [Finding(rel_path, i, lang, "unreasoned-skip", skip_spec[1]) for i, line in enumerate(clean, 1) if skip_spec and skip_spec[0].search(line)]
     joined = "\n".join(clean)
-    test_re = r"\b(?:it|test|Deno\.test)\s*\(" if lang == "ts" else (r"#\[\s*(?:[\w:]+::)?test\b" if lang == "rust" else r"^\s*(?:@test\b|(?:function\s+)?test_\w+)")
-    test_count = len(re.findall(test_re, joined, re.MULTILINE))
-    err_checks = len(re.findall(r"\b(?:toThrow|rejects|should_panic|expect_err|is_err|status.*-ne\s*0|returncode)\b", joined))
+    test_count = len(re.findall(_NON_PY_TEST[lang], joined, re.MULTILINE))
+    err_checks = len(re.findall(r"\b(?:toThrow|rejects|should_panic|expect_err|is_err|status.*-ne\s*0|returncode|exit_code)\b", joined))
     if test_count >= 5 and err_checks == 0 and not ERROR_WORD_RE.search(joined):
         findings.append(Finding(rel_path, 1, lang, "happy-path-only", f"{test_count} tests with 0 error/negative path checks"))
-    return findings, FileMetrics(rel_path, lang, False, len(lines), test_count, 0, 0, 0, 0, err_checks, len(findings))
+    return findings, FileMetrics(rel_path, lang, False, len(lines), test_count, 0, 0, 0, sleeps, err_checks, len(findings))
