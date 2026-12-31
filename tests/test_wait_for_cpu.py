@@ -43,7 +43,7 @@ class WaitForCpuCliTests(QueueFixture):
 
     def test_fail_on_timeout_exits_124_without_running(self) -> None:
         holder = self.hold()
-        for args in (("--max-wait", "0.3"), ("--max-wait=0",)):
+        for args in (("--max-wait", "0.15"), ("--max-wait=0",)):
             with self.subTest(args=args):
                 proc = self.run_queue(*args, "--fail-on-timeout", "--", "touch", str(self.tmp / "ran"))
                 self.assertEqual(proc.returncode, 124)
@@ -54,9 +54,9 @@ class WaitForCpuCliTests(QueueFixture):
 
     def test_max_wait_without_fail_flag_never_runs_early(self) -> None:
         holder = self.hold()
-        waiter = self.start("--max-wait", "0.2", "--", "touch", str(self.tmp / "ran"))
+        waiter = self.start("--max-wait", "0.1", "--", "touch", str(self.tmp / "ran"))
         with self.assertRaises(subprocess.TimeoutExpired):
-            waiter.wait(timeout=1.0)
+            waiter.wait(timeout=0.35)
         self.assertFalse((self.tmp / "ran").exists())
         self.assertEqual(len(self.waiting()), 1)
         self.assertEqual(self.release(holder), 0)
@@ -65,11 +65,11 @@ class WaitForCpuCliTests(QueueFixture):
 
     def test_cpu_gate_from_flag_or_config(self) -> None:
         (self.tmp / "loadavg").write_text("9999.0 1.0 1.0 1/100 1\n", encoding="utf-8")
-        hot = self.run_queue("--threshold", "50", "--max-wait", "0.2", "--fail-on-timeout", "--", "true")
+        hot = self.run_queue("--threshold", "50", "--max-wait", "0.1", "--fail-on-timeout", "--", "true")
         self.assertEqual(hot.returncode, 124)
         self.assertIn("CPU gate: load 9999.0", hot.stderr)
         self.config("[build_queue]\nslots = 1\ncpu_gate_pct = 50\n")
-        self.assertEqual(self.run_queue("--max-wait", "0.2", "--fail-on-timeout", "--", "true").returncode, 124)
+        self.assertEqual(self.run_queue("--max-wait", "0.1", "--fail-on-timeout", "--", "true").returncode, 124)
         self.assertEqual(self.run_queue("--threshold", "0", "--", "true").returncode, 0)
         (self.tmp / "loadavg").write_text("0.00 1.0 1.0 1/100 1\n", encoding="utf-8")
         self.assertEqual(self.run_queue("--", "true").returncode, 0)

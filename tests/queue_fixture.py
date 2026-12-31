@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import contextlib
-import json
+import io
 import os
 import signal
 import subprocess
@@ -12,13 +12,17 @@ import time
 import unittest
 from pathlib import Path
 from typing import TYPE_CHECKING, cast, override
+from unittest import mock
+
+from scripts.practice_builds.queue_core.settings import load_settings
+from scripts.practice_builds.queue_core.status import status_data
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = ROOT / "scripts"
-HOLD = 'while [ ! -e "$1" ]; do sleep 0.05; done'
+HOLD = 'while [ ! -e "$1" ]; do sleep 0.02; done'
 
 Status = dict[str, object]
 
@@ -53,7 +57,7 @@ class QueueFixture(unittest.TestCase):
             "BUILD_QUEUE_PRIORITY_CONFIG": str(self.tmp / "agent-ops.toml"),
             "BUILD_QUEUE_MEMINFO": str(self.tmp / "meminfo"),
             "BUILD_QUEUE_LOADAVG": str(self.tmp / "loadavg"),
-            "BUILD_QUEUE_POLL": "0.05",
+            "BUILD_QUEUE_POLL": "0.02",
             "BUILD_QUEUE_CLAIM_SECONDS": "30",
             "AGENT_OPS_REPO": "testrepo",
         }
@@ -86,8 +90,8 @@ class QueueFixture(unittest.TestCase):
         return proc
 
     def status(self) -> Status:
-        out = subprocess.run([str(SCRIPTS / "build-queue"), "status", "--json"], env=self.env, capture_output=True, text=True, timeout=30, check=True)
-        return cast("Status", json.loads(out.stdout))
+        with mock.patch.dict(os.environ, self.env, clear=True), contextlib.redirect_stderr(io.StringIO()):
+            return status_data(load_settings())
 
     def held(self) -> list[Status]:
         return cast("list[Status]", self.status()["held"])
@@ -101,7 +105,7 @@ class QueueFixture(unittest.TestCase):
         while not check():
             if time.monotonic() > deadline:
                 self.fail(f"timed out waiting for {what}")
-            pause.wait(0.05)
+            pause.wait(0.01)
 
     def hold(self, release: str = "release", extra: Mapping[str, str] | None = None) -> subprocess.Popen[str]:
         """Take a slot with a command that runs until the named file exists."""

@@ -92,11 +92,13 @@ def clean_owner(settings: Settings, owner: str, report: Report) -> None:
         report.skipped.extend({"path": str(root), "reason": "unreadable-mounts"} for root in owner_roots(settings))
         return
     held: Held = []
+    roots = owner_roots(settings)
     try:
-        for root in owner_roots(settings):
+        for root in roots:
             if not flock_busy(root):
                 lock_owned_runs(root, owner, mounts, report, held)
-        report.in_use = process_paths_in_use(skip_own_handles=True, unreadable=report.unreadable_processes)
+        report.in_use = process_paths_in_use(skip_own_handles=True, unreadable=report.unreadable_processes, roots=roots)
+        report.procfs_scanned = True
         while held:
             child, _tree, fd = held[0]
             tree = owner_tree(child, mounts, report)

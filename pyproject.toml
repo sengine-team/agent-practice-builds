@@ -24,7 +24,8 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**/*.py" = ["PT009", "PT027"] # the tests use unittest assertions
+"tests/**/*.py" = ["PT009", "PT027"]                                       # the tests use unittest assertions
+"scripts/practice_builds/scratch_cleanup/procfs.py" = ["PTH115", "PTH123"] # hot /proc scan avoids per-fd Path allocation
 
 [tool.basedpyright]
 typeCheckingMode = "strict"

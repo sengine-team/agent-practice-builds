@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -86,7 +88,15 @@ def _run_or_list(auto_blocks: list[ProofBlock], args: argparse.Namespace, repo_r
     if args.list:
         return [BlockResult(b, "listed", None, 0.0, "", "", None) for b in auto_blocks]
     settings = ProofSettings(repo_root, args.timeout, resolve_scratch_base(args.scratch_root), args.keep_scratch, sidecar_root)
-    return [execute_proof_block(b, settings) for b in auto_blocks]
+    if len(auto_blocks) <= 1:
+        return [execute_proof_block(b, settings) for b in auto_blocks]
+    workers = min(len(auto_blocks), os.cpu_count() or 1, 6)
+
+    def _run_block(block: ProofBlock) -> BlockResult:
+        return execute_proof_block(block, settings)
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        return list(pool.map(_run_block, auto_blocks))
 
 
 def _discover_with_sidecar(args: argparse.Namespace) -> tuple[Path, Path, Path | None, list[Path]]:

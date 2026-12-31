@@ -10,6 +10,7 @@ from .eligibility import eligible_child
 from .locks import flock_busy, release_lock
 from .policy import CleanError, Layout, validate_allow
 from .pressure import fs_pressure
+from .procfs import process_paths_in_use
 from .removal import remove_held, temp_mounts
 from .tmp import invalid_root, is_tmp_root
 
@@ -23,6 +24,15 @@ if TYPE_CHECKING:
     from .removal import Held
 
 PRESSURE_MIN_IDLE_SECONDS = 3600.0
+
+
+def _ensure_procfs_snapshot(root: Path, found: list[tuple[Path, Tree]], max_age: float, pressure: bool, report: Report) -> None:
+    if report.procfs_scanned:
+        return
+    now = time.time()
+    if any(now - tree.newest >= max_age or (pressure and now - tree.newest >= PRESSURE_MIN_IDLE_SECONDS) for _p, tree in found):
+        report.in_use.update(process_paths_in_use(unreadable=report.unreadable_processes, roots=report.scan_roots or (root,)))
+        report.procfs_scanned = True
 
 
 def age_pass(found: list[tuple[Path, Tree]], max_age: float, pressure: bool, report: Report, remaining: Held) -> int:
@@ -71,10 +81,14 @@ def clean_root(
     # Without a size or watermark limit only age can remove a child, so one recent entry settles it.
     recent_after = float("inf") if still_over is not None else time.time() - max_age
     found = candidates(root, layout, report, mounts, recent_after)
+    if not found:
+        return
+    pressure = still_over is not None
+    _ensure_procfs_snapshot(root, found, max_age, pressure, report)
     held_bytes = sum(tree.size for _path, tree in found)
     remaining: Held = []
     try:
-        held_bytes -= age_pass(found, max_age, still_over is not None, report, remaining)
+        held_bytes -= age_pass(found, max_age, pressure, report, remaining)
         while remaining and still_over is not None and still_over(held_bytes):
             child, tree, held = remaining.pop(0)
             held_bytes -= remove_held(child, tree, held, report)

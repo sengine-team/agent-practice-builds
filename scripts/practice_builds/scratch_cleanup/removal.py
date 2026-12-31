@@ -76,7 +76,7 @@ def remove_held(path: Path, tree: Tree, held: int, report: Report) -> int:
                 reason = "unreadable-mounts"
             elif any(m.is_relative_to(path) for m in mounts):
                 reason = "cross-device"
-        if not reason and not report.dry_run and path_in_use(path, process_paths_in_use(skip_own_handles=True)):
+        if not reason and not report.dry_run and path_in_use(path, process_paths_in_use(skip_own_handles=True, roots=(path,))):
             reason = "skipped-in-use"
         if reason is not None:
             report.skipped.append({"path": str(path), "reason": reason})

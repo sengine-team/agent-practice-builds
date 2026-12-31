@@ -31,7 +31,7 @@ class HeavyLaneTests(QueueFixture):
     def test_serialization_non_overlapping(self) -> None:
         self.config("[build_queue]\nslots = 3\n")
         log = self.tmp / "events.log"
-        cmd = 'python3 -c "import sys,time; open(sys.argv[1], \'a\').write(f\'{sys.argv[2]}:start:{time.monotonic()}\\n\'); time.sleep(0.15); open(sys.argv[1], \'a\').write(f\'{sys.argv[2]}:end:{time.monotonic()}\\n\')"'
+        cmd = 'python3 -c "import sys,time; open(sys.argv[1], \'a\').write(f\'{sys.argv[2]}:start:{time.monotonic()}\\n\'); time.sleep(0.05); open(sys.argv[1], \'a\').write(f\'{sys.argv[2]}:end:{time.monotonic()}\\n\')"'
         p1 = self.start("--lane", "heavy", "--", "sh", "-c", f"{cmd} {log} first")
         p2 = self.start("--heavy", "--", "sh", "-c", f"{cmd} {log} second")
         self.assertEqual(p1.wait(timeout=30), 0)

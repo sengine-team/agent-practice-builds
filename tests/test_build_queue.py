@@ -166,7 +166,7 @@ class QueueBehaviourTests(QueueFixture):
         self.assertEqual((len(inside["held"]), inside["waiting"]), (1, []))
         self.assertFalse((self.state / "waiters" / "7.json").exists())
         self.assertTrue((self.state / "seq").read_text(encoding="utf-8").isdigit())
-        grow = "import time; data = bytearray(300 * 1024 * 1024); time.sleep(1.0); print(len(data))"
+        grow = "import time; data = bytearray(300 * 1024 * 1024); time.sleep(0.2); print(len(data))"
         self.assertEqual(self.run_queue("--", "python3", "-c", grow).returncode, 0)
         self.wait_until(lambda: "testrepo|python3" in (self.state / "estimates.json").read_text(encoding="utf-8"), what="the python3 peak to be recorded")
         peaks = cast("dict[str, list[float]]", json.loads((self.state / "estimates.json").read_text(encoding="utf-8")))
@@ -204,7 +204,7 @@ class QueueBehaviourTests(QueueFixture):
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(cast("dict[str, list[dict[str, object]]]", json.loads(proc.stdout))["held"][0]["mode"], "anchored")
         self.wait_until(lambda: self.held() == [], what="the handed-over slot to free")
-        self.assertEqual(self.run_queue(extra={"BUILD_QUEUE_CLAIM_SECONDS": "0.3"}).returncode, 0)
+        self.assertEqual(self.run_queue(extra={"BUILD_QUEUE_CLAIM_SECONDS": "0.15"}).returncode, 0)
         self.wait_until(lambda: self.held() == [], timeout=5, what="the claim to expire")
 
     def test_calls_sharing_one_anchor_never_wait_on_each_other(self) -> None:
@@ -224,7 +224,7 @@ class QueueBehaviourTests(QueueFixture):
         self.state.mkdir(parents=True, exist_ok=True)
         (self.state / "estimates.json").write_text(json.dumps({"light|sh": [0.3]}), encoding="utf-8")
         holder = self.hold()
-        alone = self.run_queue("--max-wait", "0.3", "--fail-on-timeout", "--", "sh", "-c", "true", extra={"AGENT_OPS_REPO": "light"})
+        alone = self.run_queue("--max-wait", "0.15", "--fail-on-timeout", "--", "sh", "-c", "true", extra={"AGENT_OPS_REPO": "light"})
         self.assertEqual(alone.returncode, 124)
         self.assertIn("RAM: need 0.3 GiB", alone.stderr)
         order = self.tmp / "order"

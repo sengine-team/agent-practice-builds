@@ -24,6 +24,8 @@ class Report:
     removed: list[str] = field(default_factory=list)
     skipped: list[dict[str, str]] = field(default_factory=list)
     unreadable_processes: list[str] = field(default_factory=list)
+    scan_roots: tuple[Path, ...] = ()
+    procfs_scanned: bool = False
 
 
 HELP = """Usage: clean-scratch [OPTIONS]

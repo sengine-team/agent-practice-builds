@@ -10,7 +10,6 @@ if __package__:
     from .practice_builds.scratch_cleanup.config import config_file, load_settings
     from .practice_builds.scratch_cleanup.owner import clean_owner
     from .practice_builds.scratch_cleanup.policy import CleanError
-    from .practice_builds.scratch_cleanup.procfs import process_paths_in_use
     from .practice_builds.scratch_cleanup.sweep import (
         clean_disk,
         clean_fast,
@@ -21,7 +20,6 @@ else:
     from practice_builds.scratch_cleanup.config import config_file, load_settings
     from practice_builds.scratch_cleanup.owner import clean_owner
     from practice_builds.scratch_cleanup.policy import CleanError
-    from practice_builds.scratch_cleanup.procfs import process_paths_in_use
     from practice_builds.scratch_cleanup.sweep import (
         clean_disk,
         clean_fast,
@@ -43,8 +41,8 @@ def main(argv: list[str] | None = None) -> int:
             report = Report(dry_run=not args.apply)
             clean_owner(settings, owner, report)
         else:
-            report = Report(dry_run=not args.apply)
-            report.in_use = process_paths_in_use(unreadable=report.unreadable_processes)
+            roots = tuple(p for p in (settings.fast_tmp.path, settings.disk_scratch.path) if p is not None)
+            report = Report(dry_run=not args.apply, scan_roots=roots)
             clean_fast(settings.fast_tmp, report, tuple(args.allow))
             clean_disk(settings.disk_scratch, report)
     except (CleanError, OSError) as exc:

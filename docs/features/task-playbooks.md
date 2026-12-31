@@ -8,11 +8,8 @@ source_paths:
   - plugin/skills/route-task/**
   - plugin/skills/bug-fix/**
   - plugin/skills/investigate/**
-  - plugin/skills/perf-hillclimb/**
   - plugin/skills/kill-comments/**
   - plugin/skills/local-code-review/**
-  - scripts/perf_hillclimb.py
-  - scripts/hillclimb/**
   - scripts/audit_comments.py
   - scripts/comment_audit/**
   - scripts/review_harness.py
@@ -32,7 +29,6 @@ source_paths:
 - `feat.route-task` (`llm` / `skill`) Choose a playbook for an unclassified request.
 - `feat.bug-fix` (`llm` / `skill`) Repair a reproducible defect.
 - `feat.investigate` (`llm` / `skill`) Trace existing behavior.
-- `feat.perf-hillclimb` (`llm` / `skill`) Measure a performance change.
 - `feat.kill-comments` (`llm` / `skill`) Remove comments that restate the code.
 - `feat.local-code-review` (`llm` / `skill`) Review a branch before opening a pull request.
 
@@ -42,10 +38,9 @@ Open the target checkout in an agent host with the plugin installed. Name the sk
 
 ## Driving it
 
-- `route-task` — “Route this flaky test failure.” Expect a bug-fix checklist. For “Split this test file and consolidate its duplicates,” expect the [test-cleanup workflow](project-verification.md#driving-it).
+- `route-task` — “Route this flaky test failure.” Expect a bug-fix checklist. For “Split this test file and consolidate its duplicates,” expect the [test-cleanup workflow](project-verification.md#driving-it). For performance work, expect a handoff to `perf-analysis` and `perf-hillclimb` in `agent-practice-perf`.
 - `bug-fix` — Supply a failing input. Expect the original reproduction to pass after the fix, a regression test for that input, and either a named harness or check change that catches the whole class or a filed garden candidate.
 - `investigate` — Ask where a setting takes effect. Expect file and line references with the working tree untouched.
-- `perf-hillclimb` — Supply a repeatable slow command. Expect comparable before and after measurements for each retained change.
 - `kill-comments` — Supply a diff. Expect a public API's requires and effects, and explanations of non-obvious constraints, to survive cleanup. An input precondition becomes a type, a raised or returned error, or a test, never an assert.
 - `local-code-review` — Supply the base ref and checked commit. Expect findings tied to the reviewed revision. A bug fix with no new or updated fail-before and pass-after test is Important, as is a check-then-write race, a dropped unknown field, a missing outbound deadline, or an unbounded queue.
 
@@ -57,7 +52,7 @@ The reviewer may consult an unchanged sibling command for comparison. Its own be
 outside the review scope. Keep this judgment pass outside deterministic CI.
 [Runtime behavior and design workflow](../../plugin/skills/local-code-review/references/runtime-expert-review.md)
 
-<!-- judgment: feat.route-task feat.bug-fix feat.investigate feat.perf-hillclimb feat.kill-comments feat.local-code-review - interactive LLM skill prompts require a live host session -->
+<!-- judgment: feat.route-task feat.bug-fix feat.investigate feat.kill-comments feat.local-code-review - interactive LLM skill prompts require a live host session -->
 
 ## Gotchas
 

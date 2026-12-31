@@ -40,6 +40,8 @@ def _decode_stream(data: bytes | str | None) -> str:
 
 
 def _physical(path: Path) -> str:
+    if os.name == "posix":
+        return os.path.realpath(path)
     return subprocess.run(["sh", "-c", 'CDPATH=; cd -- "$1" && pwd -P', "sh", str(path)], capture_output=True, text=True, check=True).stdout.strip()
 
 
