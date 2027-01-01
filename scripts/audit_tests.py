@@ -99,19 +99,19 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _resolve_sidecar_targets(raw_paths: list[str], sidecar: Path | None, cwd: Path) -> tuple[list[str], Path]:
-    plugin_dir = str(Path(__file__).resolve().parents[1] / "plugin")
-    if plugin_dir not in sys.path:
-        sys.path.insert(0, plugin_dir)
+    here = Path(__file__).resolve()
+    plugin = next((c for c in (here.parents[1] / "plugin", here.parent / "practice_builds_plugin") if (c / "hooks/builds_sidecar.py").is_file()), None)
+    if plugin is None:
+        if sidecar is not None:
+            raise FileNotFoundError(f"Sidecar helper module unavailable for --sidecar {sidecar}")
+        return list(raw_paths), cwd
+    sys.path.insert(0, str(plugin)) if str(plugin) not in sys.path else None
     from hooks.builds_sidecar import resolve_audit_targets
-
     return resolve_audit_targets(raw_paths, sidecar, cwd)
 
 
 def _relative_path(path: Path, cwd: Path) -> str:
-    try:
-        return path.resolve().relative_to(cwd).as_posix()
-    except ValueError:
-        return path.as_posix()
+    return path.resolve().relative_to(cwd).as_posix() if path.resolve().is_relative_to(cwd) else path.as_posix()
 
 
 def _collect_findings(targets: list[tuple[Path, str]], cwd: Path, config: AuditConfig, *, want_metrics: bool) -> tuple[list[Finding], list[FileMetrics] | None]:

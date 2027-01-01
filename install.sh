@@ -125,7 +125,7 @@ if "$dry"; then
 			;;
 		esac
 	done
-	printf 'Install wait-for-cpu, build-queue, build-codegraph, clean-scratch, init-sidecar, verification-receipt and check-live-links in %s\n' "${HOME}/.local/bin"
+	printf 'Install wait-for-cpu, build-queue, build-codegraph, clean-scratch, init-sidecar, audit-tests, test-roi, verification-receipt and check-live-links in %s\n' "${HOME}/.local/bin"
 	exit 0
 fi
 
@@ -293,7 +293,7 @@ install_helpers() {
 		cp "$root/scripts/init_sidecar.py" "$dest/init_sidecar.py"
 		set -- "$@" "$dest/init-sidecar" "$dest/init_sidecar.py"
 	fi
-	for helper in verification-receipt verification_receipt.py check-live-links check_live_links.py; do
+	for helper in audit-tests audit_tests.py test-roi test_roi.py verification-receipt verification_receipt.py check-live-links check_live_links.py; do
 		if [ -L "$dest/$helper" ]; then rm -f "$dest/$helper"; fi
 		cp "$root/scripts/$helper" "$dest/$helper"
 		set -- "$@" "$dest/$helper"

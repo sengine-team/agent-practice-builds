@@ -71,22 +71,31 @@ if [ "$1" = --remove-dropped ]; then
 	remove_dropped "$2"
 	exit 0
 fi
-dest=$1
-package=$dest/practice_builds
+copy_tree() {
+	src=$1
+	target=$2
+	if [ -L "$target" ]; then rm -f "$target"; fi
+	if [ -e "$target" ] && [ ! -d "$target" ]; then
+		printf 'install-helper-package: not a directory: %s\n' "$target" >&2
+		exit 1
+	fi
+	mkdir -p "$target"
+	(
+		cd "$src"
+		find . -name __pycache__ -prune -o -type d -print | while IFS= read -r folder; do
+			if [ -L "$target/$folder" ]; then rm -f "$target/$folder"; fi
+			mkdir -p "$target/$folder"
+		done
+		# Each file is renamed into place, so a command that starts meanwhile reads a whole file.
+		find . -name __pycache__ -prune -o -type f -name '*.py' -print | while IFS= read -r file; do
+			install -m 0644 "$file" "$target/$file.new"
+			mv -f "$target/$file.new" "$target/$file"
+		done
+	)
+}
 
-if [ -L "$package" ]; then rm -f "$package"; fi
-if [ -e "$package" ] && [ ! -d "$package" ]; then
-	printf 'install-helper-package: not a directory: %s\n' "$package" >&2
-	exit 1
-fi
-mkdir -p "$package"
-cd "$here/practice_builds"
-find . -name __pycache__ -prune -o -type d -print | while IFS= read -r folder; do
-	if [ -L "$package/$folder" ]; then rm -f "$package/$folder"; fi
-	mkdir -p "$package/$folder"
-done
-# Each file is renamed into place, so a command that starts meanwhile reads a whole file.
-find . -name __pycache__ -prune -o -type f -name '*.py' -print | while IFS= read -r file; do
-	install -m 0644 "$file" "$package/$file.new"
-	mv -f "$package/$file.new" "$package/$file"
-done
+dest=$1
+copy_tree "$here/practice_builds" "$dest/practice_builds"
+if [ -d "$here/smell_audit" ]; then copy_tree "$here/smell_audit" "$dest/smell_audit"; fi
+if [ -d "$here/test_roi" ]; then copy_tree "$here/test_roi" "$dest/test_roi"; fi
+if [ -d "$here/../plugin/hooks" ]; then copy_tree "$here/../plugin/hooks" "$dest/practice_builds_plugin/hooks"; fi

@@ -35,7 +35,7 @@ class InstallStageTests(InstallFixture):
     def test_both_installers_replace_helper_links_with_copies(self) -> None:
         (dest := self.root / "home/.local/bin").mkdir(parents=True)
         scripts = INSTALL.parent / "scripts"
-        sources = [scripts / name for name in ("verification-receipt", "verification_receipt.py", "check-live-links", "check_live_links.py", "clean-scratch", "clean_scratch.py", "wait-for-cpu")]
+        sources = [scripts / name for name in ("audit-tests", "audit_tests.py", "test-roi", "test_roi.py", "verification-receipt", "verification_receipt.py", "check-live-links", "check_live_links.py", "clean-scratch", "clean_scratch.py", "wait-for-cpu")]
         package = sorted((scripts / "practice_builds").rglob("*.py"))
         sentinel, missing = self.root / "sentinel", self.root / "missing"
         sentinel.write_bytes(b"preserve this target")
@@ -53,8 +53,10 @@ class InstallStageTests(InstallFixture):
                     self.assertFalse(artifact.is_symlink(), source.name)
                     self.assertEqual(artifact.read_bytes(), source.read_bytes())
                 self.assertEqual([(dest / module.relative_to(scripts)).read_bytes() for module in package], [module.read_bytes() for module in package])
-                help_result = subprocess.run([str(dest / "clean-scratch"), "--help"], cwd=self.root, capture_output=True, text=True, check=False)
-                self.assertIn("Usage: clean-scratch", help_result.stdout, help_result.stderr)
+                for cmd, expected in (("clean-scratch", "Usage: clean-scratch"), ("audit-tests", "Static test-cleanup"), ("test-roi", "Capture test timings")):
+                    res = subprocess.run([str(dest / cmd), "--help"], cwd=self.root, capture_output=True, text=True, check=False)
+                    self.assertEqual(res.returncode, 0, res.stderr)
+                    self.assertIn(expected, res.stdout, res.stderr)
 
     def test_none_stages_without_host_registration(self) -> None:
         result = self.install("--host", "none")
@@ -88,22 +90,11 @@ class InstallStageTests(InstallFixture):
         self.assertEqual(self.named_count("codex_plugins", "pluginId", PLUGIN_ID), 1)
         self.assertEqual(self.named_count("grok_plugins", "name", PLUGIN), 1)
         self.assertEqual(self.named_count("grok_plugins", "name", "foreign"), 1)
-        removals = [
-            call
-            for call in self.host_calls("grok")
-            if call[1:3] == ["plugin", "uninstall"]
-        ]
+        removals = [call for call in self.host_calls("grok") if call[1:3] == ["plugin", "uninstall"]]
         self.assertGreaterEqual(len(removals), 3)
         self.assertEqual(self.named_count("agy_plugins", "name", PLUGIN), 1)
-        self.assertIn(
-            ["agent-ops", "trust-codex-hooks", "--plugin", PLUGIN_ID],
-            self.host_calls("agent-ops"),
-        )
-        validated = [
-            call
-            for call in self.host_calls("agy")
-            if call[1:4] == ["plugin", "validate", "--strict"]
-        ]
+        self.assertIn(["agent-ops", "trust-codex-hooks", "--plugin", PLUGIN_ID], self.host_calls("agent-ops"))
+        validated = [call for call in self.host_calls("agy") if call[1:4] == ["plugin", "validate", "--strict"]]
         self.assertEqual(len(validated), 2)
 
     def test_changed_checkout_publishes_new_version_and_preserves_old_hooks(self) -> None:
