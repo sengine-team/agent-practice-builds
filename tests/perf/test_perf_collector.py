@@ -14,6 +14,7 @@ from scripts.practice_builds.scratch_cleanup import procfs
 from scripts.smell_audit.files import discover_test_files
 from scripts.smell_audit.python_checks import audit_python
 from scripts.smell_audit.source_text import AuditConfig
+from tests.perf import audit_work
 from tests.perf.support import (
     WorkCounters,
     assert_retained_at_most,
@@ -123,6 +124,13 @@ class ProductionScannerBudgets(unittest.TestCase):
         for file_count, peak_bound in ((8, 256 * 1024), (32, 512 * 1024)):
             with self.subTest(file_count=file_count):
                 self.assert_smell_audit_scale(file_count, peak_bound)
+
+    def test_audit_tests_work_budget_counts_single_pass_reads_and_pruning(self) -> None:
+        counts = audit_work.measure()
+        self.assertEqual(counts["dirs.listed"], 2)
+        self.assertEqual(counts["files.read"], audit_work.TOTAL_TEST_FILES)
+        self.assertEqual(counts["ast.parses"], audit_work.PY_FILES * 3)
+        self.assertGreater(counts["bytes.read"], 0)
 
 
 if __name__ == "__main__":

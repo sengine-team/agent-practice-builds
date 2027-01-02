@@ -7,6 +7,9 @@ import tempfile
 import unittest
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, final, override
+from unittest import mock
+
+from plugin.hooks import remind
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -52,10 +55,9 @@ class ReminderTests(unittest.TestCase):
     def test_raw_runners_blocked_unless_just_wait_or_opt_out(self) -> None:
         self.justfile.write_text("test *args:\nci:\ncheck:\n")
         for cmd in ("pytest", "uv run pytest", "cargo test", "cargo build", "cargo clippy", "npm test", "pnpm test", "vitest", "ctest", "go test", "shellspec", "pytest tests/*.py", "pytest -k 'a*'", "pytest ~/proj/t.py", "/usr/bin/uv run pytest", "uv run --locked pytest", "python3.12 -m pytest", "pnpm vitest", "npx vitest"):
-            reason = self.invoke({"tool_input": {"cmd": cmd}})["hookSpecificOutput"]
+            reason: Any = remind.handle({"cwd": str(self.root), "tool_input": {"cmd": cmd}})["hookSpecificOutput"]
             self.assertTrue(reason["permissionDecision"] == "deny" and "just test" in reason["permissionDecisionReason"] and "wait-for-cpu" in reason["permissionDecisionReason"])
-        for cmd in ("just test", "just ci", "wait-for-cpu pytest tests/test_hook.py"):
-            self.assertEqual(self.invoke({"tool_input": {"cmd": cmd}}), {})
+        self.assertEqual([remind.handle({"cwd": str(self.root), "tool_input": {"cmd": cmd}}) for cmd in ("just test", "just ci", "wait-for-cpu pytest tests/test_hook.py")], [{}, {}, {}])
         self.assertEqual(self.invoke({"tool_input": {"cmd": "pytest"}}, extra={"AGENT_PRACTICE_BUILDS_ALLOW_RAW_TEST": "1"}), {})
         for payload in ({"tool_input": {"command": "pytest"}}, {"toolInput": {"command": "pytest"}}, {"toolCall": {"args": {"CommandLine": "pytest"}}}):
             reply = self.invoke(payload)
@@ -65,10 +67,9 @@ class ReminderTests(unittest.TestCase):
         (stub := self.root / "bin" / ("wait-for-cpu.exe" if os.name == "nt" else "wait-for-cpu")).parent.mkdir()
         stub.write_bytes(b"")
         stub.chmod(0o755)
-        path = str(stub.parent) + os.pathsep + os.environ.get("PATH", "")
-        for cmd in ("pytest", "vitest run", "pytest tests", "pytest ./tests", "pytest tests/", "pytest .", "pytest --maxfail 1", "go test -count 1", "go test -timeout 30s", "go test -coverprofile ./cover.out", "cargo test --jobs 4", "cargo build --target x86_64-unknown-linux-gnu", "cargo build --target-dir /tmp/build"):
-            reason = self.invoke({"tool_input": {"cmd": cmd}}, extra={"PATH": path})["hookSpecificOutput"]
-            self.assertTrue(reason["permissionDecision"] == "deny" and "wait-for-cpu" in reason["permissionDecisionReason"])
-        self.assertEqual(self.invoke({"tool_input": {"cmd": "pytest tests/test_hook.py"}}, extra={"PATH": path}), {})
-        self.assertEqual(self.invoke({"tool_input": {"cmd": "go test -run TestFoo"}}, extra={"PATH": path}), {})
+        with mock.patch.dict(os.environ, {"PATH": str(stub.parent) + os.pathsep + os.environ.get("PATH", "")}):
+            for cmd in ("pytest", "vitest run", "pytest tests", "pytest ./tests", "pytest tests/", "pytest .", "pytest --maxfail 1", "go test -count 1", "go test -timeout 30s", "go test -coverprofile ./cover.out", "cargo test --jobs 4", "cargo build --target x86_64-unknown-linux-gnu", "cargo build --target-dir /tmp/build"):
+                reason = remind.handle({"cwd": str(self.root), "tool_input": {"cmd": cmd}})["hookSpecificOutput"]
+                self.assertTrue(reason["permissionDecision"] == "deny" and "wait-for-cpu" in reason["permissionDecisionReason"])
+            self.assertEqual([remind.handle({"cwd": str(self.root), "tool_input": {"cmd": cmd}}) for cmd in ("pytest tests/test_hook.py", "go test -run TestFoo")], [{}, {}])
         self.assertEqual(self.invoke({"tool_input": {"cmd": "pytest"}}, extra={"PATH": os.pathsep.join(item for item in os.environ.get("PATH", "").split(os.pathsep) if item and not Path(item, "wait-for-cpu").exists() and not Path(item, "wait-for-cpu.exe").exists())}), {})

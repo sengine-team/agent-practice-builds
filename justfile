@@ -19,8 +19,56 @@ install *args:
 test *args: _wait-cpu
     #!/bin/sh
     set -eu
-    if [ "$#" -eq 0 ]; then set -- discover -s tests; fi
-    exec scripts/with-build-scratch python3 -B -m unittest "$@"
+    if [ "$#" -gt 0 ]; then
+        exec scripts/with-build-scratch python3 -B -m unittest "$@"
+    fi
+    exec scripts/with-build-scratch python3 -B -c '
+    import concurrent.futures, inspect, os, re, subprocess, sys, time, unittest
+    from pathlib import Path
+
+    t0 = time.monotonic()
+    root = Path.cwd().resolve()
+    files: set[str] = set()
+    def walk(node: unittest.TestSuite | unittest.TestCase) -> None:
+        if isinstance(node, unittest.TestSuite):
+            for child in node:
+                walk(child)
+            return
+        cls = node.__class__
+        if cls.__module__ == "unittest.loader":
+            raise SystemExit(subprocess.run([sys.executable, "-B", "-m", "unittest", "discover", "-s", "tests"], check=False).returncode or 1)
+        files.add(Path(inspect.getfile(cls)).resolve().relative_to(root).as_posix())
+    walk(unittest.TestLoader().discover("tests"))
+    ordered = sorted(files, key=lambda f: (-Path(f).stat().st_size, f))
+    jobs = max(1, min(int(os.environ.get("TEST_JOBS") or 6), os.cpu_count() or 1, len(ordered)))
+
+    def run_one(path: str) -> tuple[str, int, str, str]:
+        proc = subprocess.run([sys.executable, "-B", "-m", "unittest", path], capture_output=True, text=True, check=False)
+        return path, proc.returncode, proc.stdout, proc.stderr
+
+    ran, skipped, failed = 0, 0, []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+        for path, rc, out, err in pool.map(run_one, ordered):
+            m = re.search(r"Ran (\d+) tests? in ", err)
+            s = re.search(r"skipped=(\d+)", err)
+            if m:
+                ran += int(m.group(1))
+            if s:
+                skipped += int(s.group(1))
+            if rc != 0 or not m:
+                failed.append((path, rc, out, err))
+    if failed:
+        for path, rc, out, err in failed:
+            print(f"=== FAILED {path} (exit {rc}) ===", file=sys.stderr)
+            if out:
+                print(out, file=sys.stderr, end="")
+            if err:
+                print(err, file=sys.stderr, end="")
+        raise SystemExit(1)
+    dt = time.monotonic() - t0
+    skip_note = f" (skipped={skipped})" if skipped else ""
+    print(f"Ran {ran} tests across {len(ordered)} files in {dt:.3f}s (jobs={jobs})\n\nOK{skip_note}")
+    '
 
 # Run selected unittest files. Use the complete suite for uncertain selections.
 test-changed base="origin/master":
@@ -167,7 +215,7 @@ docs:
 sprawl *args:
     @agent-practice-sprawl check --no-update "$@"
 
-# Time three full CI runs after one warmup. Keep this out of ci.
+# Check [[perf]] budgets against .agent-practice-sprawl/baseline.json. Keep wall budgets out of ci.
 sprawl-perf *args:
     @agent-practice-sprawl perf --no-update "$@"
 
@@ -180,6 +228,7 @@ check: _wait-cpu format-check-config lint lint-py lint-config typecheck-py test 
 
 # Full local and CI gate.
 ci: _wait-cpu check
+    @just sprawl-perf --name audit-tests-work
 
 # Preview (--check) or upgrade locked Python dependencies (keep out of check; see upgrade-deps).
 upgrade-deps-py *args:

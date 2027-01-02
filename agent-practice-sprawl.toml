@@ -21,6 +21,12 @@ tolerance_pct = 25
 runs = 3
 reason = "Track full CI wall time. A rise only warns, because machine load moves it. Seed it when the machine is quiet."
 
+[[perf]]
+name = "audit-tests-work"
+kind = "count"
+command = ["python3", "-B", "-m", "tests.perf.audit_work"]
+reason = "Single-pass file reads, pruned directory listings, and bounded AST parses in audit_tests.py."
+
 [[module]]
 name = "comment-audit"
 paths = ["scripts/audit_comments.py"]
@@ -550,7 +556,7 @@ consumers = []
 [[module]]
 name = "perf-support-tests"
 paths = []
-tests = ["tests/perf/__init__.py", "tests/perf/support.py", "tests/perf/test_perf_collector.py", "tests/perf/test_perf_support.py"]
+tests = ["tests/perf/__init__.py", "tests/perf/audit_work.py", "tests/perf/support.py", "tests/perf/test_perf_collector.py", "tests/perf/test_perf_support.py"]
 budget_lines = 680
 reason = "Budget covers the 671 measured lines of the perf support and collector pilot tests."
 owns = "Deterministic performance measurement helpers and collector pilot tests."

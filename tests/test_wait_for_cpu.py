@@ -24,7 +24,7 @@ class WaitForCpuCliTests(QueueFixture):
         self.assertEqual((proc.returncode, proc.stdout), (3, "ok arg\n"))
         bare_command = self.run_queue("sh", "-c", "echo first-word")
         self.assertEqual((bare_command.returncode, bare_command.stdout), (0, "first-word\n"))
-        self.assertEqual(self.held(), [])
+        self.wait_until(lambda: self.held() == [], what="the command's slot to free")
 
     def test_damaged_config_names_the_fallback_and_still_runs(self) -> None:
         for name, slots, fallback in (

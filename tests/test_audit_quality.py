@@ -114,11 +114,14 @@ class AuditQualityTests(unittest.TestCase):
                 "assert check_fail_case() == 1",
             ]
             base = "\n".join(f"def test_ok_{i}():\n    assert run({i}) == {i}\n" for i in range(4)) + "\n"
+            neg_paths: list[str] = []
             for idx, line in enumerate(neg_cases):
                 path = root / f"test_neg_{idx}.py"
                 path.write_text(f"{base}def test_neg():\n    {line}\n", encoding="utf-8")
-                n_proc, n_payload = run_audit("--profile", "audit", str(path))
-                self.assertNotIn("happy-path-only", kinds(n_payload), f"case {idx}: {line!r} (rc={n_proc.returncode})")
+                neg_paths.append(str(path))
+            n_proc, n_payload = run_audit("--profile", "audit", *neg_paths)
+            self.assertEqual(n_payload["files_scanned"], len(neg_cases))
+            self.assertNotIn("happy-path-only", kinds(n_payload), f"rc={n_proc.returncode}, findings={n_payload.get('findings')}")
 
     def test_python_false_positive_fixes_and_constant_tautologies(self) -> None:
         with tempfile.TemporaryDirectory(dir=os.environ.get("TMPDIR")) as tmp:

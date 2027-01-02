@@ -41,24 +41,38 @@ mkdir -m 700 /tmp/aoci.box "$1/alias" "$1/inner" "$1/disk/control"
 mount --bind /tmp "$1/alias"
 mount --bind /tmp/aoci.box "$1/inner"
 exec "$2" -B - "$1" "$3" <<'PY'
-import subprocess, sys
+import contextlib, io, os, subprocess, sys
 from pathlib import Path
-root, script, kept, failed = Path(sys.argv[1]), sys.argv[2], Path("/tmp/aoci.box/test_x"), []
+root, script, kept, failed = Path(sys.argv[1]), Path(sys.argv[2]), Path("/tmp/aoci.box/test_x"), []
+sys.path.insert(0, str(Path(script).parents[1]))
+from scripts import clean_scratch
 
 
-def run(fast, disk, *args, **env):
+def run(fast, disk, *args, subproc=False, **env):
     (root / "alias.toml").write_text(f"[fast_tmp]\\nmax_age_hours = 0\\n{fast}\\n[disk_scratch]\\nmax_age_days = 0\\n{disk}\\n")
-    subprocess.run([sys.executable, "-B", script, "--config", root / "alias.toml", "--apply", *args], env={"HOME": str(root), **env})
+    full_env = {"HOME": str(root), **env}
+    if subproc:
+        subprocess.run([sys.executable, "-B", str(script), "--config", str(root / "alias.toml"), "--apply", *args], env=full_env)
+        return
+    saved = os.environ.copy()
+    os.environ.clear()
+    os.environ.update(full_env)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            clean_scratch.main(["--config", str(root / "alias.toml"), "--apply", *args])
+    finally:
+        os.environ.clear()
+        os.environ.update(saved)
 for path in map(str, (root / "inner", root / "alias/aoci.box", root / "alias", "/proc/self/root/tmp", "/tmp")):
-    for args, env in (
+    for idx, (args, env) in enumerate((
         (("", ""), {"TMPDIR": path}), (("", "", "--owner", "pane:1"), {"TMPDIR": path}),
         ((f'path = "{path}"', ""), {}), (("", f'path = "{path}"'), {}), (("", ""), {"BUILD_SCRATCH_ROOT": path}),
         (("", "", "--allow", "aoci.*", "--allow", "test_*"), {"TMPDIR": path}),
-    ):
+    )):
         kept.mkdir(parents=True, exist_ok=True)
         for tree in (kept, kept.parent):
             (tree / ".build-scratch-owner").write_text("pane:1")
-        run(*args, **env)
+        run(*args, subproc=(path == "/tmp" and idx == 0), **env)
         if not (kept / ".build-scratch-owner").exists():
             failed.append((args, env))
 run("", f'path = "{root}/disk"')

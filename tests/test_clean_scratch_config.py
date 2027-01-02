@@ -92,17 +92,21 @@ class CleanScratchConfigTests(CleanScratchCase):
         proc = self.run_cli("--apply")
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertFalse(stale.exists())
-        for bad_line in (
+        for idx, bad_line in enumerate((
             "not-a-setting",
             "= 95",
             "max_cpu_pct =",
             'fast_tmp.path = "/tmp"',
             'fast_tmp = { path = "/tmp" }',
             '[fast_tmp] path = "/tmp"',
-        ):
+        )):
             write_toml(self.config, f'{bad_line}\n[fast_tmp]\npath = "{self.fast.as_posix()}"\n')
-            bad = self.run_cli()
-            self.assertEqual(bad.returncode, 1, bad_line)
-            self.assertIn("invalid host.toml line", bad.stderr)
+            if idx == 0:
+                bad = self.run_cli()
+                self.assertEqual(bad.returncode, 1, bad_line)
+                self.assertIn("invalid host.toml line", bad.stderr)
+            else:
+                with self.assertRaisesRegex(clean_scratch_config.CleanError, "invalid host.toml line"):
+                    clean_scratch_config.load_settings(self.config)
         write_toml(self.config, '[[offload]]\nname = "peer"\n[[\tdisk_scratch ]]\npath = "/unused"\n')
         self.assertIn("only one [disk_scratch] table is supported", self.run_cli().stderr)

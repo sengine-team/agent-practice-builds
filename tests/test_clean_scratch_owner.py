@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import contextlib
 import json
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -50,11 +52,16 @@ class CleanScratchOwnerTests(CleanScratchCase):
 
     def hold(self, *cmd: str, cwd: Path | None = None, tmpdir: Path | None = None) -> None:
         env = self.isolated_env(**({"TMPDIR": str(tmpdir)} if tmpdir is not None else {}))
-        proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, text=True)
+        proc = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, start_new_session=True)
         assert proc.stdout is not None
         self.addCleanup(proc.stdout.close)
         self.addCleanup(proc.wait)
-        self.addCleanup(proc.kill)
+
+        def terminate_group() -> None:
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(proc.pid, signal.SIGKILL)
+
+        self.addCleanup(terminate_group)
         if sys.executable in cmd:
             self.assertEqual(proc.stdout.readline().strip(), "ready")
 

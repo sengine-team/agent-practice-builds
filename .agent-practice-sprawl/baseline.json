@@ -215,6 +215,20 @@
       }
     },
     "module-weight": {},
+    "perf": {
+      "audit-tests-work.ast.parses": {
+        "value": 120
+      },
+      "audit-tests-work.bytes.read": {
+        "value": 2288
+      },
+      "audit-tests-work.dirs.listed": {
+        "value": 2
+      },
+      "audit-tests-work.files.read": {
+        "value": 50
+      }
+    },
     "private-access": {},
     "reimplementation": {},
     "schema-coexistence": {},
