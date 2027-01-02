@@ -1,6 +1,6 @@
 ---
 name: strict-shell-checks
-description: Use when linting or formatting shell scripts (POSIX sh, Bash, Bats; .sh, .bash, .bats, or extensionless files with a shell shebang) with ShellCheck and shfmt.
+description: Use when configuring or auditing ShellCheck and shfmt check recipes for POSIX sh, Bash, or Bats scripts in a repository justfile. Not for writing or editing shell scripts under an existing gate (use writing-bash or writing-posix-shell).
 ---
 
 # Strict shell checks

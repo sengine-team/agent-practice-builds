@@ -1,6 +1,6 @@
 ---
 name: property-ui-testing
-description: Use when a web, desktop, or terminal UI needs random valid action sequences to find invariant violations, when wiring a bounded just test-ui-properties recipe, when a TUI needs PTY and virtual-terminal fuzzing, or when a failing UI sequence must shrink to a committed replay test.
+description: Use when a web, desktop, or terminal UI needs random valid action sequences to find invariant violations, wiring bounded just test-ui-properties, TUI PTY fuzzing, or shrinking failures to replay tests. Not for parser/CLI fuzzing (use fuzz-testing) or scripted flow checks (use verify-user-flow).
 ---
 
 # Property UI testing

@@ -19,25 +19,26 @@ def _feature_files_in_dir(directory: Path) -> list[Path]:
     ]
 
 
+def _plugin_dir() -> Path | None:
+    return next((c for c in (PLUGIN_DIR, Path(__file__).resolve().parents[1] / "practice_builds_plugin") if (c / "hooks/builds_sidecar.py").is_file()), None)
+
+
 def load_sidecar_verify(repo_root_arg: str, sidecar_arg: Path | None) -> tuple[Path, Path, Path | None]:
     """Return the app, features and sidecar roots; a copy without the plugin refuses a sidecar."""
-    if not (PLUGIN_DIR / "hooks/builds_sidecar.py").is_file():
+    if (plugin := _plugin_dir()) is None:
         base = Path(repo_root_arg).resolve()
         if (source := unread_sidecar(base, sidecar_arg)) is not None:
             raise FileNotFoundError(f"nothing was checked: the sidecar set by {source} needs plugin/hooks/builds_sidecar.py, which is not in {PLUGIN_DIR.parent}")
         return base, base, None
-    if str(PLUGIN_DIR) not in sys.path:
-        sys.path.insert(0, str(PLUGIN_DIR))
+    sys.path.insert(0, str(plugin)) if str(plugin) not in sys.path else None
     from hooks.builds_sidecar import resolve_verify_roots
-
     return resolve_verify_roots(repo_root_arg, sidecar_arg)
 
 
 def _check_sidecar_path(candidate: Path, allowed: tuple[Path, Path]) -> Path:
-    if str(PLUGIN_DIR) not in sys.path:
-        sys.path.insert(0, str(PLUGIN_DIR))
+    plugin = _plugin_dir() or PLUGIN_DIR
+    sys.path.insert(0, str(plugin)) if str(plugin) not in sys.path else None
     from hooks.builds_sidecar import ensure_within_roots
-
     return ensure_within_roots(candidate, allowed, "feature path")
 
 

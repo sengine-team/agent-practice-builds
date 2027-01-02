@@ -1,6 +1,6 @@
 ---
 name: mutation-testing
-description: Use when writing or changing tests for behavioral logic, setting up mutation testing in a repository, wiring diff-scoped mutate recipes into a justfile, or verifying that tests actually detect bugs.
+description: Use when verifying that behavioral tests actually detect bugs, setting up mutation testing, or wiring diff-scoped mutate recipes into a justfile. Not for read-only suite-wide ROI triage (use test-audit) or splitting/pruning test files (use test-cleanup).
 ---
 
 # Mutation testing

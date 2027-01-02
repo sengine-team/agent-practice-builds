@@ -1,6 +1,6 @@
 ---
 name: test-cleanup
-description: Use when splitting test files, removing duplicate tests, simplifying fixtures or test doubles, or preserving regression coverage during suite cleanup.
+description: Use when splitting test files, removing duplicate tests, simplifying fixtures or test doubles, or preserving regression coverage during suite cleanup. Not for read-only suite triage (use test-audit) or designing new test architecture from scratch (use design-test-boundaries).
 ---
 
 # Clean up a test suite
@@ -9,7 +9,7 @@ Before editing, run the affected suite through its usual recipe. Record the coll
 
 ## Run the static pre-check first
 
-Before opening test files for manual inspection, run the deterministic pre-check `scripts/audit_tests.py` (or `just test-audit` when wired into the repository) across the target paths. It scans Python, Bash/Bats, TypeScript/JavaScript, and Rust test files and flags four structural candidates immediately:
+Before opening test files for manual inspection, run the deterministic pre-check `audit-tests` (or `just test-audit` when wired into the repository) across the target paths. It scans Python, Bash/Bats, TypeScript/JavaScript, and Rust test files and flags four structural candidates immediately:
 
 - `monolithic-file`: files exceeding line or test-count limits (`--max-lines`, `--max-tests`), ready to split by behavior.
 - `assertionless-test`: test cases with no explicit assertion or expected-panic/error check.

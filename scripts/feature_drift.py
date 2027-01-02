@@ -125,9 +125,10 @@ def compare(
 
 
 def _resolve_roots(repo: Path, sidecar: Path | None) -> tuple[Path, Path]:
-    plugin_dir = str(Path(__file__).resolve().parents[1] / "plugin")
-    if plugin_dir not in sys.path:
-        sys.path.insert(0, plugin_dir)
+    here = Path(__file__).resolve()
+    plugin = next((c for c in (here.parents[1] / "plugin", here.parent / "practice_builds_plugin") if (c / "hooks/builds_sidecar.py").is_file()), here.parents[1] / "plugin")
+    if str(plugin) not in sys.path:
+        sys.path.insert(0, str(plugin))
     from hooks.builds_sidecar import resolve_drift_roots
     from hooks.sidecar.errors import SidecarError
 

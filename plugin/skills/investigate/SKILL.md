@@ -1,6 +1,6 @@
 ---
 name: investigate
-description: Use when answering read-only codebase questions ("how does X work?", "why was Y built this way?", "where does Z happen?"). Enforces zero edits, direct file/line citations, and git-history archaeology.
+description: Use when answering read-only codebase questions ("how does X work?", "why was Y built this way?", "where does Z happen?") with zero edits, direct file/line citations, and git-history archaeology. Not for making code changes or fixing bugs (use bug-fix or route-task).
 ---
 
 # Investigate a codebase (read-only)

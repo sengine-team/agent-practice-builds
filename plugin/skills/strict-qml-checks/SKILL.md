@@ -1,6 +1,6 @@
 ---
 name: strict-qml-checks
-description: Use when linting QML, Qt Quick, or Quickshell files (.qml) with Qt 6 qmllint, including .qmllint.ini warning levels, import paths, and stub modules for host-only types.
+description: Use when configuring or auditing QML, Qt Quick, or Quickshell checks with Qt 6 qmllint (.qmllint.ini, import paths, host-type stubs) and justfile recipes. Not for routine QML edits under an existing gate.
 ---
 
 # Strict QML checks

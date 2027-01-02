@@ -103,8 +103,8 @@ test-perf:
 lint:
     shfmt -d scripts/build-codegraph tests/codegraph-smoke
     shellcheck scripts/build-codegraph tests/codegraph-smoke
-    shfmt -ln posix -d install.sh scripts/audit-tests scripts/test-roi scripts/clean-build-scratch scripts/clean-scratch scripts/copy-build-scratch-env scripts/init-sidecar scripts/with-build-scratch scripts/wait-for-cpu scripts/build-queue scripts/check-live-links scripts/verification-receipt scripts/install-helper-package
-    shellcheck -s sh install.sh scripts/audit-tests scripts/test-roi scripts/clean-build-scratch scripts/clean-scratch scripts/copy-build-scratch-env scripts/init-sidecar scripts/with-build-scratch scripts/wait-for-cpu scripts/build-queue scripts/check-live-links scripts/verification-receipt scripts/install-helper-package
+    shfmt -ln posix -d install.sh scripts/audit-tests scripts/test-roi scripts/review-harness scripts/audit-comments scripts/verify-features scripts/feature-drift scripts/clean-build-scratch scripts/clean-scratch scripts/copy-build-scratch-env scripts/init-sidecar scripts/with-build-scratch scripts/wait-for-cpu scripts/build-queue scripts/check-live-links scripts/verification-receipt scripts/install-helper-package
+    shellcheck -s sh install.sh scripts/audit-tests scripts/test-roi scripts/review-harness scripts/audit-comments scripts/verify-features scripts/feature-drift scripts/clean-build-scratch scripts/clean-scratch scripts/copy-build-scratch-env scripts/init-sidecar scripts/with-build-scratch scripts/wait-for-cpu scripts/build-queue scripts/check-live-links scripts/verification-receipt scripts/install-helper-package
 
 # Install the locked Python lint and type tools into .venv.
 setup-py:
@@ -290,6 +290,6 @@ install-cpu-gate:
     for helper in build-codegraph clean-scratch clean_scratch.py; do target="$HOME/.local/bin/$helper"; if [ -L "$target" ]; then rm -f "$target"; fi; if [ -e "$target" ] && [ ! -f "$target" ]; then exit 1; fi; install -m 0755 "scripts/$helper" "$target"; if [ ! -f "$target" ] || [ -L "$target" ]; then exit 1; fi; done
     install -m 0755 scripts/init-sidecar "$HOME/.local/bin/init-sidecar"
     install -m 0755 scripts/init_sidecar.py "$HOME/.local/bin/init_sidecar.py"
-    for helper in audit-tests audit_tests.py test-roi test_roi.py verification-receipt verification_receipt.py check-live-links check_live_links.py; do if [ -L "$HOME/.local/bin/$helper" ]; then rm -f "$HOME/.local/bin/$helper"; fi; done
-    install -m 0755 scripts/audit-tests scripts/audit_tests.py scripts/test-roi scripts/test_roi.py scripts/verification-receipt scripts/verification_receipt.py scripts/check-live-links scripts/check_live_links.py "$HOME/.local/bin/"
+    for helper in audit-tests audit_tests.py test-roi test_roi.py review-harness review_harness.py audit-comments audit_comments.py verify-features verify_features.py feature-drift feature_drift.py feature_drift_parse.py verification-receipt verification_receipt.py check-live-links check_live_links.py; do if [ -L "$HOME/.local/bin/$helper" ]; then rm -f "$HOME/.local/bin/$helper"; fi; done
+    install -m 0755 scripts/audit-tests scripts/audit_tests.py scripts/test-roi scripts/test_roi.py scripts/review-harness scripts/review_harness.py scripts/audit-comments scripts/audit_comments.py scripts/verify-features scripts/verify_features.py scripts/feature-drift scripts/feature_drift.py scripts/feature_drift_parse.py scripts/verification-receipt scripts/verification_receipt.py scripts/check-live-links scripts/check_live_links.py "$HOME/.local/bin/"
     sh scripts/install-helper-package --remove-dropped "$HOME/.local/bin"

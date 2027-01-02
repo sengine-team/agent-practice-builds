@@ -1,6 +1,6 @@
 ---
 name: strict-js-checks
-description: Use when checking standalone vanilla JavaScript with oxlint, node --check, tsc --allowJs --checkJs --noEmit, or HTML script extraction, including the boundary with strict-typescript-checks.
+description: Use when configuring or auditing standalone vanilla JavaScript checks (oxlint, node --check, tsc --allowJs --checkJs --noEmit, HTML script extraction) and justfile recipes. Not for day-to-day JS edits (use writing-js) or TypeScript projects (use strict-typescript-checks).
 ---
 
 # Strict JavaScript checks

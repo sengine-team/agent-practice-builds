@@ -1,6 +1,6 @@
 ---
 name: strict-cpp-checks
-description: Use when checking C or C++ with Clang 23 -Wlifetime-safety-all, clang-tidy, clang-format, clang-query, ast-grep, ctest, or sanitizers.
+description: Use when configuring or auditing C/C++ check stacks (Clang 23 -Wlifetime-safety-all, clang-tidy, clang-format, clang-query, ast-grep, ctest, sanitizers) and justfile recipes. Not for day-to-day C++ edits or fixing warnings under an existing gate (use writing-cpp).
 ---
 
 # Strict C and C++ checks

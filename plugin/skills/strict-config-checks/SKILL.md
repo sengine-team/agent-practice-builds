@@ -1,6 +1,6 @@
 ---
 name: strict-config-checks
-description: Use when checking justfiles, GitHub Actions workflows, Markdown, YAML, TOML, or Dockerfiles with just --fmt, actionlint, zizmor, markdownlint-cli2, yamllint, taplo, or hadolint.
+description: Use when configuring or auditing checks for justfiles, GitHub Actions workflows, Markdown, YAML, TOML, or Dockerfiles with just --fmt, actionlint, zizmor, markdownlint-cli2, yamllint, taplo, or hadolint. Not for routine code edits under an existing gate.
 ---
 
 # Strict config checks

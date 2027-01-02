@@ -1,6 +1,6 @@
 ---
 name: bug-fix
-description: Use when fixing a bug, regression, crash, or flaky test. Enforces a repro-first, root-cause workflow: reproduce the failure before editing, trace to the root cause, write a minimal fix plus regression test, and prove the original repro now passes.
+description: Use when fixing a bug, regression, crash, or flaky test via a repro-first, root-cause workflow with minimal fix, regression test, and class-level guardrail. Not for performance tuning (use perf-analysis/perf-hillclimb) or broad test-suite triage (use test-audit).
 ---
 
 # Fix a bug (repro first, root cause only)

@@ -1,6 +1,6 @@
 ---
 name: migrate-features
-description: Use when backfilling docs/features/ from existing shipped behavior in a repository covering both human-driven and LLM-driven surfaces, and separating external feature docs from slim docs/architecture/.
+description: Use when backfilling docs/features/ from existing shipped behavior across human- and LLM-driven surfaces and separating external feature docs from slim docs/architecture/. Not for creating a new verify-app skill from scratch (use create-verification-skill) or periodic verify-app upkeep (use maintain-verification-skill).
 ---
 
 # Migrate existing behavior into `docs/features/`

@@ -1,6 +1,6 @@
 ---
 name: upgrade-deps
-description: Use when adding a just upgrade-deps recipe to a repository, upgrading locked dependencies and pinned tool versions safely, or previewing outdated packages across Python, TypeScript/JavaScript, Rust, and mise toolchains.
+description: Use when adding a just upgrade-deps recipe or previewing and safely upgrading locked dependencies and pinned tool versions (Python, TypeScript/JS, Rust, mise). Not for adding new third-party dependencies or linter setup (use setup-strict-checks).
 ---
 
 # Upgrade dependencies safely

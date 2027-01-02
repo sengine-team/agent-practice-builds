@@ -1,6 +1,6 @@
 ---
 name: strict-rust-checks
-description: Use when configuring Clippy pedantic lints, rustfmt, rustdoc warnings, Cargo.toml lint tables, rust-toolchain.toml, or cargo-deny for a Rust crate or Cargo workspace.
+description: Use when configuring or auditing Clippy pedantic lints, rustfmt, rustdoc warnings, Cargo.toml lint tables, rust-toolchain.toml, or cargo-deny in a Rust crate or workspace. Not for day-to-day Rust edits or fixing clippy errors under an existing gate (use writing-rust).
 ---
 
 # Set up strict Rust checks

@@ -1,6 +1,6 @@
 ---
 name: fuzz-testing
-description: Use when adding or running bounded fuzz testing, wiring a just fuzz recipe, replaying minimized crash seeds in just test, fuzzing a CLI or MCP/stdio server, or choosing cargo-fuzz, Bolero, FuzzTest, go test -fuzz, AFL++, Radamsa, Schemathesis, Hypothesis, fast-check, or jazzer.js.
+description: Use when adding or running bounded fuzz testing, wiring a just fuzz recipe, replaying minimized crash seeds in just test, or fuzzing a parser/CLI/MCP server (cargo-fuzz, Bolero, FuzzTest, Schemathesis, Hypothesis, fast-check). Not for UI interaction fuzzing (use property-ui-testing) or ordinary unit tests.
 ---
 
 # Fuzz testing

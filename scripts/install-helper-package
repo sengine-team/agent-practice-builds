@@ -96,6 +96,7 @@ copy_tree() {
 
 dest=$1
 copy_tree "$here/practice_builds" "$dest/practice_builds"
-if [ -d "$here/smell_audit" ]; then copy_tree "$here/smell_audit" "$dest/smell_audit"; fi
-if [ -d "$here/test_roi" ]; then copy_tree "$here/test_roi" "$dest/test_roi"; fi
+for pkg in smell_audit test_roi review_state comment_audit feature_proofs; do
+	if [ -d "$here/$pkg" ]; then copy_tree "$here/$pkg" "$dest/$pkg"; fi
+done
 if [ -d "$here/../plugin/hooks" ]; then copy_tree "$here/../plugin/hooks" "$dest/practice_builds_plugin/hooks"; fi

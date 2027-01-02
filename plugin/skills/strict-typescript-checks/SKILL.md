@@ -1,6 +1,6 @@
 ---
 name: strict-typescript-checks
-description: Use when configuring strict tsconfig.json, tsc, ESLint flat config with typescript-eslint, Vitest, or knip for TypeScript or JavaScript files (.ts, .tsx, .mts, .cts, .js, .mjs).
+description: Use when configuring or auditing strict tsconfig.json, tsc, ESLint flat config with typescript-eslint, Vitest, or knip and justfile recipes for TypeScript projects. Not for day-to-day TypeScript edits (use writing-typescript) or standalone JS (use strict-js-checks).
 ---
 
 # Set up strict TypeScript and JavaScript checks

@@ -1,6 +1,6 @@
 ---
 name: strict-python-checks
-description: Use when configuring Ruff lint and format checks, basedpyright strict typechecking, or pytest, deptry, and vulture checks for Python files in a uv project.
+description: Use when configuring or auditing Ruff lint/format, basedpyright strict typechecking, pytest, deptry, or vulture checks and justfile recipes for Python in a uv project. Not for day-to-day Python edits or fixing findings under an existing gate (use writing-python).
 ---
 
 # Strict Python checks

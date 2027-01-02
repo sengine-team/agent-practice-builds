@@ -1,6 +1,6 @@
 ---
 name: kill-comments
-description: Use when stripping comment slop from a diff, PR, or module, or enforcing a strict no-comments standard where narrating, restating, and changelog comments are deleted and only non-obvious why constraints survive.
+description: Use when stripping comment slop from a diff, PR, or module so narrating, restating, and changelog comments are deleted and only non-obvious why constraints survive. Not for changing code behavior, refactoring logic, or editing Markdown documentation.
 ---
 
 # Kill comment slop
@@ -9,10 +9,10 @@ Code should explain *what* it does through clear names, types, and small functio
 
 ## 1. Run the deterministic pre-filter first
 
-Before reading whole files to hunt for comment slop, run `scripts/audit_comments.py` across the git diff (or explicit target paths) so you only open flagged `file:line` targets:
+Before reading whole files to hunt for comment slop, run `audit-comments` across the git diff (or explicit target paths) so you only open flagged `file:line` targets:
 
 ```sh
-python3 -B scripts/audit_comments.py --diff --base <base>
+audit-comments --diff --base <base>
 ```
 
 Useful scoping flags:
@@ -41,6 +41,6 @@ The pre-filter flags `narrating-comment`, `changelog-comment`, `hedging-comment`
 
 ## 3. Verify zero behavior change
 
-1. Re-run `python3 -B scripts/audit_comments.py --diff --base <base>` (or on the target paths) to confirm zero remaining flagged slop lines.
+1. Re-run `audit-comments --diff --base <base>` (or on the target paths) to confirm zero remaining flagged slop lines.
 2. Run the repository gate (`just check`) and `agent-practice-sprawl` (if configured) to confirm zero test regressions and zero remaining comment smells (`narrating-comment`, `hedging-comment`, `changelog-comment`, `commented-out-code`).
 3. Report how many comments were deleted, how many were converted into assertions/tests/types, and list any kept *why* comments.

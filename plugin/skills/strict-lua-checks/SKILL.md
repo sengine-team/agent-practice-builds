@@ -1,6 +1,6 @@
 ---
 name: strict-lua-checks
-description: Use when checking Lua files (.lua, .luacheckrc, .luarc.json, stylua.toml) with luac or luajit syntax checks, luacheck or selene, stylua, or lua-language-server --check, including globals for embedded hosts such as Neovim, Hyprland, or Yazi.
+description: Use when configuring or auditing Lua checks (.luacheckrc, .luarc.json, stylua.toml, luac/luajit, luacheck/selene, stylua, lua-language-server) and embedded-host globals in a justfile. Not for routine Lua edits under an existing gate.
 ---
 
 # Strict Lua checks

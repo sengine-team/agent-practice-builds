@@ -1,6 +1,6 @@
 ---
 name: create-verification-skill
-description: Use when a repository needs a project-local Layer 3 runtime verification skill (.agents/skills/verify-app/SKILL.md) and an initial docs/features/ map covering human-driven and LLM-driven surfaces.
+description: Use when a repository needs a new project-local Layer 3 runtime verification skill (.agents/skills/verify-app/SKILL.md) and an initial docs/features/ map covering human- and LLM-driven surfaces. Not for periodic verify-app upkeep (use maintain-verification-skill) or backfilling all shipped features (use migrate-features).
 ---
 
 # Create a project verification skill
@@ -23,11 +23,11 @@ Create `.agents/skills/verify-app/SKILL.md` with these fixed sections so any hos
 
 - **Launch:** Exact build/start commands, environment variables, and isolated scratch paths.
 - **Doctor:** Fast prerequisite checks (binaries, ports, fixtures, and `agent-practice-docs` version supporting `kind: feature`).
-- **Drive:** How to execute verification against sub-feature IDs in `docs/features/*.md`. The feature docs own external inputs and expected outcomes; `verify-app` owns launch, isolation, and driver mechanics and refers to `feat.<id>` entries. Wire a `just verify-features` recipe calling `scripts/verify_features.py` so deterministic shell proof blocks run without an LLM copy-pasting commands.
+- **Drive:** How to execute verification against sub-feature IDs in `docs/features/*.md`. The feature docs own external inputs and expected outcomes; `verify-app` owns launch, isolation, and driver mechanics and refers to `feat.<id>` entries. Wire a `just verify-features` recipe calling installed `verify-features` (and optionally `just feature-drift` calling `feature-drift`) so deterministic shell proof blocks run without an LLM copy-pasting commands.
 - **Evidence:** Where proof logs, screenshots, or command transcripts are written and what constitutes `Pass`, `Fail`, or `Unrun (<reason>)`. For live surfaces, use `verification-receipt record` and cite the receipt paths for the stages that ran.
 - **Live install:** Name the explicit install command, the isolated-install recipe (`just verify-install`), and the read-only live capture command. Name the receipt stages `sandbox-install`, `live-install`, and `live-capture`. Run the explicit install only after its isolated-install receipt passes and the live step is approved. Mark this section as inapplicable for repos without a live surface. [Install verification recipes](../agent-practice-builds/references/recipes.md#verify-an-installed-copy-just-verify-install)
 - **Cleanup:** Exact teardown commands (stop daemons/sandboxes, remove temp dirs) that preserve the evidence summary.
-- **Helpers:** Reusable wrapper scripts or fixture generators if needed (including, for automated feature proofs, `scripts/verify_features.py` and the whole `scripts/feature_proofs/` folder beside it. A copy needs nothing else unless the repo uses a sidecar, which it refuses: then also copy `plugin/hooks/builds_sidecar.py` and `plugin/hooks/sidecar/`).
+- **Helpers:** Reusable wrapper scripts or fixture generators if needed. Prefer the installed `verify-features` and `feature-drift` CLIs on `PATH` (installed by `agent-practice-builds`'s `./install.sh` or `just install-cpu-gate`). Only vendor a local copy of `verify_features.py` + `feature_proofs/` when a standalone repo must run without `agent-practice-builds` installed.
 - **Feature-to-Source Map:** A short table mapping each `docs/features/<slug>.md` to the source paths that implement it so `maintain-verification-skill` checks only features whose mapped files changed since `last_verified`.
 
 For changed features, the same Drive and Evidence instructions should let an expert replay
@@ -35,7 +35,7 @@ the affected journey and save its screenshots, transcripts, or other runtime out
 Keep the [expert review](../local-code-review/references/runtime-expert-review.md) outside deterministic CI.
 Mark its walkthroughs as judgment checks in the feature docs.
 
-For applicable performance-sensitive paths, document the deterministic `just test-perf` gate separately from live runtime verification. Record fixture seeds and scales, expected work counts, memory bounds, runtime and tool versions, commands and evidence. Explain each inapplicable metric and its substitute. Identify daemon and native allocation diagnostics separately from deterministic assertions, and mark a gate not yet implemented as unrun rather than passed. Follow `agent-practice-builds` for the pilot and CI wiring.
+For applicable performance-sensitive paths, document the deterministic `just test-perf` gate separately from live runtime verification. Record fixture seeds and scales, expected work counts, memory bounds, runtime and tool versions, commands and evidence. Explain each inapplicable metric and its substitute. Identify daemon and native allocation diagnostics separately from deterministic assertions, and mark a gate not yet implemented as unrun rather than passed. Follow `performance-budgets` (in `agent-practice-perf`) for the pilot and CI wiring.
 
 ## 3. Seed `docs/features/`
 
@@ -50,7 +50,7 @@ For applicable performance-sensitive paths, document the deterministic `just tes
 
 ## 4. Prove end-to-end once
 
-1. Run **Doctor** and **Launch** from `.agents/skills/verify-app/SKILL.md`, and run `just verify-features --strict-coverage` (or `python3 scripts/verify_features.py --list`) to confirm every `feat.<id>` is either an automated proof or an explicit manual/judgment entry.
+1. Run **Doctor** and **Launch** from `.agents/skills/verify-app/SKILL.md`, and run `just verify-features --strict-coverage` (or `verify-features --list`) to confirm every `feat.<id>` is either an automated proof or an explicit manual/judgment entry, plus `feature-drift .` if the repo exposes a CLI or `justfile`.
 2. Drive at least one seeded feature in the running build and record its `Pass` evidence. For a live surface, run `just verify-install` and record its receipt before any approved live install.
 3. Run **Cleanup** and confirm the recorded evidence survives teardown.
 4. Run `agent-practice-docs reindex && agent-practice-docs check --strict` and `just check`.

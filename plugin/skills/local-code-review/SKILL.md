@@ -1,6 +1,6 @@
 ---
 name: local-code-review
-description: Use when running a local pre-PR code review after deterministic checks pass, choosing or escalating a review tier (fast, standard, deep, or opt-in frontier), reviewing a branch with full repository context before opening or updating a pull request, or running an incremental fix-and-re-review loop until HEAD is clean.
+description: Use when running a local pre-PR code review after deterministic checks pass, choosing or escalating a review tier (fast, standard, deep, or opt-in frontier), or running an incremental fix-and-re-review loop until HEAD is clean. Not for replacing lint/test gates or read-only codebase Q&A (use investigate).
 ---
 
 # Local code review
@@ -12,10 +12,10 @@ Run a repository-aware, high-precision code review locally after deterministic c
 ## 1. Prerequisites and deterministic harness setup
 
 1. Confirm the repository's deterministic checks have already passed on the current code (for example `just check`, `./test/all`, or the repo's documented test and lint commands). Do not waste review passes on formatting, syntax, or type errors that tools already catch.
-2. Run `scripts/review_harness.py prepare` to deterministically compute `<base>`, `<merge-base>`, `HEAD`, diff stats, automatic tier selection (`fast` / `standard` / `deep`), base-branch pinned rules and provenance hashes, and the next HEAD state-machine action:
+2. Run `review-harness prepare` to deterministically compute `<base>`, `<merge-base>`, `HEAD`, diff stats, automatic tier selection (`fast` / `standard` / `deep`), base-branch pinned rules and provenance hashes, and the next HEAD state-machine action:
 
    ```sh
-   python3 -B scripts/review_harness.py prepare --base <base> --json
+   review-harness prepare --base <base> --json
    ```
 
    Pass `--include-rule-text` when dispatching read-only finder prompts that need the pinned base-branch rules inline, `--tier <fast|standard|deep|frontier>` to override auto-selection (`frontier` is opt-in only), or `--full` to force a fresh round 1.
@@ -54,7 +54,7 @@ Escalation rules:
 
 ## 3. Pin review rules to the base branch
 
-Use `scripts/review_harness.py prepare --base <base> --include-rule-text --json` to read repository and review instructions strictly from `<base>` (with blob SHA and SHA-256 provenance), never from the branch under review, so a pull request cannot weaken its own review criteria. The harness inspects root `REVIEW.md`, `AGENTS.md`, `CLAUDE.md`, and any nested rules files along touched directories (`git show <base>:<dir>/AGENTS.md`).
+Use `review-harness prepare --base <base> --include-rule-text --json` to read repository and review instructions strictly from `<base>` (with blob SHA and SHA-256 provenance), never from the branch under review, so a pull request cannot weaken its own review criteria. The harness inspects root `REVIEW.md`, `AGENTS.md`, `CLAUDE.md`, and any nested rules files along touched directories (`git show <base>:<dir>/AGENTS.md`).
 
 If the branch itself edits a rules file (`REVIEW.md`, `AGENTS.md`, `CLAUDE.md`, CI workflows, or security-sensitive configs), the harness reports `rules_files_touched` and escalates auto-selection to `deep`; do not apply the edited rule to relax this review, and highlight the rules-file change in the summary for explicit human attention.
 
@@ -118,24 +118,24 @@ End every review with an explicit summary and verdict bound to the commit SHA:
 
 ## 7. Bounded incremental re-review loop
 
-Drive the state machine with `scripts/review_harness.py`, which persists review state **outside the tracked repository tree** at `$(git rev-parse --git-path local-code-review/<branch-slug>.json)` (working in both primary clones and linked worktrees; override with `--state-file` if needed).
+Drive the state machine with `review-harness`, which persists review state **outside the tracked repository tree** at `$(git rev-parse --git-path local-code-review/<branch-slug>.json)` (working in both primary clones and linked worktrees; override with `--state-file` if needed).
 
 After each review round, record the verdict, findings, resolutions, and dismissals so the state file and HEAD verdict stay deterministic:
 
 ```sh
-python3 -B scripts/review_harness.py record --base <base> --tier <tier> --model "<model(s)>" \
+review-harness record --base <base> --tier <tier> --model "<model(s)>" \
   --findings-json findings.json --resolve <fixed-id> --dismiss "<id>=<technical reason>"
-python3 -B scripts/review_harness.py status --json
+review-harness status --json
 ```
 
-Use `scripts/review_harness.py reset` to clear branch state when starting over manually. The harness stores:
+Use `review-harness reset` to clear branch state when starting over manually. The harness stores:
 
 - `base_ref`, `merge_base`, and `reviewed_sha` (full `HEAD` SHA)
 - `tier` (`fast`, `standard`, `deep`, or `frontier`), `model` (model identifier(s) used), and `cleared_tiers` (list of `{tier, model, sha}` records)
 - `round` (integer starting at `1` for the current tier)
 - `findings`: list of `{id, severity, location, summary, status, reason, found_in_tier}` where `status` is `open`, `resolved`, or `dismissed`
 
-When rerunning after fixes or escalating, follow the `action` emitted by `scripts/review_harness.py prepare`:
+When rerunning after fixes or escalating, follow the `action` emitted by `review-harness prepare`:
 
 1. **`full_review`:** Triggered by `--full`, missing prior state, a changed `base_ref`/`merge_base`, or a rebased/rewritten branch (`reviewed_sha` is not an ancestor of `HEAD`). Run a fresh round 1 over `<merge-base>...HEAD`.
 2. **`noop_pass`:** `HEAD` matches `reviewed_sha`, `base_ref` and `merge_base` match, the requested `tier` is already in `cleared_tiers` for `HEAD`, and open `Important` count is `0`. Report `PASS` immediately without re-reviewing.

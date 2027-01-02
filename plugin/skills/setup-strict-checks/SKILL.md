@@ -1,6 +1,6 @@
 ---
 name: setup-strict-checks
-description: Use when adding or tightening strict linters, formatters, and typecheckers in a new or existing repository and wiring them into the justfile, just check, and just ci.
+description: Use when adding or tightening strict linters, formatters, and typecheckers in a new or existing repository and wiring them into the justfile, just check, and just ci. Not for day-to-day feature edits or fixing lint findings under an existing gate (use writing-*).
 ---
 
 # Set up strict project checks
@@ -85,7 +85,7 @@ A single-language repository can name its recipes `lint`, `format-check`, and `t
 
 Add `docs` (`agent-practice-docs check --strict`) and `sprawl` (`agent-practice-sprawl check --no-update "$@"`) to `check` only when the repository has adopted them. When adopting Agent Practice Sprawl, also expose `sprawl-audit` (`agent-practice-sprawl audit "$@"`) alongside `sprawl` (kept outside `check`).
 
-For applicable input, scan, streaming, cache and retention paths, follow the deterministic performance testing guidance in `agent-practice-builds`. After a working pilot has been shown, add the language-appropriate `test-perf` to `just ci` and every CI path that invokes tests directly. Keep seeded work-count and memory assertions required; report environment-sensitive daemon and native diagnostics separately unless calibrated as required checks. A missing required tool fails clearly. Document any inapplicable metric and its substitute.
+For applicable input, scan, streaming, cache, and retention paths, follow `performance-budgets` (and `perf-analysis`/`perf-hillclimb` in `agent-practice-perf`) for seeded work-count/memory budgets and `just test-perf` CI wiring. Keep seeded work-count and memory assertions required; report environment-sensitive daemon and native diagnostics separately unless calibrated as required checks. A missing required tool fails clearly. Document any inapplicable metric and its substitute.
 
 ## 4. Tool pinning
 
@@ -157,13 +157,7 @@ Exclude generated and vendored code by path in each tool's config, such as Ruff 
 
 ## 7. Replay a custom rule before promoting it
 
-A check that only looks at skill names does not prove a custom lint rule. Copy [fixtures/custom-lint-replay/](fixtures/custom-lint-replay/) to a temp directory and run `npm ci --ignore-scripts` inside the copy before running its `just ci`. From this plugin’s checkout, run `just test discover -s tests -p test_custom_lint_replay.py` to exercise the deny, repair, allow and misconfiguration cases. A green exit is not proof.
-
-The worked rule is `local/no-db-in-controller`. The diagnostic must be this sentence, and the output must contain the rule id: "Do not import a database client from a controller. Move the query into a service module and call that service from the controller." The fixture formatter prints that sentence and the rule id unchanged, because ESLint's default formatter drops the final period. "Restricted import" or "architecture violation" fails the replay.
-
-Fail the proof when `src/controllers/orders.ts` is gitignored, when `eslint --print-config` says that file is ignored, when `eslint.config.*` is missing, or when `local/no-db-in-controller` is not severity `error`. The deny file must fail with the rule id and that sentence. The fixed controller, a service that imports the database client, a controller that uses `import type`, and `src/controllers/orders.test.ts` must pass. Record an allow-case failure in `ledger.json` under `false_positives` and leave `promoted` false. Keep `gaps` as `["dynamic-import"]` until a dynamic `import()` is caught. Do not copy this rule into a language skill while `promoted` is false.
-
-Trial Ruff `ASYNC` and `S113` on two or three repositories before adding them to the `strict-python-checks` default `select`. Trial `@typescript-eslint/no-deprecated` before recommending it for presets that do not already enable it.
+Before promoting a new custom lint rule or default rule-set expansion into a language skill, replay deny, repair, allow, and misconfiguration cases against an isolated fixture and require `promoted: true` with zero unrecorded false positives. See [custom-lint replay reference](references/custom-lint-replay.md).
 
 ## 8. Verify the gate fails
 

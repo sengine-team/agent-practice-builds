@@ -35,7 +35,7 @@ class InstallStageTests(InstallFixture):
     def test_both_installers_replace_helper_links_with_copies(self) -> None:
         (dest := self.root / "home/.local/bin").mkdir(parents=True)
         scripts = INSTALL.parent / "scripts"
-        sources = [scripts / name for name in ("audit-tests", "audit_tests.py", "test-roi", "test_roi.py", "verification-receipt", "verification_receipt.py", "check-live-links", "check_live_links.py", "clean-scratch", "clean_scratch.py", "wait-for-cpu")]
+        sources = [scripts / name for name in ("audit-tests", "audit_tests.py", "test-roi", "test_roi.py", "review-harness", "review_harness.py", "audit-comments", "audit_comments.py", "verify-features", "verify_features.py", "feature-drift", "feature_drift.py", "feature_drift_parse.py", "verification-receipt", "verification_receipt.py", "check-live-links", "check_live_links.py", "clean-scratch", "clean_scratch.py", "wait-for-cpu")]
         package = sorted((scripts / "practice_builds").rglob("*.py"))
         sentinel, missing = self.root / "sentinel", self.root / "missing"
         sentinel.write_bytes(b"preserve this target")
@@ -53,7 +53,7 @@ class InstallStageTests(InstallFixture):
                     self.assertFalse(artifact.is_symlink(), source.name)
                     self.assertEqual(artifact.read_bytes(), source.read_bytes())
                 self.assertEqual([(dest / module.relative_to(scripts)).read_bytes() for module in package], [module.read_bytes() for module in package])
-                for cmd, expected in (("clean-scratch", "Usage: clean-scratch"), ("audit-tests", "Static test-cleanup"), ("test-roi", "Capture test timings")):
+                for cmd, expected in (("clean-scratch", "Usage: clean-scratch"), ("audit-tests", "Static test-cleanup"), ("test-roi", "Capture test timings"), ("review-harness", "local-code-review"), ("audit-comments", "comment"), ("verify-features", "proof blocks"), ("feature-drift", "feature_drift")):
                     res = subprocess.run([str(dest / cmd), "--help"], cwd=self.root, capture_output=True, text=True, check=False)
                     self.assertEqual(res.returncode, 0, res.stderr)
                     self.assertIn(expected, res.stdout, res.stderr)
