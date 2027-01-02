@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-SKIP_DIRS = frozenset({".git", ".hg", ".venv", "venv", "node_modules", "target", "dist", "build", "mutants", "__pycache__", ".worktrees", ".tox", ".mypy_cache", ".ruff_cache", ".pytest_cache"})
+SKIP_DIRS = frozenset({".git", ".hg", ".venv", "venv", "node_modules", "target", "dist", "build", "mutants", "__pycache__", ".worktrees", ".tox", ".mypy_cache", ".ruff_cache", ".pytest_cache", ".cache", "third-party", "third_party", "vendor", "vendored"})
 TS_SUFFIXES = (".test.ts", ".spec.ts", ".test.tsx", ".spec.tsx", ".test.js", ".spec.js", ".test.mjs", ".spec.mjs", ".test.cjs", ".spec.cjs")
 TS_EXTS = frozenset({".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs"})
 BASH_EXTS = frozenset({".sh", ".bash", ".bats"})

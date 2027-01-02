@@ -23,7 +23,7 @@ EXIT_CODE_NAMES = frozenset({"returncode", "exit_code"})
 OK_FLAG_NAMES = frozenset({"ok", "success", "valid"})
 _NON_PY_SLEEP = {"bash": BASH_SLEEP_RE, "ts": TS_SLEEP_RE, "rust": RUST_SLEEP_RE}
 _NON_PY_SKIP = {"ts": (re.compile(r"\b(?:it|test|describe)\.skip\s*\("), "skipped test without reason"), "rust": (re.compile(r"#\[\s*ignore\s*\]"), "#[ignore] without reason")}
-_NON_PY_TEST = {"ts": r"\b(?:it|test|Deno\.test)\s*\(", "rust": r"#\[\s*(?:[\w:]+::)?test\b", "bash": r"^\s*(?:@test\b|(?:function\s+)?test_\w+)"}
+_NON_PY_TEST = {"ts": r"(?:(?<![\w.$])(?:it|test)|\bDeno\.test)(?:\.(?:only|skip|concurrent|fail|serial))?(?:\.each)?\s*\(", "rust": r"#\[\s*(?:[\w:]+::)?test\b", "bash": r"^\s*(?:@test\b|(?:function\s+)?test_\w+)"}
 SUBPROCESS_NAMES = frozenset({"run", "Popen", "check_output", "check_call", "call", "system"})
 
 
